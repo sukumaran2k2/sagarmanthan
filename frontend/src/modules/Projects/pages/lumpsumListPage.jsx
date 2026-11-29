@@ -42,6 +42,7 @@ export default function LumpSumIwai({
     project_id: true,
     project_name: true,
     lumpsum_cost: true,
+    last_updated_date: true,
     actions: true,
   });
 
@@ -55,6 +56,9 @@ export default function LumpSumIwai({
   const getLumpSumCost = (row) =>
     row.activity_cost ?? 0;
 
+    const getLastUpdatedDate = (row) =>
+    row.updated_date ?? '';
+
   // Filter data
   const filteredRows = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -63,6 +67,7 @@ export default function LumpSumIwai({
       const projectId = String(getProjectId(row)).toLowerCase();
       const projectName = String(getProjectName(row)).toLowerCase();
       const cost = String(getLumpSumCost(row)).toLowerCase();
+      const lastUpdatedDate = String(getLastUpdatedDate(row)).toLowerCase();
 
       if (
         filterProject &&
@@ -73,7 +78,7 @@ export default function LumpSumIwai({
 
       if (!q) return true;
 
-      return `${projectId} ${projectName} ${cost}`.includes(q);
+      return `${projectId} ${projectName} ${cost} ${lastUpdatedDate}`.includes(q);
     });
   }, [rows, searchTerm, filterProject]);
 
@@ -91,6 +96,7 @@ export default function LumpSumIwai({
       'Project ID',
       'Project Name',
       'Total Lumpsum Cost (In Cr.)',
+      'Last Updated Date',
     ],
     []
   );
@@ -102,6 +108,8 @@ export default function LumpSumIwai({
         getProjectId(row) || '-',
         getProjectName(row) || '-',
         getLumpSumCost(row) ?? '-',
+        getLastUpdatedDate(row) ?? '-',
+
       ]),
     [filteredRows]
   );
@@ -149,6 +157,16 @@ export default function LumpSumIwai({
         headerClass: 'text-center',
         hide: !visibleCols.lumpsum_cost,
       },
+       {
+        headerName: 'Last Updated Date',
+        flex: 1.4,
+        minWidth: 200,
+        valueGetter: (params) =>
+        getLastUpdatedDate(params.data),
+        cellClass: 'text-center font-semibold text-[#0f417a]',
+        headerClass: 'text-center',
+        hide: !visibleCols.last_updated_date,
+      },
     ];
 
     if (canEdit) {
@@ -186,6 +204,7 @@ export default function LumpSumIwai({
     { key: 'project_id', label: 'Project ID' },
     { key: 'project_name', label: 'Project Name' },
     { key: 'lumpsum_cost', label: 'Total Lumpsum Cost' },
+    { key: 'last_updated_date', label: 'Last Updated Date' },   
     ...(canEdit ? [{ key: 'actions', label: 'Update' }] : []),
   ];
 
@@ -325,6 +344,7 @@ export default function LumpSumIwai({
                         project_id: true,
                         project_name: true,
                         lumpsum_cost: true,
+                        last_updated_date: true,
                         actions: true,
                       })
                     }

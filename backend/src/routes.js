@@ -711,7 +711,7 @@ const fvUpdate = requireModulePermission("FOREIGN_VISIT", "update");
 
 router.get("/OFV-data/:userID/:organisationID", fvRead, officialForeignVisitTab.getOFVData);
 router.post("/add-OFV-data", fvCreate, officialForeignVisitTab.addOFVData);
-router.post("/OFV/upload-files", fvUpdate, officialForeignVisitTab.upload.single('file'), officialForeignVisitTab.addOFVDocument);
+router.post("/OFV/upload-files", auth, requireAnyModulePermission("FOREIGN_VISIT", ["create", "update"]), officialForeignVisitTab.upload.single('file'), officialForeignVisitTab.addOFVDocument);
 router.get("/OFV/download/:id", fvRead, officialForeignVisitTab.downloadTour);
 // router.get("/get-OFV-report/:type", officialForeignVisitTab.getOFVReport);
 router.post("/get-OFV-report/:orgID/:roleId", fvRead, officialForeignVisitTab.getOFVReport);

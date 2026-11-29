@@ -30,74 +30,61 @@ if (
         const request = conn.request();
 
         if (!isWide) {
-    request.input(
-        'organisationID',
-        sql.Int,
-        organisationId
-    );
-}
+            request.input('organisationID', sql.Int, organisationId );
+        }
 
-//         console.log("LumpSum Project Scope:", {
-//     organisationId: scope.organisationId,
-//     denied: scope.denied
-// });
        const result = await request.query(`
-    SELECT
-        p.project_id,
-        p.project_name
-    FROM tbl_project p
-    WHERE
-        p.on_sub_project_available = 0
-        AND p.status = 1
-        AND ISNULL(p.project_stage_id, 0) != 14
-        ${isWide ? '' : 'AND p.organisation_id = @organisationID'}
+        SELECT p.project_id, p.project_name
+        FROM tbl_project p
+        WHERE
+            p.on_sub_project_available = 0
+            AND p.status = 1
+            AND ISNULL(p.project_stage_id, 0) != 14
+            ${isWide ? '' : 'AND p.organisation_id = @organisationID'}
 
-    UNION
+        UNION
 
-    SELECT DISTINCT
-        p.project_id,
-        p.project_name
-    FROM tbl_project p
-    INNER JOIN tbl_sub_project sp
-        ON sp.project_id = p.project_id
-    WHERE
-        p.on_sub_project_available = 1
-        AND ISNULL(sp.sub_status, 1) = 1
-        AND ISNULL(sp.sub_project_stage_id, 0) != 14
-        ${isWide ? '' : 'AND sp.sub_organisation_id = @organisationID'}
+        SELECT DISTINCT p.project_id, p.project_name
+        FROM tbl_project p
+        INNER JOIN tbl_sub_project sp ON sp.project_id = p.project_id
+        WHERE
+            p.on_sub_project_available = 1
+            AND ISNULL(sp.sub_status, 1) = 1
+            AND ISNULL(sp.sub_project_stage_id, 0) != 14
+            ${isWide ? '' : 'AND sp.sub_organisation_id = @organisationID'}
 
-    ORDER BY project_id DESC;
-`);
+        ORDER BY project_id DESC;
+    `);
 
-      const rows = (result.recordset || []).map(row => ({
-    value: row.project_id,
-    projectName: row.project_name,
-    label: `${row.project_id} - ${row.project_name}`
-}));
+        const rows = (result.recordset || []).map(row => ({
+        value: row.project_id,
+        projectName: row.project_name,
+        label: `${row.project_id} - ${row.project_name}`
+    }));
 
-return res.json(rows);
+    return res.json(rows);
+        }
+        catch (err) {
+            console.error("Error in getLumpSumProjectList:", err);
+            return res.status(500).json({
+                message: "Unable to load LumpSum project list"
+            });
+        // }
+        // catch (err) {
+        // console.error("Error in getLumpSumProjectList:", {
+        //     message: err.message,
+        //     code: err.code,
+        //     number: err.number,
+        //     state: err.state,
+        //     lineNumber: err.lineNumber,
+        //     stack: err.stack
+        // });
+
+        return res.status(500).json({
+            message: "Unable to load LumpSum project list",
+            error: err.message
+        });
     }
-    // catch (err) {
-    //     console.error("Error in getLumpSumProjectList:", err);
-    //     return res.status(500).json({
-    //         message: "Unable to load LumpSum project list"
-    //     });
-    // }
-    catch (err) {
-    console.error("Error in getLumpSumProjectList:", {
-        message: err.message,
-        code: err.code,
-        number: err.number,
-        state: err.state,
-        lineNumber: err.lineNumber,
-        stack: err.stack
-    });
-
-    return res.status(500).json({
-        message: "Unable to load LumpSum project list",
-        error: err.message
-    });
-}
 }
 
 async function createLumpSumData(req, res) {
@@ -307,7 +294,7 @@ async function getLumpSumList(req, res) {
 
         const result = await request.query(`
             SELECT
-                MAX(updated_date) AS updated_date,
+                CONVERT(VARCHAR(10), MAX(updated_date), 23) AS updated_date,
                 project_id,
                 project_name,
                 SUM(activity_cost) AS activity_cost
@@ -524,7 +511,7 @@ async function editLumpSumData(req, res) {
 async function deleteLumpSumData(req, res) {
   try {
     const lumpsumId = Number(req.params.lumpsumId);
-console.log(lumpsumId, "FDGDF")
+
     if (!Number.isInteger(lumpsumId) || lumpsumId <= 0) {
       return res.status(400).json({
         message: "Invalid LumpSum activity ID.",
