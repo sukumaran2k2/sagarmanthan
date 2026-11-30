@@ -22,7 +22,8 @@
 // controllers/Dashboard/dashboard.js in the 2.0 backend), with these fixes:
 //   - a record that was never edited (updated date empty) still counts, using its created date;
 //   - Capex reads the weekly long-format tbl_capex_monthly;
-//   - KPI also counts the dwell-time, entry-log, DGS 2.3 and CSL update tables;
+//   - KPI also counts the DGS 2.3 and CSL update tables, and leaves out what the Ministry
+//     uploads for every port (dwell time, targets, and the entry log that records them);
 //   - OVOD ignores deleted rows; Media Outreach puts Jan-Mar in the right calendar year;
 //   - E-Office cards pick the latest reported period, not the last inserted row.
 
@@ -428,10 +429,13 @@ const KPI_TABLES_BY_ORGANISATION = {
   ],
 };
 
-// Major Port KPI tables, keyed by organisation_id
+// Major Port KPI tables the ports enter themselves, keyed by organisation_id. Left out on
+// purpose: dwell time (tbl_kpi_time_performance_dwell) and the targets are uploaded by the
+// Ministry for every port, and the entry log (tbl_kpi_major_ports_entry_log) records those
+// uploads under each port, so either would make a port look updated when it did nothing.
 const PORT_KPI_TABLES = [
   "tbl_financial_parameter", "tbl_traffic_commodity_data", "tbl_traffic_ro_ro_pax_data", "tbl_traffic_vessel",
-  "tbl_kpi_time_performance", "tbl_kpi_time_performance_dwell", "tbl_kpi_renewable_energy",
+  "tbl_kpi_time_performance", "tbl_kpi_renewable_energy",
 ];
 
 async function loadKpi() {
@@ -446,7 +450,6 @@ async function loadKpi() {
     FROM (
       ${fixed}
       UNION ALL ${ports}
-      UNION ALL SELECT organisation_id, MAX(CAST(created_date AS datetime2)) FROM tbl_kpi_major_ports_entry_log GROUP BY organisation_id
     ) all_kpi
     WHERE organisation_id IS NOT NULL
     GROUP BY organisation_id
