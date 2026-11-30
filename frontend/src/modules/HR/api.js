@@ -237,6 +237,10 @@ export function fetchEmployeeList(roleId, orgId, depId = 'None', postId = 'None'
   return api.get(`/get-employee-list-by-organisation-dep-post/${roleId}/${orgId}/${depId}/${postId}`);
 }
 
+export function getAllEmployeeData(roleId, orgId) {
+  return api.get(`/get-hr-all-employee-data/${roleId}/${orgId}`);
+}
+
 // Vacant post codes of a post for a method of appointment (Add Employee)
 export function fetchPostCodesByPost(postId, methodOfAppointment) {
   return api.get(`/get-post-code-by-postId/${postId}/${methodOfAppointment}`);
@@ -265,6 +269,10 @@ export const fetchAbolishedPostsPage = listGet('/hr/abolished-posts');
 
 export function fetchHrStaffingOverviewReport(orgCategory) {
   return api.get(`/get-hr-staffing-overview-report/${orgCategory}`);
+}
+
+export function fetchHrNonPortStaffingOverview(orgCategory) {
+  return api.get(`/get-hr-non-port-staffing-overview/${orgCategory}`);
 }
 
 export function fetchTotalManpowerSanctionActual(departmentId, classId, orgCategory, deptCategory) {
@@ -298,10 +306,6 @@ export function fetchDepartmentWisePostStatusFiltered(clusterId, orgId, year, mo
   return api.get(
     `/get-department-wise-emp-count-by-org-data-filter/${clusterId}/${orgId}/${year}/${month}`
   );
-}
-
-export function fetchVacancyLogYearsAndMonths(orgId) {
-  return api.get(`/get-year-and-month/${orgId}`);
 }
 
 export function fetchOrganisationsByCluster(clusterId) {
@@ -372,5 +376,22 @@ export function deleteOrganisationStructurePost(postId, reason) {
 export function addNewEmployee(payload) {
   return afterWrite(api.post('/add-new-emplyee', payload));
 }
+
+  export function checkContractualFiscalYearExist(orgorganisationID, financialYearId) {
+  return api.get(`/get-financial-year-by-organisation/${orgorganisationID}/${financialYearId}`);
+}
+
+export function deleteTrainingData(trainingID, organisationID) {
+  return api.delete(`/delete-training-data/${trainingID}/${organisationID}`);
+}
+
+export function fetchSeparatedEmployees() {
+  return api.get('/get-emp-details-by-reference-id');
+}
+
+export function getEmployeeDetailsByReferenceIdOnly(referenceID) {
+  return api.get(`/get-emp-details-by-reference-id-and-emp-name/${referenceID}`);
+}
+
 
 export default api;

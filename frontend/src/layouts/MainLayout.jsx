@@ -28,13 +28,32 @@ export const ROUTE_MAP = {
   'projects-input-form': 'projects/project/input-form',
   'projects-basic-info': 'projects/project/basic-info',
   'projects-less5cr': 'projects/project/projects-less-than-5-cr',
-  'projects-lumpsum': 'projects/project/lumpsum-iwai',
+  'projects-lumpsum': 'projects/project/lumpsum-iwai-list',
+  'Lumpsum - IWAI': 'projects/project/lumpsum-iwai-list',
+
+  // 'projects-lumpsum-list': 'projects/project/lumpsum-iwai-list',
+  // 'projects-lumpsum-input-form': 'projects/project/lumpsum-iwai/input-form',
+
+  // 'Lumpsum IWAI Data List': 'projects/project/lumpsum-iwai-list',
+  // 'Lumpsum IWAI Input Form': 'projects/project/lumpsum-iwai/input-form',
+
+  'projects-lumpsum-list':
+  'projects/project/lumpsum-iwai-list',
+
+  'projects-lumpsum-input-form':
+    'projects/project/lumpsum-iwai-input-form',
+
+  'Lumpsum IWAI Data List':
+    'projects/project/lumpsum-iwai-list',
+
+  'Lumpsum IWAI Input Form':
+    'projects/project/lumpsum-iwai-input-form',
+    
   'projects-dropRequests': 'projects/project/view-drop-request',
   'projects-drop-requests': 'projects/project/view-drop-request',
   'projects-reports': 'projects/project/reports',
   'Project List': 'projects/project/project-list',
-  'Projects Less Than 5 Cr': 'projects/project/projects-less-than-5-cr',
-  'Lumpsum - IWAI': 'projects/project/lumpsum-iwai',
+  'Projects Less Than 5 Cr': 'projects/project/projects-less-than-5-cr',  
   'View Drop Request': 'projects/project/view-drop-request',
   'Projects Input Form': 'projects/project/input-form',
   'Projects Reports': 'projects/project/reports',
@@ -56,6 +75,11 @@ export const ROUTE_MAP = {
   'DGLL Input Form': 'kpi/dgll?tab=add',
   'DGLL Data List': 'kpi/dgll?tab=list',
   'DGLL Reports': 'kpi/dgll?tab=report',
+  'MMD Shipyard': 'kpi/dgs/mmd-shipyard',
+  'MMD Master': 'kpi/dgs/mmd-master',
+  'DGS Input Form': 'kpi/dgs/input-forms',
+  'DGS Data List': 'kpi/dgs/data-list',
+  'DGS Reports': 'kpi/dgs/reports',
   'CSL Input Form': 'kpi/csl?tab=add',
   'CSL Data List': 'kpi/csl?tab=list',
   'CSL Reports': 'kpi/csl?tab=report',
@@ -69,35 +93,52 @@ export const ROUTE_MAP = {
   // Governance nested routes
   'E Office': 'governance/e-office',
   'Attendance': 'governance/attendance',
-  'CPGRAMS': 'governance/cpgrams',
   'Cabinet Notes - MoPSW': 'governance/cabinet-notes/dashboard',
   'Cabinet Notes-MoPSW': 'governance/cabinet-notes/dashboard',
+  'Cabinet Notes - MoPSW - Dashboard': 'governance/cabinet-notes/dashboard',
   'Cabinet Notes - MoPSW - Data List': 'governance/cabinet-notes/data-list',
   'Cabinet Notes - MoPSW - Input Form': 'governance/cabinet-notes/input-form',
   'Cabinet Notes - MoPSW - Reports': 'governance/cabinet-notes/reports',
   'Cabinet Notes - Other Ministries': 'governance/cabinet-notes-other-ministry/data-list',
   'Cabinet Notes-Other Ministry': 'governance/cabinet-notes-other-ministry/data-list',
-  'VIP Reference': 'governance/vip-reference/data-list',
+  'VIP Reference': 'governance/vip-reference/dashboard',
+  'VIP Reference - Dashboard': 'governance/vip-reference/dashboard',
   'VIP Reference - Data List': 'governance/vip-reference/data-list',
   'VIP Reference - Input Form': 'governance/vip-reference/input-form',
   'VIP Reference - Reports': 'governance/vip-reference/reports',
+  'Foreign Visit': 'governance/foreign-visit/dashboard',
+  'Foreign Visit - Dashboard': 'governance/foreign-visit/dashboard',
+  'Foreign Visit - Data List': 'governance/foreign-visit/data-list',
+  'Foreign Visit - Input Form': 'governance/foreign-visit/input-form',
+  'Foreign Visit - Reports': 'governance/foreign-visit/reports',
   'Media Outreach': 'governance/media-outreach/broadcast',
-  'Parliamentary Issue': 'governance/parliamentary-issues/data-list',
-  'Parliamentary Issues': 'governance/parliamentary-issues/data-list',
+  'Parliamentary Issue': 'governance/parliamentary-issues/dashboard',
+  'Parliamentary Issues': 'governance/parliamentary-issues/dashboard',
+  'Parliamentary Issue - Dashboard': 'governance/parliamentary-issues/dashboard',
   'Parliamentary Issue - Data List': 'governance/parliamentary-issues/data-list',
   'Parliamentary Issue - Input Form': 'governance/parliamentary-issues/input-form',
   'Parliamentary Issue - Reports': 'governance/parliamentary-issues/reports',
-  'Audit Paras': 'governance/audit-paras',
+  'Audit Paras': 'governance/audit-paras/dashboard',
+  'Audit Paras - Dashboard': 'governance/audit-paras/dashboard',
+  'Audit Paras - Data List': 'governance/audit-paras/list-view',
+  'Audit Paras - Input Form': 'governance/audit-paras/input-form',
+  'Audit Paras - Reports': 'governance/audit-paras/report',
   'Audit Para': 'governance/audit-paras',
   'GEM Procurements': 'governance/gem-procurements/total',
 
   // Legal nested routes
-  'Courtcases': 'legal/courtcases',
+  'Court cases': 'legal/court-cases',
+  'Court cases - Arbitration': 'legal/court-cases/arbitration',
+  'Court cases - Litigation': 'legal/court-cases/litigation',
+  'Court cases - Conciliation': 'legal/court-cases/conciliation',
+  'Court cases - Input Form': 'legal/court-cases/input-form',
+  'Court cases - Reports': 'legal/court-cases/reports',
   'Bills/PreConstitutions Act': 'legal/acts-rules',
   'Acts & Rules': 'legal/acts-and-rules',
 
+
   // Strategies nested routes
-  'MIV 2030': 'strategies/miv-2030/data-list',
+  'MIV 2030': 'strategies/miv-2030/dashboard',
   'MIV Dashboard': 'strategies/miv-2030/dashboard',
   'MIV Data List': 'strategies/miv-2030/data-list',
   'MIV Input Form': 'strategies/miv-2030/input-form',
@@ -114,19 +155,26 @@ export const ROUTE_MAP = {
   'GMIS Data List': 'strategies/gmis-mou/data-list',
   'GMIS Input Form': 'strategies/gmis-mou/input-form',
   'GMIS Reports': 'strategies/gmis-mou/reports',
-  'Drishti Portal': 'strategies/drishti-portal/dashboard',
+  // The module is shown as "Drishti Portal (OVOD)". The plain "OVOD" and "Drishti Portal"
+  // names are kept as aliases so a stored tab or an old link still resolves; the route
+  // slug is unchanged.
   'Drishti Portal (OVOD)': 'strategies/drishti-portal/dashboard',
-  'One Vision One Document': 'strategies/drishti-portal/dashboard',
-  'OVOD': 'strategies/drishti-portal/dashboard',
+  'Drishti Portal (OVOD) Input Form': 'strategies/drishti-portal/input-form',
+  'Drishti Portal (OVOD) Data List': 'strategies/drishti-portal/data-list',
+  'Drishti Portal (OVOD) Reports': 'strategies/drishti-portal/performance-report',
   'Intervention List': 'strategies/drishti-portal/intervention-list',
+  'OVOD': 'strategies/drishti-portal/dashboard',
+  'OVOD Input Form': 'strategies/drishti-portal/input-form',
+  'OVOD Data List': 'strategies/drishti-portal/data-list',
+  'OVOD Reports': 'strategies/drishti-portal/performance-report',
+  'Drishti Portal': 'strategies/drishti-portal/dashboard',
+  'One Vision One Document': 'strategies/drishti-portal/dashboard',
   'Drishti Portal - Input Form': 'strategies/drishti-portal/input-form',
   'Drishti Portal - Data List': 'strategies/drishti-portal/data-list',
   'Drishti Portal - Report': 'strategies/drishti-portal/performance-report',
   'Performance Report': 'strategies/drishti-portal/performance-report',
   'Data Entry Status Report': 'strategies/drishti-portal/data-entry-status',
-  'Vision 2047': 'strategies/vision-2047',
   'Maritime India Summit': 'strategies/maritime-india-summit',
-  'Blue Economy Policy': 'strategies/blue-economy-policy',
 
   // Knowledge nested routes
   'Research Papers': 'knowledge/research-papers',
@@ -142,15 +190,6 @@ export const ROUTE_MAP = {
   'Form Directory': 'form-builder/directory',
   'Inbox Forms': 'form-builder/inbox',
   'Edit Form': 'form-builder/edit',
-
-  // Tracker nested routes
-  'Project Milestones': 'tracker/project-milestones',
-  'Delay Analysis': 'tracker/delay-analysis',
-
-  // Meetings nested routes
-  'Meeting Schedule': 'meeting/meeting-schedule',
-  'Minutes of Meeting': 'meeting/minutes-of-meeting',
-  'Action Taken Report': 'meeting/action-taken-report',
 
   // Contacts nested routes
   'Ministry Contacts': 'contact/ministry-contacts',
@@ -179,10 +218,10 @@ export const ROUTE_MAP = {
   'HR Input Form': 'hr/hr-management/input-form',
   'Input Form': 'hr/hr-management/input-form',
   'Add Post': 'hr/hr-management/input-form/add-post',
-  'Non Port Monthly Upload': 'hr/hr-management/non-port-monthly-upload',
+  'Monthly Vacancy Upload': 'hr/hr-management/non-port-monthly-upload',
   'HR Management': 'hr/hr-management',
   'HR Reports': 'hr/hr-management/reports',
-  'Non Port Monthly Upload': 'hr/hr-management/non-port-monthly-upload',
+  'Monthly Vacancy Upload': 'hr/hr-management/non-port-monthly-upload',
 
   // Young Professionals routes
   'Young Professionals': 'hr/young-professionals/list-view',
@@ -211,7 +250,7 @@ export const ROUTE_MAP = {
   'CSR Reports': 'projects/csr-projects/reports',
 
   // Finance / NMP routes
-  'National Monetization Plan': 'finance/nmp/dashboard',
+  'National Monetisation Pipeline': 'finance/nmp/dashboard',
   'NMP Dashboard': 'finance/nmp/dashboard',
   'NMP Data List': 'finance/nmp/data-list',
   'NMP Input Form': 'finance/nmp/input-form',
@@ -233,16 +272,21 @@ export const getTabFromSlug = (slug) => {
   if (cleanSlug.startsWith('projects/project/view-drop-request') || cleanSlug.startsWith('projects/project/drop-requests') || cleanSlug.startsWith('projects/view-drop-request') || cleanSlug.startsWith('projects/drop-requests')) return 'projects-dropRequests';
   if (cleanSlug.startsWith('projects/project/project-dashboard') || cleanSlug.startsWith('projects/project/dashboard') || cleanSlug.startsWith('projects/project-dashboard') || cleanSlug.startsWith('projects/dashboard')) return 'projects-dashboard';
   if (cleanSlug.startsWith('projects/project/projects-less-than-5-cr') || cleanSlug.startsWith('projects/projects-less-than-5-cr')) return 'projects-less5cr';
-  if (cleanSlug.startsWith('projects/project/lumpsum-iwai') || cleanSlug.startsWith('projects/lumpsum-iwai')) return 'projects-lumpsum';
+if (
+  cleanSlug.startsWith('projects/project/lumpsum-iwai') ||
+  cleanSlug.startsWith('projects/lumpsum-iwai')
+) {
+  return 'projects-lumpsum';
+}
   if (cleanSlug.startsWith('projects/project/reports') || cleanSlug.startsWith('projects/reports')) return 'projects-reports';
   if (cleanSlug.startsWith('projects/project/input-form') || cleanSlug.startsWith('projects/project/basic-info') || cleanSlug.startsWith('projects/input-form') || cleanSlug.startsWith('projects/basic-info')) return 'projects-input-form';
   if (cleanSlug.startsWith('projects/project/view-project') || cleanSlug.startsWith('projects/view-project') || cleanSlug.startsWith('projects/project/detail')) return 'projects-view-project';
   if (cleanSlug.startsWith('projects/project') || cleanSlug.startsWith('projects')) return 'projects-list';
 
-  if (cleanSlug.startsWith('hr/hr-management/non-port-monthly-upload')) return 'Non Port Monthly Upload';
+  if (cleanSlug.startsWith('hr/hr-management/non-port-monthly-upload')) return 'Monthly Vacancy Upload';
   if (cleanSlug.startsWith('hr/hr-management/reports')) return 'HR Reports';
   if (cleanSlug.startsWith('hr/hr-management/hr-dashboard')) return 'HR Dashboard';
-  if (cleanSlug.startsWith('hr/hr-management/non-port-monthly-upload')) return 'Non Port Monthly Upload';
+  if (cleanSlug.startsWith('hr/hr-management/non-port-monthly-upload')) return 'Monthly Vacancy Upload';
   if (cleanSlug.startsWith('hr/hr-management/employee-details')) return 'Employee Details';
   if (cleanSlug.startsWith('hr/hr-management/vacancy-management') || cleanSlug.startsWith('hr/hr-management/vacancy-details')) return 'Vacancy Management';
   if (cleanSlug.startsWith('hr/hr-management/input-form')) return 'HR Input Form';
@@ -260,11 +304,12 @@ export const getTabFromSlug = (slug) => {
   if (cleanSlug.startsWith('hr/consultant-appointment')) return 'Consultant Data List';
   if (cleanSlug.startsWith('strategies/gmis-mou')) return 'GMIS & IMW MoUs';
   if (cleanSlug.startsWith('strategies/miv-2030')) return 'MIV 2030';
-  if (cleanSlug.startsWith('strategies/drishti-portal') || cleanSlug.startsWith('strategies/ovod') || cleanSlug.startsWith('strategies/one-vision-one-document')) return 'Drishti Portal';
-  if (cleanSlug.startsWith('finance/nmp')) return 'National Monetization Plan';
+  if (cleanSlug.startsWith('strategies/drishti-portal') || cleanSlug.startsWith('strategies/ovod') || cleanSlug.startsWith('strategies/one-vision-one-document')) return 'Drishti Portal (OVOD)';
+  if (cleanSlug.startsWith('finance/nmp')) return 'National Monetisation Pipeline';
   if (cleanSlug.startsWith('finance/capex')) return 'Capex';
   if (cleanSlug.startsWith('governance/gem-procurements')) return 'GEM Procurements';
   if (cleanSlug.startsWith('governance/vip-reference')) return 'VIP Reference';
+  if (cleanSlug.startsWith('governance/foreign-visit')) return 'Foreign Visit';
   if (cleanSlug.startsWith('governance/audit-paras')) return 'Audit Paras';
   if (cleanSlug.startsWith('governance/cabinet-notes-other-ministry')) return 'Cabinet Notes - Other Ministries';
   if (cleanSlug.startsWith('governance/cabinet-notes')) return 'Cabinet Notes - MoPSW';
@@ -273,6 +318,11 @@ export const getTabFromSlug = (slug) => {
   if (cleanSlug.startsWith('kpi/major-ports/major-ports-reports')) return 'Major Ports Reports';
   if (cleanSlug.startsWith('kpi/major-ports/major-ports-entry-access')) return 'Major Ports Entry Access';
   if (cleanSlug.startsWith('kpi/major-ports')) return 'Major Ports Dashboard';
+  if (cleanSlug.startsWith('kpi/dgs/mmd-shipyard')) return 'MMD Shipyard';
+  if (cleanSlug.startsWith('kpi/dgs/input-forms')) return 'DGS Input Form';
+  if (cleanSlug.startsWith('kpi/dgs/data-list')) return 'DGS Data List';
+  if (cleanSlug.startsWith('kpi/dgs/reports')) return 'DGS Reports';
+  if (cleanSlug.startsWith('kpi/dgs')) return 'MMD Master';
   if (cleanSlug.startsWith('kpi/dgll')) return 'DGLL Input Form';
   if (cleanSlug.startsWith('kpi/csl')) return 'CSL Input Form';
   if (cleanSlug.startsWith('kpi/imu')) return 'IMU Input Form';
@@ -282,6 +332,7 @@ export const getTabFromSlug = (slug) => {
   if (cleanSlug.startsWith('form-builder/directory')) return 'Form Directory';
   if (cleanSlug.startsWith('form-builder/inbox')) return 'Inbox Forms';
   if (cleanSlug.startsWith('form-builder/edit')) return 'Edit Form';
+  if (cleanSlug.startsWith('form-builder/submissions')) return 'View Submissions';
   if (cleanSlug.startsWith('admin/user-module-permission')) return TAB_USER_MODULE_PERMISSION;
   if (cleanSlug.startsWith('admin/user-list')) return TAB_USER_LIST;
   if (cleanSlug.startsWith('admin/user-master-management')) return TAB_USER_MASTER_MANAGEMENT;
@@ -328,9 +379,11 @@ const getBreadcrumbs = (tab) => {
     'Major Ports Input Form': ['KPI', 'Major Ports'],
     'Major Ports Entry Access': ['KPI', 'Major Ports'],
     'Major Ports Reports': ['KPI', 'Major Ports'],
-    'MMD Master': ['KPI', 'DSG'],
-    'DSG Input Form': ['KPI', 'DSG'],
-    'DSG Reports': ['KPI', 'DSG'],
+    'MMD Shipyard': ['KPI', 'DGS'],
+    'MMD Master': ['KPI', 'DGS'],
+    'DGS Input Form': ['KPI', 'DGS'],
+    'DGS Data List': ['KPI', 'DGS'],
+    'DGS Reports': ['KPI', 'DGS'],
     'DGLL Input Form': ['KPI', 'DGLL'],
     'DGLL Data List': ['KPI', 'DGLL'],
     'DGLL Reports': ['KPI', 'DGLL'],
@@ -343,8 +396,6 @@ const getBreadcrumbs = (tab) => {
     'SCI Input Form': ['KPI', 'SCI'],
     'SCI Data List': ['KPI', 'SCI'],
     'SCI Reports': ['KPI', 'SCI'],
-    'CMEC Input Form': ['KPI', 'CMEC'],
-    'CMEC Reports': ['KPI', 'CMEC'],
   };
   if (kpiItems[tab]) return ['Home', ...kpiItems[tab], tab];
 
@@ -361,10 +412,10 @@ const getBreadcrumbs = (tab) => {
     'Contractual Employment': ['HR & Institutional', 'HR Management'],
     'Training Details': ['HR & Institutional', 'HR Management'],
     'HR Input Form': ['HR & Institutional', 'HR Management'],
-    'Non Port Monthly Upload': ['HR & Institutional', 'HR Management'],
+    'Monthly Vacancy Upload': ['HR & Institutional', 'HR Management'],
     'HR Management': ['HR & Institutional'],
     'HR Reports': ['HR & Institutional', 'HR Management'],
-    'Non Port Monthly Upload': ['HR & Institutional', 'HR Management'],
+    'Monthly Vacancy Upload': ['HR & Institutional', 'HR Management'],
     'Young Professionals': ['HR & Institutional', 'Young Professionals'],
     'YP Data List': ['HR & Institutional', 'Young Professionals'],
     'YP Input Form': ['HR & Institutional', 'Young Professionals'],
@@ -387,15 +438,18 @@ const getBreadcrumbs = (tab) => {
     'Attendance', 'Cabinet Notes - Other Ministries', 'E Office',
     'Parliamentary Issues', 'GEM Procurements', 'Cabinet Notes - MoPSW',
     'VIP Reference', 'Media Outreach', 'Audit Paras',
-    'Inter State & Inter Ministerial', 'Foreign Visit'
+    'Foreign Visit'
   ];
   if (tab === 'Media Outreach') return ['Home', 'Media Outreach - (Input Form)'];
   if (governanceItems.includes(tab)) return ['Home', 'Governance', tab];
 
-  const nmpItems = ['National Monetization Plan', 'NMP Dashboard', 'NMP Data List', 'NMP Input Form'];
-  if (nmpItems.includes(tab)) return ['Home', 'Finance', 'National Monetization Plan', tab === 'National Monetization Plan' ? 'Dashboard' : tab];
+  const nmpItems = ['National Monetisation Pipeline', 'NMP Dashboard', 'NMP Data List', 'NMP Input Form'];
+  if (nmpItems.includes(tab)) return ['Home', 'Finance', 'National Monetisation Pipeline', tab === 'National Monetisation Pipeline' ? 'Dashboard' : tab];
 
-  const legalItems = ['Courtcases', 'Bills/PreConstitutions Act', 'Acts & Rules'];
+  const courtCaseSubItems = ['Court cases - Arbitration', 'Court cases - Litigation', 'Court cases - Conciliation', 'Court cases - Input Form', 'Court cases - Reports'];
+  if (courtCaseSubItems.includes(tab)) return ['Home', 'Legal', 'Court cases', tab.replace('Court cases - ', '')];
+
+  const legalItems = ['Court cases', 'Bills/PreConstitutions Act', 'Acts & Rules'];
   if (legalItems.includes(tab)) return ['Home', 'Legal', tab];
 
   const mivItems = ['MIV 2030', 'MIV Dashboard', 'MIV Data List', 'MIV Input Form', 'MIV Meetings', 'MIV Reports', 'MIV Report', 'MIV Org Report', 'MIV Theme Report', 'Organisation Report', 'Theme Report'];
@@ -404,10 +458,21 @@ const getBreadcrumbs = (tab) => {
   const gmisItems = ['GMIS & IMW MoUs', 'GMIS-MoU', 'GMIS Dashboard', 'GMIS Data List', 'GMIS Input Form', 'GMIS Reports'];
   if (gmisItems.includes(tab)) return ['Home', 'Long Term Strategies', 'GMIS & IMW MoUs', tab === 'GMIS & IMW MoUs' ? 'Dashboard' : tab];
 
-  const ovodItems = ['Drishti Portal', 'Drishti Portal (OVOD)', 'One Vision One Document', 'Intervention List'];
-  if (ovodItems.includes(tab)) return ['Home', 'Long Term Strategies', 'Drishti Portal (Ministry View)', tab === 'Drishti Portal' ? 'Dashboard' : tab];
+  const ovodItems = [
+    'Drishti Portal (OVOD)',
+    'Drishti Portal (OVOD) Input Form',
+    'Drishti Portal (OVOD) Data List',
+    'Drishti Portal (OVOD) Reports',
+    'Intervention List',
+    'OVOD', 'OVOD Input Form', 'OVOD Data List', 'OVOD Reports',
+    'Drishti Portal', 'One Vision One Document',
+  ];
+  if (ovodItems.includes(tab)) {
+    const isRoot = tab === 'Drishti Portal (OVOD)' || tab === 'OVOD' || tab === 'Drishti Portal';
+    return ['Home', 'Long Term Strategies', 'Drishti Portal (OVOD)', isRoot ? 'Dashboard' : tab];
+  }
 
-  const visionItems = ['Vision 2047', 'Maritime India Summit', 'Blue Economy Policy'];
+  const visionItems = ['Maritime India Summit'];
   if (visionItems.includes(tab)) return ['Home', 'Long Term Strategies', tab];
 
   const knowledgeItems = ['Research Papers', 'Policy Documents', 'Guidelines'];
@@ -415,12 +480,6 @@ const getBreadcrumbs = (tab) => {
 
   const formBuilderItems = ['Create Dynamic Form', 'View Submissions', 'Form Studio', 'Form Directory', 'Inbox Forms', 'Form Builder', 'Edit Form'];
   if (formBuilderItems.includes(tab)) return ['Home', 'Form Builder', tab];
-
-  const trackerItems = ['Project Milestones', 'Delay Analysis'];
-  if (trackerItems.includes(tab)) return ['Home', 'MoPSW Tracker', tab];
-
-  const meetingItems = ['Meeting Schedule', 'Minutes of Meeting', 'Action Taken Report'];
-  if (meetingItems.includes(tab)) return ['Home', 'Senior Officers Meeting', tab];
 
   const contactItems = ['Ministry Contacts', 'Helpdesk Support'];
   if (contactItems.includes(tab)) return ['Home', 'Contact Us', tab];

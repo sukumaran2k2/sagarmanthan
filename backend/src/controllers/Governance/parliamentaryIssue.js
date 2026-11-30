@@ -7,27 +7,174 @@ function emptyToNull(value) {
   return value === "" || value === undefined ? null : value;
 }
 
+// Positive integer id from the URL or body, or null (QC PI-BE-07)
+function parseId(value) {
+  const id = Number(value);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+// created_by / updated_by and the delete log always name the signed-in user, never a value
+// from the request (QC PI-BE-04). null means no usable login: answer 401.
+function signedInUserId(req) {
+  const id = Number(req.user?.userId);
+  return Number.isInteger(id) && id > 0 ? id : null;
+}
+
+function serverError(res, action, err) {
+  console.error(`[ParliamentaryIssue] ${action}:`, err);
+  return res.status(500).json({ error: `Could not ${action}. Please try again.` });
+}
+
+// ---------- request validation (QC PI-BE-06) ----------
+
+// Text fields and their column sizes in tbl_parliamentary_issue
+const TEXT_LIMITS = [
+  ["parliamentarySubject", "Subject", 256],
+  ["fileNumber", "File number", 50],
+  ["parliamentHouse", "Parliament house", 50],
+  ["nameOfMP", "Name of the MP(s)", 256],
+];
+
+// Every date the form sends; each is '' (not entered) or YYYY-MM-DD
+const DATE_FIELDS = [
+  ["extensionSought", "Extension sought up to"],
+  ["receivedDate", "Received at Ministry"],
+  ["commentSoughtDate", "Comments sought"],
+  ["commentsReceivedDate", "Comments received"],
+  ["shippingDate", "Shipping"],
+  ["vigilanceDate", "Vigilance"],
+  ["portsDate", "Ports"],
+  ["iwtDate", "IWT"],
+  ["administrationDate", "Administration"],
+  ["coordIDate", "Coord-I"],
+  ["coordIIDate", "Coord-II"],
+  ["dgllDate", "DGLL, Parliament & TRW"],
+  ["developmentDate", "Development"],
+  ["financeDate", "Finance"],
+  ["sagarmalaDate", "Sagarmala"],
+  ["extensionTimeSoughtDate", "Extension of time sought"],
+  ["replySendDate", "Reply sent"],
+  ["debatedInParliamentDate", "Debated in Parliament"],
+  ["impReportFurnishedDate", "Implementation report furnished"],
+  ["matterDisposedDate", "Matter disposed"],
+];
+
+const isBlank = (value) => value === undefined || value === null || String(value).trim() === "";
+
+function isValidDate(value) {
+  const text = String(value);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return false;
+  const [y, m, d] = text.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d;
+}
+
+// Checks what the form sends against the column sizes and the masters. It accepts everything
+// the form allows today: the subject is optional (as in the form), and the division is only
+// checked to exist, not to belong to the wing, so older issues can still be saved.
+// Sends the 400 itself and returns false when invalid.
+async function validateIssueBody(conn, body, res) {
+  const errors = [];
+
+  const wing = parseId(body.wing);
+  const division = parseId(body.division);
+  if (!wing) errors.push("Please select a valid wing.");
+  if (!division) errors.push("Please select a valid division.");
+
+  const issueType = isBlank(body.issueType) ? "" : String(body.issueType).trim();
+  if (!issueType) errors.push("Please select the issue type.");
+  else if (issueType.length > 256) errors.push("The issue type is not valid.");
+
+  for (const [field, label, max] of TEXT_LIMITS) {
+    if (!isBlank(body[field]) && String(body[field]).length > max) {
+      errors.push(`${label} cannot exceed ${max} characters.`);
+    }
+  }
+  if (normalizeWings(body.wings).length > 256) errors.push("Too many wings selected.");
+
+  // assurance_number is an int column; the form field is free text
+  if (!isBlank(body.assuranceNumber)) {
+    const text = String(body.assuranceNumber).trim();
+    if (!/^\d+$/.test(text) || Number(text) > 2147483647) {
+      errors.push("Assurance number must be a whole number.");
+    }
+  }
+
+  for (const [field, label] of DATE_FIELDS) {
+    if (!isBlank(body[field]) && !isValidDate(body[field])) {
+      errors.push(`${label} date is not a valid date.`);
+    }
+  }
+
+  const stageGiven = !isBlank(body.parlia_stage_id);
+  const stage = Number(body.parlia_stage_id);
+  if (stageGiven && (!Number.isInteger(stage) || stage < 0)) errors.push("The stage is not valid.");
+
+  // Wing, division, issue type and stage must be real rows in their masters
+  if (!errors.length) {
+    const check = await conn
+      .request()
+      .input("wing", sql.Int, wing)
+      .input("division", sql.Int, division)
+      .input("issueType", nvarcharType(256), issueType)
+      .input("stage", sql.Int, stageGiven ? stage : null)
+      .query(`
+        SELECT
+          (SELECT COUNT(1) FROM mmt_wings WHERE wing_id = @wing) AS wing_ok,
+          (SELECT COUNT(1) FROM mmt_division WHERE division_id = @division) AS division_ok,
+          (SELECT COUNT(1) FROM mmt_parliamentary_stage
+             WHERE LOWER(LTRIM(RTRIM(parlia_issue_type))) = LOWER(LTRIM(RTRIM(@issueType)))) AS type_ok,
+          (SELECT COUNT(1) FROM mmt_parliamentary_stage WHERE parlia_stage_id = @stage) AS stage_ok
+      `);
+    const row = check.recordset[0] || {};
+    if (!row.wing_ok) errors.push("Please select a valid wing.");
+    if (!row.division_ok) errors.push("Please select a valid division.");
+    if (!row.type_ok) errors.push("The issue type is not valid.");
+    if (stageGiven && !row.stage_ok) errors.push("The stage is not valid.");
+  }
+
+  if (errors.length) {
+    res.status(400).json({ error: errors[0], errors });
+    return false;
+  }
+  return true;
+}
+
 function normalizeWings(wings) {
   if (Array.isArray(wings)) return wings.filter(Boolean).join(",");
   if (wings == null) return "";
   return String(wings);
 }
 
+// LEFT JOINs, as in the old portal: an issue with no stage or no division (older data) must
+// still be listed, otherwise it cannot be opened and corrected. Such issues land in Active.
 const LIST_FROM_SQL = `
   FROM tbl_parliamentary_issue AS tpi
-  INNER JOIN mmt_parliamentary_stage AS mps
+  LEFT JOIN mmt_parliamentary_stage AS mps
     ON tpi.stage_id = mps.parlia_stage_id
-  INNER JOIN mmt_division ON tpi.division = mmt_division.division_id
-  INNER JOIN mmt_wings ON tpi.wing = mmt_wings.wing_id
+  LEFT JOIN mmt_division ON tpi.division = mmt_division.division_id
+  LEFT JOIN mmt_wings ON tpi.wing = mmt_wings.wing_id
 `;
 
-const COMPLETED_SQL = `(
-  LOWER(mps.parlia_stage_name) LIKE N'%matter disposed%'
+// ISNULL: an issue with no stage has a NULL stage name, and NOT (NULL LIKE ...) is not true,
+// so without it that issue would match neither tab
+const STAGE_NAME_SQL = `LOWER(ISNULL(mps.parlia_stage_name, N''))`;
+
+// A stage name that means the issue is finished: Matter Disposed, Reply sent, Completed.
+// nameSql is a lower-cased, non-NULL stage name expression.
+export const completedStageNameSql = (nameSql) => `(
+  ${nameSql} LIKE N'%matter disposed%'
   OR (
-    (LOWER(mps.parlia_stage_name) LIKE N'%reply%' OR LOWER(mps.parlia_stage_name) LIKE N'%replay%')
-    AND (LOWER(mps.parlia_stage_name) LIKE N'%sent%' OR LOWER(mps.parlia_stage_name) LIKE N'%send%')
+    (${nameSql} LIKE N'%reply%' OR ${nameSql} LIKE N'%replay%')
+    AND (${nameSql} LIKE N'%sent%' OR ${nameSql} LIKE N'%send%')
   )
-  OR LOWER(LTRIM(RTRIM(mps.parlia_stage_name))) = N'completed'
+  OR LTRIM(RTRIM(${nameSql})) = N'completed'
+)`;
+
+// Completed issues (the Completed tab); every other issue is Active, including one with no
+// stage. Shared with the dashboard so both count the same issues. Aliases: tpi, mps.
+export const COMPLETED_SQL = `(
+  ${completedStageNameSql(STAGE_NAME_SQL)}
   OR tpi.matter_disposed_date IS NOT NULL
   OR tpi.reply_send_date IS NOT NULL
 )`;
@@ -54,7 +201,7 @@ function nvarcharType(length) {
   return typeof t === 'function' ? t(length) : t;
 }
 
-function bindListFilters(request, query, { includeStatus = false } = {}) {
+function bindListFilters(request, query, { includeStatus = false, includeIssueType = true } = {}) {
   let filterSql = "";
 
   if (!isAllParam(query.wingId)) {
@@ -73,7 +220,7 @@ function bindListFilters(request, query, { includeStatus = false } = {}) {
     }
   }
 
-  if (!isAllParam(query.issueType)) {
+  if (includeIssueType && !isAllParam(query.issueType)) {
     request.input("issueType", nvarcharType(200), String(query.issueType).trim());
     filterSql += " AND tpi.parliamentary_issue_type = @issueType";
   }
@@ -173,9 +320,16 @@ async function getParliamentaryIssue(req, res) {
     });
     applyDataScope(pageRequest, req.user, { strategy: "viaCreatedBy", alias: "tpi" });
 
-    const sharedFilter = bindListFilters(countRequest, req.query);
+    // Tab counts: each tab's number is what that tab shows when clicked. Switching tab clears
+    // the status filter (and the issue type, going to Completed), so the other tab leaves those out.
+    const sharedFilter = bindListFilters(countRequest, req.query, { includeIssueType: false });
     bindListFilters(pageRequest, req.query, { includeStatus: category === "active" });
 
+    let issueTypeFilter = "";
+    if (!isAllParam(req.query.issueType)) {
+      countRequest.input("issueType", nvarcharType(200), String(req.query.issueType).trim());
+      issueTypeFilter = " AND tpi.parliamentary_issue_type = @issueType";
+    }
     if (category === "active" && !isAllParam(req.query.status)) {
       countRequest.input("status", nvarcharType(200), String(req.query.status).trim());
     }
@@ -188,7 +342,9 @@ async function getParliamentaryIssue(req, res) {
       category === "active" && !isAllParam(req.query.status)
         ? " AND mps.parlia_stage_name = @status"
         : "";
-    const pageMatchSql = `${category === "completed" ? COMPLETED_SQL : `NOT ${COMPLETED_SQL}`}${statusFilter}`;
+    const activeMatchSql = `NOT ${COMPLETED_SQL}${issueTypeFilter}${statusFilter}`;
+    const completedMatchSql = `${COMPLETED_SQL}${category === "completed" ? issueTypeFilter : ""}`;
+    const pageMatchSql = category === "completed" ? completedMatchSql : activeMatchSql;
 
     pageRequest.input("offset", sql.Int, offset);
     pageRequest.input("limit", sql.Int, limit);
@@ -196,8 +352,8 @@ async function getParliamentaryIssue(req, res) {
     const [countResult, pageResult] = await Promise.all([
       countRequest.query(`
         SELECT
-          SUM(CASE WHEN ${COMPLETED_SQL} THEN 1 ELSE 0 END) AS completed_count,
-          SUM(CASE WHEN NOT ${COMPLETED_SQL} THEN 1 ELSE 0 END) AS active_count,
+          SUM(CASE WHEN ${completedMatchSql} THEN 1 ELSE 0 END) AS completed_count,
+          SUM(CASE WHEN ${activeMatchSql} THEN 1 ELSE 0 END) AS active_count,
           SUM(CASE WHEN ${pageMatchSql} THEN 1 ELSE 0 END) AS page_total
         ${LIST_FROM_SQL}
         ${joinSql}
@@ -251,21 +407,23 @@ async function getParliamentaryIssue(req, res) {
       },
     });
   } catch (err) {
-    console.log(err);
-    return res.sendStatus(500);
+    return serverError(res, "load parliamentary issues", err);
   }
 }
 
 async function createParliamentaryIssue(req, res) {
-  const conn = await pool;
-  const request = conn.request();
-  const body = {
-    ...req.body,
-    userID: req.user?.userId ?? req.body.userID,
-  };
-  bindIssueFields(request, body);
+  const userID = signedInUserId(req);
+  if (!userID) return res.status(401).json({ error: "Unauthorized." });
 
   try {
+    const conn = await pool;
+    // created_by is the signed-in user, never the userID the form sends
+    const body = { ...req.body, userID };
+    if (!(await validateIssueBody(conn, body, res))) return;
+
+    const request = conn.request();
+    bindIssueFields(request, body);
+
     const result = await request.query(`
       INSERT INTO tbl_parliamentary_issue (
         wing, division, subject, file_number, parliamentary_issue_type, remarks, assurance_number,
@@ -299,24 +457,32 @@ async function createParliamentaryIssue(req, res) {
     const parliamentary_issue_id = result.recordset[0].parliamentary_issue_id;
     res.status(201).json({ parliamentary_issue_id });
   } catch (err) {
-    console.log(err);
-    return res.sendStatus(500);
+    return serverError(res, "save the parliamentary issue", err);
   }
 }
 
 async function editParliamentaryIssue(req, res) {
-  const conn = await pool;
-  const request = conn.request();
-  const body = {
-    ...req.body,
-    userID: req.user?.userId ?? req.body.userID,
-  };
-  request.input("parliamentaryIssueID", body.parliamentaryIssueID);
-  bindIssueFields(request, body);
+  // updated_by is the signed-in user, never a value from the request
+  const userID = signedInUserId(req);
+  if (!userID) return res.status(401).json({ error: "Unauthorized." });
+
+  const parliamentaryIssueID = parseId(req.body.parliamentaryIssueID);
+  if (!parliamentaryIssueID) return res.status(400).json({ error: "Invalid parliamentary issue." });
 
   try {
+    const conn = await pool;
+    const body = { ...req.body, userID };
+    if (!(await validateIssueBody(conn, body, res))) return;
+
+    const request = conn.request();
+    request.input("parliamentaryIssueID", sql.Int, parliamentaryIssueID);
+    bindIssueFields(request, body);
+
+    // Only an issue inside the caller's data scope can be updated (QC PI-BE-01, fixed with
+    // MOPSW-BE-01). An id outside it matches no row and is answered as "not found" below.
+    const { joinSql, whereSql } = applyDataScope(request, req.user, { strategy: "viaCreatedBy", alias: "tpi" });
     const result = await request.query(`
-      UPDATE tbl_parliamentary_issue SET
+      UPDATE tpi SET
         wing = @wing,
         division = @division,
         subject = @parliamentarySubject,
@@ -370,27 +536,31 @@ async function editParliamentaryIssue(req, res) {
         updated_by = @userID,
         updated_date = getDate()
       OUTPUT INSERTED.parliamentary_issue_id
-      WHERE parliamentary_issue_id = @parliamentaryIssueID
+      FROM tbl_parliamentary_issue AS tpi
+      ${joinSql}
+      WHERE tpi.parliamentary_issue_id = @parliamentaryIssueID
+      ${whereSql}
     `);
 
     if (!result.recordset?.length) {
-      return res.status(404).json({ message: "Parliamentary issue not found" });
+      return res.status(404).json({ error: "Parliamentary issue not found." });
     }
 
     res.status(201).json({
       parliamentary_issue_id: result.recordset[0].parliamentary_issue_id,
     });
   } catch (err) {
-    console.log(err);
-    return res.sendStatus(500);
+    return serverError(res, "update the parliamentary issue", err);
   }
 }
 
 async function getUpdateParliamentaryIssueData(req, res) {
-  const parliamentaryIssueID = req.params.parliamentaryIssueID;
+  const parliamentaryIssueID = parseId(req.params.parliamentaryIssueID);
+  if (!parliamentaryIssueID) return res.status(400).json({ error: "Invalid parliamentary issue." });
+
   const conn = await pool;
   const request = conn.request();
-  request.input("parliamentaryIssueID", parliamentaryIssueID);
+  request.input("parliamentaryIssueID", sql.Int, parliamentaryIssueID);
 
   try {
     const { joinSql, whereSql } = applyDataScope(request, req.user, { strategy: "viaCreatedBy", alias: "tpi" });
@@ -403,14 +573,18 @@ async function getUpdateParliamentaryIssueData(req, res) {
     `);
     res.json(result.recordset);
   } catch (err) {
-    console.log(err);
-    return res.sendStatus(500);
+    return serverError(res, "load the parliamentary issue", err);
   }
 }
 
 async function deleteParliamentaryIssue(req, res) {
-  const parliamentaryIssueID = req.params.parliamentaryIssueID;
-  const userID = req.user?.userId ?? req.params.userID;
+  const parliamentaryIssueID = parseId(req.params.parliamentaryIssueID);
+  if (!parliamentaryIssueID) return res.status(400).json({ error: "Invalid parliamentary issue." });
+
+  // The log names the signed-in user, never the :userID in the address (QC PI-BE-04/05).
+  // Both values are numbers by now, so no request text can reach the log line.
+  const userID = signedInUserId(req);
+  if (!userID) return res.status(401).json({ error: "Unauthorized." });
 
   const now = new Date();
   const datePart = now.toISOString().slice(0, 10).replace(/-/g, "");
@@ -423,7 +597,7 @@ async function deleteParliamentaryIssue(req, res) {
 
   const conn = await pool;
   const request = conn.request();
-  request.input("parliamentaryIssueID", parliamentaryIssueID);
+  request.input("parliamentaryIssueID", sql.Int, parliamentaryIssueID);
 
   try {
     const { joinSql, whereSql } = applyDataScope(request, req.user, { strategy: "viaCreatedBy", alias: "tpi" });
@@ -440,9 +614,13 @@ async function deleteParliamentaryIssue(req, res) {
     }
 
     const dataJSON = JSON.stringify(dataToDelete.recordset[0]);
+    // The DELETE carries the scope itself, not only the SELECT above it (QC PI-BE-08)
     const result = await request.query(`
-      DELETE FROM tbl_parliamentary_issue
-      WHERE parliamentary_issue_id = @parliamentaryIssueID
+      DELETE tpi
+      FROM tbl_parliamentary_issue tpi
+      ${joinSql}
+      WHERE tpi.parliamentary_issue_id = @parliamentaryIssueID
+      ${whereSql}
     `);
 
     if (result.rowsAffected[0] > 0) {
@@ -456,8 +634,7 @@ async function deleteParliamentaryIssue(req, res) {
 
     return res.status(404).send("Data not found");
   } catch (err) {
-    console.log(err);
-    return res.sendStatus(500);
+    return serverError(res, "delete the parliamentary issue", err);
   }
 }
 

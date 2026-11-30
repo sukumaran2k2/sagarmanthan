@@ -52,9 +52,27 @@ async function createMmt(req, res) {
             query = "INSERT into mmt_terminal_jetty (terminal_name, type, national_waterway_id, state_id, district_id, latitude, longitude) OUTPUT INSERTED.terminal_id values (@name, @type, @nationalWaterway, @state, @district, @latitude, @longitude)";
             break;
 
-        case "mmt_project_category":
-            query = "INSERT into mmt_project_category (project_category_name) values (@name)";
+        case "mmt_project_category": {
+            // project_category_id is not an IDENTITY column, and broad_category_id and status are
+            // NOT NULL with no default, so all three are set here. The next id is taken under a
+            // lock so two adds at the same moment cannot get the same id.
+            const broadCategoryId = Number(req.body.broadCategoryId);
+            const broad = Number.isInteger(broadCategoryId) && broadCategoryId > 0
+                ? await conn.request().input("broadCategoryId", broadCategoryId)
+                    .query("SELECT 1 AS ok FROM mmt_broad_category WHERE broad_category_id = @broadCategoryId AND status = 1")
+                : { recordset: [] };
+            if (!broad.recordset.length) {
+                return res.status(400).json({ message: "Select a broad category for the project category." });
+            }
+            request.input("broadCategoryId", broadCategoryId);
+            query = `SET XACT_ABORT ON;
+                BEGIN TRANSACTION;
+                INSERT into mmt_project_category (project_category_id, project_category_name, broad_category_id, status)
+                SELECT ISNULL(MAX(project_category_id), 0) + 1, @name, @broadCategoryId, 1
+                FROM mmt_project_category WITH (UPDLOCK, HOLDLOCK);
+                COMMIT TRANSACTION;`;
             break;
+        }
 
         case "mmt_wings":
             wingCode = req.body.wingCode;
@@ -100,9 +118,6 @@ async function createMmt(req, res) {
             query = "INSERT into mmt_mp_constituency (mpc_name, state_id) values (@name, @stateId)";
             break;
 
-        case "mmt_project_category":
-            query = "INSERT into mmt_project_category (project_category_name) values (@name)";
-            break;
 
         case "mmt_funding_agency":
             query = "INSERT into mmt_funding_agency (fa_name) values (@name)";
@@ -157,18 +172,20 @@ async function createMmt(req, res) {
         case "mmt_ministry":
             query = "INSERT into mmt_ministry (ministry_name) values (@name)";
             break;
-       case "mmt_organisation":
-        organisationName = req.body.organisationName;
-        organisationCode = req.body.organisationCode;
-        organisationCategory = req.body.organisationCategory;
+              case "mmt_organisation":
+                organisationName = req.body.organisationName;
+                organisationCode = req.body.organisationCode;
+                organisationCategory = req.body.organisationCategory;
 
-        request.input("organisationName", organisationName);
-        request.input("organisationCode", organisationCode);
-        request.input("organisationCategory", organisationCategory);
+                request.input("organisationName", organisationName);
+                request.input("organisationCode", organisationCode);
+                request.input("organisationCategory", organisationCategory);
+                request.input("wingId", req.body.wing ?? null);
+                request.input("divisionId", req.body.division ?? null);
 
             query = `
-                    INSERT INTO mmt_organisation (organisation_name, organisation_code, organisation_category_id)
-                    VALUES (@organisationName, @organisationCode, @organisationCategory);
+                    INSERT INTO mmt_organisation (organisation_name, organisation_code, organisation_category_id, wing_id, division_id)
+                    VALUES (@organisationName, @organisationCode, @organisationCategory, @wingId, @divisionId);
                 `;
             break;
 
@@ -319,6 +336,9 @@ async function getDropDownData(req, res) {
 
         case "mmt_project_category":
             query = "SELECT project_category_id, project_category_name FROM mmt_project_category WHERE status = 1 ORDER BY project_category_name";
+            break;
+        case "mmt_broad_category":
+            query = "SELECT broad_category_id, broad_category_name FROM mmt_broad_category WHERE status = 1 ORDER BY broad_category_name";
             break;
 
         case "mmt_scheme":
@@ -516,6 +536,9 @@ async function getDropDownData(req, res) {
         case "mmt_kpi_dgs_grade":
             query = "SELECT * FROM mmt_kpi_dgs_grade";
             break;
+        case "mmt_kpi_dgs_type":
+            query = "SELECT * FROM mmt_kpi_dgs_type";
+            break;
         case "mmt_conciliation_first_party":
             query = "SELECT * FROM mmt_conciliation_first_party";
             break;
@@ -566,6 +589,11 @@ async function getDropDownData(req, res) {
             query = "SELECT stage_id, stage_name FROM mmt_consultant_appointment_stage ORDER BY stage_id";
             break;
 
+
+        // Official Foreign Visit workflow stages (Proposed / Sanctioned / Visited / Not Visited / Rejected)
+        case "mmt_ofv_stage":
+            query = "SELECT fv_stage_id, fv_stage_name FROM mmt_ofv_stage WHERE status = 1 ORDER BY fv_stage_id";
+            break;
         case "tbl_project_sub_stage":
             query = "SELECT sub_stage_id, sub_stage_name FROM tbl_project_sub_stage WHERE sub_stage_id BETWEEN 3 AND 10 ORDER BY sub_stage_id";
             break;
@@ -739,9 +767,6 @@ async function getMmt(req, res) {
             query = "SELECT * FROM mmt_mp_constituency";
             break;
 
-        case "mmt_project_category":
-            query = "SELECT * FROM mmt_project_category";
-            break;
 
         case "mmt_funding_agency":
             query = "SELECT * FROM mmt_funding_agency";
@@ -865,7 +890,10 @@ async function updateMmt(req, res)
 {
     const tid = req.body.TID;
     const ID = req.body.rowID;
-    const name = req.body.name;
+    const name = req.body.name ?? req.body.organisationName;
+    const category = req.body.category ?? req.body.organisationCategory;
+    const code = req.body.code?? req.body.organisationCode?? req.body.wingCode?? req.body.divisionCode?? req.body.iaCode ?? req.body.departmentCode;;
+    const clearenceName = req.body.name;
     const wingId = req.body.wingId;
     const divId = req.body.divId;
     const stateId = req.body.stateId;
@@ -873,8 +901,10 @@ async function updateMmt(req, res)
     const projectOutputId = req.body.projectOutputId;
     const division = req.body.division;
     const district = req.body.district;
-    const category = req.body.category;
-    const code = req.body.code;
+    const status = req.body.status;
+    const broadCategoryId = Number.isInteger(Number(req.body.broadCategoryId)) && Number(req.body.broadCategoryId) > 0 ? Number(req.body.broadCategoryId) : null;
+
+   
     const portalCategory = req.body.portalCategory;
     const empID = req.body.empID;
     const Designation = req.body.Designation;
@@ -884,16 +914,19 @@ async function updateMmt(req, res)
     const conn = await pool;
     const request = conn.request();
     request.input("ID", ID);
+    request.input("code", code);
+    request.input("clearenceName", clearenceName);
     request.input("name", name);
-
     request.input("divId", divId);
     request.input("wingId", wingId);
+    request.input("status", status === undefined ? null : Number(status));
+    request.input("broadCategoryId", broadCategoryId);
 
     let query;
     switch (tid) {
         case "mmt_source_of_funding":
-            query = "UPDATE mmt_source_of_funding SET source_of_funding_name = @name WHERE source_of_funding_id = @ID";
-            break;
+        query = "UPDATE mmt_source_of_funding SET source_of_funding_name = @name, status = COALESCE(@status, status) WHERE source_of_funding_id = @ID";
+        break;
 
         case "mmt_nationalwaterways":
             query = "UPDATE mmt_nationalwaterways SET nationalwaterways_name = @name WHERE nationalwaterways_id = @ID";
@@ -925,76 +958,74 @@ async function updateMmt(req, res)
             break;
 
         case "mmt_project_category":
-            query = "UPDATE mmt_project_category SET project_category_name = @name WHERE project_category_id = @ID";
+            query = "UPDATE mmt_project_category SET project_category_name = @name, broad_category_id = COALESCE(@broadCategoryId, broad_category_id), status = COALESCE(@status, status) WHERE project_category_id = @ID";
             break;
 
-        case "mmt_wings":
-            query = "UPDATE mmt_wings SET wing_name = @name WHERE wing_id = @ID";
+       case "mmt_wings":
+            query = "UPDATE mmt_wings SET wing_name = @name, wing_code = COALESCE(@code, wing_code), status = COALESCE(@status, status) WHERE wing_id = @ID";
             break;
 
         case "mmt_department":
-            query = "UPDATE mmt_department SET department_name = @name WHERE department_id = @ID";
+            
+            query = "UPDATE mmt_department SET department_name = @name,department_code=@code, status = COALESCE(@status, status) WHERE department_id = @ID";
             break;
 
         case "mmt_scheme":
-            query = "UPDATE mmt_scheme SET scheme_name = @name WHERE scheme_id = @ID";
+            query = "UPDATE mmt_scheme SET scheme_name = @name,status = @status WHERE scheme_id = @ID";
             break;
 
         case "mmt_initiative":
-            query = "UPDATE mmt_initiative SET initiative_name = @name WHERE initiative_id = @ID";
+            query = "UPDATE mmt_initiative SET initiative_name = @name, status = COALESCE(@status, status) WHERE initiative_id = @ID";
             break;
 
-        case "mmt_division":
-            query = "UPDATE mmt_division SET division_name = @name, wing_id = @wingId WHERE division_id = @ID";
+         case "mmt_division":
+            query = "UPDATE mmt_division SET division_name = @name, wing_id = @wingId, division_code = COALESCE(@code, division_code), status = COALESCE(@status, status) WHERE division_id = @ID";
             break;
 
         case "mmt_section":
-            query = "UPDATE mmt_section SET section_name = @name, division_id = @divId WHERE section_id = @ID";
+            request.input("sectionCode", req.body.sectionCode);
+            query = "UPDATE mmt_section SET section_name = @name, division_id = @divId, section_code = COALESCE(@sectionCode, section_code), status = COALESCE(@status, status) WHERE section_id = @ID";
             break;
 
         case "mmt_mp_constituency":
             request.input("stateId", stateId);
-            query = "UPDATE mmt_mp_constituency SET mpc_name = @name, state_id = @stateId WHERE mpc_id = @ID";
-            break;
-
-        case "mmt_project_category":
-            query = "UPDATE mmt_project_category SET project_category_name = @name WHERE project_category_id = @ID";
+            query = "UPDATE mmt_mp_constituency SET mpc_name = @name, status = @status,state_id = @stateId WHERE mpc_id = @ID";
             break;
 
         case "mmt_funding_agency":
-            query = "UPDATE mmt_funding_agency SET fa_name = @name WHERE fa_id = @ID";
+            query = "UPDATE mmt_funding_agency SET fa_name = @name,status = @status WHERE fa_id = @ID";
             break;
 
         case "mmt_implementing_agency":
-            query = "UPDATE mmt_implementing_agency SET ia_name = @name WHERE ia_id = @ID";
+            query = "UPDATE mmt_implementing_agency SET ia_name = @name,status = @status WHERE ia_id = @ID";
             break;
 
         case "mmt_state":
-            query = "UPDATE mmt_state SET state_name = @name WHERE state_id = @ID";
+            query = "UPDATE mmt_state SET state_name = COALESCE(@name, state_name), status = COALESCE(@status, status) WHERE state_id = @ID";
             break;
 
         case "mmt_district":
             request.input("stateId", stateId);
-            query = "UPDATE mmt_district SET district_name = @name, state_id = @stateId WHERE district_id = @ID";
+            query = "UPDATE mmt_district SET district_name = COALESCE(@name, district_name), state_id = COALESCE(@stateId, state_id), status = COALESCE(@status, status) WHERE district_id = @ID";
             break;
 
         case "mmt_output":
             request.input("units", units);
-            query = "UPDATE mmt_output SET project_output_name = @name, project_output_units = @units WHERE project_output_id = @ID";
+            query = "UPDATE mmt_output SET project_output_name = COALESCE(@name, project_output_name), project_output_units = COALESCE(@units, project_output_units), status = COALESCE(@status, status) WHERE project_output_id = @ID";
             break;
 
         case "mmt_outcome":
             request.input("units", units);
             request.input("projectOutputId", projectOutputId);
-            query = "UPDATE mmt_outcome SET project_outcome_name = @name, project_outcome_units = @units, project_output_id = @projectOutputId WHERE project_outcome_id = @ID";
+            query = "UPDATE mmt_outcome SET project_outcome_name = COALESCE(@name, project_outcome_name), project_outcome_units = COALESCE(@units, project_outcome_units), project_output_id = COALESCE(@projectOutputId, project_output_id), status = COALESCE(@status, status) WHERE project_outcome_id = @ID";
             break;
 
         case "mmt_clearance":
-            query = "UPDATE mmt_clearance SET clearance_name = @name WHERE clearance_id = @ID";
+            query = "UPDATE mmt_clearance SET clearance_name = COALESCE(@name, clearance_name), status = COALESCE(@status, status) WHERE clearance_id = @ID";
             break;
 
         case "mmt_ministry":
-            query = "UPDATE mmt_ministry SET ministry_name = @name WHERE ministry_id = @ID";
+            query = "UPDATE mmt_ministry SET ministry_name = COALESCE(@name, ministry_name), status = COALESCE(@status, status) WHERE ministry_id = @ID";
             break;
 
         case "mmt_dredger":
@@ -1009,14 +1040,19 @@ async function updateMmt(req, res)
             query = "UPDATE mmt_shipyard SET shipyard_name = @name WHERE shipyard_id = @ID";
             break;
 
-        case "mmt_organisation":
-            request.input("stateId", stateId);
-            request.input("division", division);
-            request.input("district", district);
-            request.input("category", category);
-            request.input("code", code);
-            query = "UPDATE mmt_organisation SET organisation_name = @name, organisation_code = @code, organisation_category_id = @category, state_id = @stateId, district_id = @district, wing_id = @wingId, division_id = @division WHERE organisation_id = @ID";
-            break;
+       case "mmt_organisation":
+        request.input("division", division);
+        request.input("category", category);
+        request.input("wing", req.body.wing ?? null);
+        query = `UPDATE mmt_organisation
+                SET organisation_name = COALESCE(@name, organisation_name),
+                    organisation_code = COALESCE(@code, organisation_code),
+                    organisation_category_id = COALESCE(@category, organisation_category_id),
+                    wing_id = COALESCE(@wing, wing_id),
+                    division_id = COALESCE(@division, division_id),
+                    status = COALESCE(@status, status)
+                WHERE organisation_id = @ID`;
+        break;
 
         case "mmt_employee_info":
             request.input("empID", empID);
@@ -1032,7 +1068,7 @@ async function updateMmt(req, res)
             const organizationID = orgIDResult.recordset[0].organization_id;
 
             request.input("organizationID", organizationID);
-            query = "UPDATE mmt_employee_info SET Emp_Name = @name, organization_id = @organizationID, Designation = @Designation, level = @designationLevel WHERE Emp_Id = @empID";
+            query = "UPDATE mmt_employee_info SET Emp_Name = @name, organization_id = @organizationID, Designation = @Designation, level = @designationLevel, status = COALESCE(@status, status) WHERE Emp_Id = @empID";
             break;
     }
 
@@ -1077,7 +1113,7 @@ async function toggleStatusMmt(req, res) {
     let query;
     switch (tid) {
         case "mmt_source_of_funding":
-            query = "UPDATE mmt_source_of_funding SET source_of_funding_name = @name WHERE source_of_funding_id = @rowID";
+            query = "UPDATE mmt_source_of_funding SET status = @status WHERE source_of_funding_id = @rowID";
             break;
 
         case "mmt_nationalwaterways":
@@ -1128,9 +1164,6 @@ async function toggleStatusMmt(req, res) {
             query = "UPDATE mmt_mp_constituency SET status = @status WHERE mpc_id = @rowID";
             break;
 
-        case "mmt_project_category":
-            query = "UPDATE mmt_project_category SET project_category_name = @name WHERE project_category_id = @rowID";
-            break;
 
         case "mmt_organisation":
             query = "UPDATE mmt_organisation SET status = @status WHERE organisation_id = @rowID";

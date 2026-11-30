@@ -9,20 +9,12 @@ export function fetchVIPReferenceDashboard() {
   return axiosInstance.get('/vip-reference-dashboard');
 }
 
-export function fetchVIPReferenceById(id) {
-  return axiosInstance.get(`/vip-reference/${id}`);
-}
-
 export function createVIPReference(payload) {
   return axiosInstance.post('/vip-reference', payload);
 }
 
 export function updateVIPReference(payload) {
   return axiosInstance.put('/vip-reference', payload);
-}
-
-export function deleteVIPReference(id, userId) {
-  return axiosInstance.delete(`/vip-reference/${id}/${userId}`);
 }
 
 // ── Dropdowns ──
@@ -76,10 +68,3 @@ export function fetchVIPPendencyWingDetail(wingId, countDate) {
 export function fetchVIPPendencyDivisionDetail(divisionId, countDate) {
   return axiosInstance.get(`/getvippendency-divisionwise/${divisionId}/${countDate}`);
 }
-
-// ── Generic Report Fetch ──
-
-export function fetchVipReportByUrl(url) {
-  return axiosInstance.get(url);
-}
-

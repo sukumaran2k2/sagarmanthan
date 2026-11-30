@@ -2,7 +2,7 @@ import axios from 'axios';
 import { decodeAccessToken } from '../../utils/authSession';
 import { getAccessToken } from '../../utils/tabSession';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://sagarmanthan.ntcpwc.net:8443/api';
 
 const getAuthHeaders = () => {
   const token = getAccessToken();
@@ -91,6 +91,24 @@ export const fetchOvdMinistryChartB2 = async ({
   makvThemeSelect = '0'
 } = {}) => {
   const url = `${API_BASE_URL}/OVD-ministry-b2-chart/${wingID}/${orgID}/${vision}/${priority}/${vibhasID}/${mivChapterSelect}/${makvThemeSelect}`;
+  const response = await axios.get(url, getAuthHeaders());
+  return response.data;
+};
+
+/**
+ * Organisation dashboard analytics - B level, scoped to the logged-in organisation.
+ * The backend resolves the organisation from userID (imp_agency), so no wingID/orgID is sent.
+ * Returns the same { total, categories } shape as the ministry B2 chart.
+ */
+export const fetchOvdOrganisationChart = async ({
+  vision = 0,
+  priority = 0,
+  vibhasID = 0,
+  userID = '1',
+  mivChapterSelect = '0',
+  makvThemeSelect = '0'
+} = {}) => {
+  const url = `${API_BASE_URL}/OVD-organisation-chart/${userID}/${vision}/${priority}/${vibhasID}/${mivChapterSelect}/${makvThemeSelect}`;
   const response = await axios.get(url, getAuthHeaders());
   return response.data;
 };

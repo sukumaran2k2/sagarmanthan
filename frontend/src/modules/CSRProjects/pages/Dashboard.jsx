@@ -49,6 +49,21 @@ const CARD_THEME = {
   sky: 'bg-sky-50 dark:bg-sky-950/40 text-sky-600 dark:text-sky-400 border-sky-100 dark:border-sky-900',
 };
 
+// One status segment of a stacked bar. Its width follows its share of the bar, and it always
+// shows its number (projects, or value in ₹ Cr): a small segment is widened just enough to fit.
+function BarSegment({ value, metric, color, title }) {
+  const text = metric === 'projects' ? count(value) : formatCrore(value);
+  return (
+    <div
+      title={`${title}: ${metric === 'projects' ? `${count(value)} projects` : cr(value)}`}
+      className="h-full flex items-center justify-center px-[3px] text-[9px] font-bold text-white whitespace-nowrap"
+      style={{ flex: `${value} 1 0px`, minWidth: `${String(text).length * 6 + 8}px`, backgroundColor: color }}
+    >
+      {text}
+    </div>
+  );
+}
+
 function KpiCard({ label, icon: Icon, theme, children, foot }) {
   return (
     <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm flex flex-col">
@@ -131,7 +146,8 @@ function TrendChart({ data, onRootReady, dark }) {
     const yRenderer = am5xy.AxisRendererY.new(root, {});
     yRenderer.labels.template.setAll({ fontSize: 9, fill: am5.color(c.muted), fontWeight: '600' });
     yRenderer.grid.template.setAll({ stroke: am5.color(c.grid), strokeDasharray: [3, 3] });
-    const yAxis = chart.yAxes.push(am5xy.ValueAxis.new(root, { renderer: yRenderer, min: 0, extraMax: 0.08, numberFormat: '₹#,###' }));
+    // extraMax leaves room above the tallest bar for its value label
+    const yAxis = chart.yAxes.push(am5xy.ValueAxis.new(root, { renderer: yRenderer, min: 0, extraMax: 0.12, numberFormat: '₹#,###' }));
     TREND_SERIES.forEach((s) => {
       const color = am5.color(s.color);
       const series = chart.series.push(am5xy.ColumnSeries.new(root, {
@@ -139,6 +155,15 @@ function TrendChart({ data, onRootReady, dark }) {
         tooltip: am5.Tooltip.new(root, { labelText: `{categoryX} – ${s.label}: [bold]₹ {valueY.formatNumber("#,###.##")} Cr[/]` }),
       }));
       series.columns.template.setAll({ fill: color, stroke: color, width: am5.percent(90), cornerRadiusTL: 4, cornerRadiusTR: 4 });
+      // The value (₹ Cr) above each bar; zero years stay unlabelled
+      series.bullets.push(() => {
+        const label = am5.Label.new(root, {
+          text: '{valueY.formatNumber("#,###.##")}', populateText: true, centerX: am5.p50, centerY: am5.p100,
+          paddingBottom: 2, fontSize: 9, fontWeight: '700', fill: am5.color(c.text),
+        });
+        label.adapters.add('text', (text, target) => (Number(target.dataItem?.get('valueY')) ? text : ''));
+        return am5.Bullet.new(root, { locationY: 1, sprite: label });
+      });
       series.data.setAll(data);
     });
     xAxis.data.setAll(data);
@@ -331,26 +356,39 @@ export default function Dashboard({ notify, isOrgUser }) {
 
       {/* KPI cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {/* Total projects first, with the two progress figures under it (kept compact so the
+            row of cards stays the height of the others) */}
+        <KpiCard
+          label="Project Progress"
+          icon={Activity}
+          theme="emerald"
+          foot={(
+            <span className="flex flex-wrap gap-x-4 gap-y-1">
+              <span className="whitespace-nowrap"><span className="inline-block h-2 w-2 rounded-full bg-blue-600 mr-1.5" /><span className="font-black text-blue-600 dark:text-blue-400">{show(count(kpi.underImplementation))}</span> Under Implementation</span>
+              <span className="whitespace-nowrap"><span className="inline-block h-2 w-2 rounded-full bg-emerald-600 mr-1.5" /><span className="font-black text-emerald-600 dark:text-emerald-400">{show(count(kpi.completed))}</span> Completed</span>
+            </span>
+          )}
+        >
+          <span className="text-2xl font-black text-[#1e1b4b] dark:text-slate-100">{show(count(kpi.projects))}</span>
+          <span className="ml-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">total projects</span>
+        </KpiCard>
         <KpiCard label="CSR Fund Allotted" icon={Coins} theme="indigo" foot={allYears ? 'All financial years' : `For ${yearLabel}`}>
           <span className="text-2xl font-black text-[#4f46e5] dark:text-indigo-400">{show(cr(kpi.fundAllotted))}</span>
         </KpiCard>
         <KpiCard label="Total Project Value" icon={IndianRupee} theme="sky" foot={<>Across <span className="font-black text-slate-700 dark:text-slate-200">{show(count(kpi.projects))}</span> projects</>}>
           <span className="text-2xl font-black text-sky-700 dark:text-sky-400">{show(cr(kpi.projectValue))}</span>
         </KpiCard>
-        <KpiCard label="CSR Expenditure" icon={Wallet} theme="amber" foot={allYears ? 'Booked across all years' : `Booked in ${yearLabel}`}>
+        {/* As in Fund Details and the fund summary: years with a fund entry only; spending in a
+            year with no fund entry is shown below the figure, not added to it */}
+        <KpiCard
+          label="CSR Expenditure"
+          icon={Wallet}
+          theme="amber"
+          foot={Number(kpi.unfundedExpenditure) > 0
+            ? `${allYears ? 'All financial years' : `For ${yearLabel}`}; another ${cr(kpi.unfundedExpenditure)} was booked in years with no fund entry`
+            : (allYears ? 'Booked across all years' : `Booked in ${yearLabel}`)}
+        >
           <span className="text-2xl font-black text-amber-700 dark:text-amber-400">{show(cr(kpi.expenditure))}</span>
-        </KpiCard>
-        <KpiCard label="Project Progress" icon={Activity} theme="emerald">
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <span className="text-2xl font-black text-blue-600 dark:text-blue-400 block">{show(count(kpi.underImplementation))}</span>
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Under Implementation</span>
-            </div>
-            <div>
-              <span className="text-2xl font-black text-emerald-600 dark:text-emerald-400 block">{show(count(kpi.completed))}</span>
-              <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Completed</span>
-            </div>
-          </div>
         </KpiCard>
       </div>
 
@@ -486,20 +524,11 @@ export default function Dashboard({ notify, isOrgUser }) {
                         <td className="px-3 py-2 text-slate-800 dark:text-slate-100 font-semibold">{o.organisationName}</td>
                         <td className="px-3 py-2">
                           {/* Stacked bar, scaled to the largest organisation in the table */}
-                          <div className="flex gap-[2px] h-5 rounded overflow-hidden" style={{ width: `${Math.max(2, (rowTotal / orgMax) * 100)}%` }}>
+                          <div className="flex gap-[2px] h-5 rounded overflow-hidden" style={{ width: `${Math.max(2, (rowTotal / orgMax) * 100)}%`, minWidth: 'fit-content' }}>
                             {rowTotal > 0 && orgStatuses.map((s) => {
                               const v = statusValue(o, s.key);
                               if (!v) return null;
-                              return (
-                                <div
-                                  key={s.key}
-                                  title={`${o.organisationName} – ${s.label}: ${orgMetric === 'projects' ? `${count(v)} projects` : cr(v)}`}
-                                  className="h-full flex items-center justify-center text-[9px] font-bold text-white overflow-hidden"
-                                  style={{ width: `${(v / rowTotal) * 100}%`, backgroundColor: s.color }}
-                                >
-                                  {orgMetric === 'projects' && (v / orgMax) > 0.06 ? v : ''}
-                                </div>
-                              );
+                              return <BarSegment key={s.key} value={v} metric={orgMetric} color={s.color} title={`${o.organisationName} – ${s.label}`} />;
                             })}
                           </div>
                         </td>
@@ -546,21 +575,13 @@ export default function Dashboard({ notify, isOrgUser }) {
                 return (
                   <div key={f.focusId} className="grid grid-cols-[minmax(120px,220px)_1fr_auto] items-center gap-3">
                     <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate" title={f.focusName}>{f.focusName}</span>
-                    {/* Stacked bar, scaled to the largest focus area */}
-                    <div className="flex gap-[2px] h-5 rounded overflow-hidden" style={{ width: `${Math.max(1, (rowTotal / focusMax) * 100)}%` }}>
+                    {/* Stacked bar, scaled to the largest focus area. Every segment shows its
+                        number; a small segment is widened just enough to fit it. */}
+                    <div className="flex gap-[2px] h-5 rounded overflow-hidden" style={{ width: `${Math.max(1, (rowTotal / focusMax) * 100)}%`, minWidth: 'fit-content' }}>
                       {rowTotal > 0 && focusStatuses.map((s) => {
                         const v = f.statuses[s.key]?.[focusMetric] || 0;
                         if (!v) return null;
-                        return (
-                          <div
-                            key={s.key}
-                            title={`${f.focusName} – ${s.label}: ${focusMetric === 'projects' ? `${count(v)} projects` : cr(v)}`}
-                            className="h-full flex items-center justify-center text-[9px] font-bold text-white overflow-hidden"
-                            style={{ width: `${(v / rowTotal) * 100}%`, backgroundColor: s.color }}
-                          >
-                            {focusMetric === 'projects' && (v / focusMax) > 0.06 ? v : ''}
-                          </div>
-                        );
+                        return <BarSegment key={s.key} value={v} metric={focusMetric} color={s.color} title={`${f.focusName} – ${s.label}`} />;
                       })}
                     </div>
                     <span className="text-[11px] font-black text-slate-800 dark:text-slate-100 text-right min-w-[88px] whitespace-nowrap">

@@ -1,4 +1,11 @@
-import { getSessionClaims, isOrgSeniorOfficer, isSuperAdmin } from './authSession';
+import {
+  getSessionClaims,
+  isOrgSeniorOfficer,
+  isSuperAdmin,
+  getSessionOrganisationId,
+  isOrganisationUser,
+  isViewOnlyAdmin,
+} from './authSession';
 import {
   TAB_TO_MODULE,
   PUBLIC_UI_TABS,
@@ -46,16 +53,51 @@ export function getAllowedModuleCodes() {
   return codes.map((c) => String(c).toUpperCase());
 }
 
+/**
+ * Codes that mean the same module, so a grant under any spelling satisfies all of them.
+ * DRISHTI_PORTAL is the tbl_modules code; ONE_VISION_ONE_DOCUMENT and OVOD are spellings the UI
+ * still uses. The other groups mirror MODULE_ALIASES in backend/src/middleware/modulePermission.js.
+ */
+const CODE_ALIASES = [
+  ['DRISHTI_PORTAL', 'ONE_VISION_ONE_DOCUMENT', 'OVOD'],
+  ['GMIS_MOU', 'GMIS_IMW_MOU_TRACKING'],
+  ['MIV_2030', 'MIV2030'],
+  ['CABINET_NOTES_OTHER_MINISTRIES', 'CABINET_NOTES_OTHER_MINISTRY'],
+];
+
+/** Every spelling of a module code, so a lookup matches however the grant was stored. */
+export function moduleCodeAliases(moduleCode) {
+  const upper = String(moduleCode || '').toUpperCase();
+  const group = CODE_ALIASES.find((g) => g.includes(upper));
+  return group || (upper ? [upper] : []);
+}
+
 export function hasModuleAccess(moduleCode) {
   if (!moduleCode || isSuperAdmin()) return false;
-  const upper = String(moduleCode).toUpperCase();
   const allowed = getAllowedModuleCodes();
+  return moduleCodeAliases(moduleCode).some((code) => allowed.includes(code));
+}
 
-  if (upper === 'DRISHTI_PORTAL' || upper === 'ONE_VISION_ONE_DOCUMENT' || upper === 'OVOD') {
-    return allowed.includes('DRISHTI_PORTAL') || allowed.includes('ONE_VISION_ONE_DOCUMENT') || allowed.includes('OVOD');
-  }
+/**
+ * Whether the user may see a module in the menu and open its pages: the organisation must have
+ * the module and the user's own permission row must have Read ticked. No row, or Read off,
+ * means no access, even when Create/Update/Delete are ticked. View Only Admin reads every module
+ * the organisation has.
+ */
+export function hasModuleReadAccess(moduleCode) {
+  if (!hasModuleAccess(moduleCode)) return false;
+  if (isViewOnlyAdmin()) return true;
 
-  return allowed.includes(upper);
+  const claims = getSessionClaims();
+  const list = Array.isArray(claims?.modulePermissions) ? claims.modulePermissions : [];
+  const aliases = moduleCodeAliases(moduleCode);
+  const match = list.find((p) => {
+    const pCode = String(p.moduleCode || p.module_code || '').toUpperCase();
+    return !!pCode && aliases.includes(pCode);
+  });
+  if (!match) return false;
+
+  return !!(match.read ?? match.canRead ?? match.can_read);
 }
 
 export function isSuperAdminTab(tab) {
@@ -67,12 +109,31 @@ export function usesOwnPageHeader(tab) {
   return t === 'landing' || SUPERADMIN_TABS.has(t) || SENIOR_OFFICER_TABS.has(t);
 }
 
+const LUMPSUM_TABS = new Set([
+  'projects-lumpsum',
+  'projects-lumpsum-list',
+  'projects-lumpsum-input-form',
+  'Lumpsum - IWAI',
+  'Lumpsum IWAI Data List',
+  'Lumpsum IWAI Input Form',
+]);
+
+function canAccessLumpsum() {
+  if (!isOrganisationUser()) return true; // Ministry users
+  return getSessionOrganisationId() === 17;
+}
+
 export function canAccessTab(tab) {
   if (!tab) return false;
 
   const key = normalizeTab(tab);
 
   if (PUBLIC_TABS.has(tab) || PUBLIC_TABS.has(key)) return true;
+
+  // Lumpsum - IWAI: Ministry users and Organisation 17 only
+  if (LUMPSUM_TABS.has(tab) || LUMPSUM_TABS.has(key)) {
+    if (!canAccessLumpsum()) return false;
+  }
 
   if (SENIOR_OFFICER_TABS.has(key)) {
     if (isOrgSeniorOfficer()) return true;
@@ -86,14 +147,18 @@ export function canAccessTab(tab) {
 
   const code = getModuleCodeForTab(key) || TAB_TO_MODULE[key];
   if (!code) return false;
-  return hasModuleAccess(code);
+  return hasModuleReadAccess(code);
 }
 
 export function canAccessMenuItem(item) {
   if (!item) return false;
-  if (item.moduleCode) return hasModuleAccess(item.moduleCode);
-  return canAccessTab(item.tab || item.targetTab || item.label);
-}
+  
+  const tab = item.tab || item.targetTab || item.label;
+  if (tab && LUMPSUM_TABS.has(tab) && !canAccessLumpsum()) return false;
+
+  if (item.moduleCode) return hasModuleReadAccess(item.moduleCode);
+    return canAccessTab(item.tab || item.targetTab || item.label);
+  }
 
 export function filterMenuByAccess(menuData) {
   if (isSuperAdmin()) {

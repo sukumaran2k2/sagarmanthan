@@ -10,7 +10,9 @@ import ExportDropdown from '../../../../components/ExportDropdown';
 import CopyButton from '../../../../components/CopyButton';
 import ChartExportMenu from '../../../../components/ChartExportMenu';
 import { exportReportToPdf } from '../../../../utils/exportReportPdf';
+import { keepValueLabelsApart } from '../../../../utils/chartValueLabels';
 import { COMMON_TOASTS } from '../../../../utils/notify';
+import { exportGridToExcel } from '../../../../utils/exportGridReport';
 
 export default function CapacityUtilizationReports({ notify }) {
   const gridRef = useRef(null);
@@ -141,6 +143,8 @@ export default function CapacityUtilizationReports({ notify }) {
     legend.data.setAll(chart.series.values);
 
     chart.set('cursor', am5xy.XYCursor.new(root, { behavior: 'none', xAxis }));
+    // Numbers that would land on one another are moved apart
+    keepValueLabelsApart(root, chart);
     chart.appear(800, 100);
 
     return () => { root.dispose(); setChartRoot(null); };
@@ -162,15 +166,16 @@ export default function CapacityUtilizationReports({ notify }) {
     let tsv = columnDefs.map((c) => c.headerName).join('\t') + '\n';
     filteredRowData.forEach((row) => { tsv += columnDefs.map((c) => row[c.field] ?? '').join('\t') + '\n'; });
     navigator.clipboard.writeText(tsv).then(
-      () => notify?.(COMMON_TOASTS.copySuccess(filteredRowData.length)),
+      () => notify?.(COMMON_TOASTS.copySuccess(filteredRowData.length, 'from the report')),
       () => notify?.(COMMON_TOASTS.copyFailed()),
     );
   };
 
   const handleExport = (type) => {
-    if (type === 'Excel' && gridRef.current?.api) {
-      gridRef.current.api.exportDataAsCsv({ fileName: 'csl_capacity_utilization_report.csv' });
-      notify?.(COMMON_TOASTS.excelExported('csl_capacity_utilization_report.csv'));
+    if (type === 'Excel') {
+      // Works in Chart view too: the table (and its grid) only exists in Table view
+      const file = exportGridToExcel({ title, columns: columnDefs, rows: filteredRowData, fileName: 'csl_capacity_utilization_report' });
+      notify?.(COMMON_TOASTS.excelExported(file, 'The report'));
     }
     else if (type === 'PDF') {
       exportReportToPdf({
@@ -179,8 +184,8 @@ export default function CapacityUtilizationReports({ notify }) {
         columnDefs,
         rowData: filteredRowData,
         fileName: 'csl_capacity_utilization_report',
-      });
-      notify?.(COMMON_TOASTS.downloadStarted('csl_capacity_utilization_report.pdf'));
+      }).then((file) => notify?.(COMMON_TOASTS.excelExported(file, 'The report')))
+        .catch((err) => { console.error('PDF export failed:', err); notify?.(COMMON_TOASTS.exportFailed()); });
     }
   };
 

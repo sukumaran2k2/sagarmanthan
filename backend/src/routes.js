@@ -1,4 +1,4 @@
-import { ministryOnly } from "./middleware/dataScope.js";
+import { ministryOnly, pinOwnUser } from "./middleware/dataScope.js";
 import { validateKpiBody } from "./middleware/kpiValidation.js";
 import { rejectPathTraversal } from "./middleware/pathGuard.js";
 import express from "express";
@@ -26,8 +26,6 @@ import attendanceTab from "./controllers/Governance/attendance.js";
 import excelDataTab from "./controllers/Governance/excelDataTab.js";
 import empAttendanceTab from "./controllers/Governance/empAttendance.js";
 //check
-import cpgramsTab from "./controllers/Governance/cpgrams.js";
-import cpgramsDataTab from "./controllers/Governance/cpgramsdata.js";
 import disposalTab from "./controllers/Governance/fileDisposal.js";
 import fileDataTab from "./controllers/Governance/fileData.js";
 import pendencyTab from "./controllers/Governance/pendency.js";
@@ -45,21 +43,12 @@ import gemProcurementTab from "./controllers/Governance/gemProcurement.js";
 import socialmediaTab from "./controllers/Governance/SocialMedia.js";
 import auditParaTab from "./controllers/Governance/auditPara.js";
 import decisionController from "./controllers/Governance/decisionImplement.js";
-import interStateController from "./controllers/Governance/interState.js";
-import interMinisterialController from "./controllers/Governance/interMinisterial.js";
 import eOfficeTab from "./controllers/Governance/eOffice.js";
 import EofficeFilePendancyTab from "./controllers/Governance/eOfficeFilePendancy.js";
 import EofficeReceiptPendancyTab from "./controllers/Governance/eOfficeReceiptPendancy.js";
 import EofficeFileDisposalTab from "./controllers/Governance/eOfficeFileDisposal.js";
-import cpgramController from "./controllers/Governance/cpgramNew.js";
-import cpgramInputController from "./controllers/Governance/cpgramInput.js";
-import cpgramProgressController from "./controllers/Governance/cpgramProgress.js";
-import cpgramPH3Controller from "./controllers/Governance/cpgramPH3.js";
-import cpgramAgeController from "./controllers/Governance/cpgramAge.js";
+import eOfficeEmployeesTab from "./controllers/Governance/eOfficeEmployees.js";
 import officialForeignVisitTab from "./controllers/Governance/officialForeignVisit.js";
-import flaggedShipTab from "./controllers/Governance/flaggedShip.js";
-import cruisePortsTab from "./controllers/Governance/cruisePorts.js";
-import reviewItemsTab from "./controllers/Governance/reviewItems.js"
 
 //HR
 import youngProfessionalsTab from "./controllers/HR/youngProfessionals.js";
@@ -73,10 +62,8 @@ import hrEmployeeTab from "./controllers/HR/hrEmployee.js";
 import hrTrainingTab from "./controllers/HR/hrTraining.js";
 import vacancyStatusTab from "./controllers/HR/vacancyStatus.js";
 import revisedHrPost from "./controllers/HR/revisedHrPost.js";
-import revisedHrDepartment from "./controllers/HR/revisedHrDepartment.js";
 import hrHelperTab from "./controllers/HR/hrHelperFunctions.js";
 import { pinOwnOrganisation, pinOwnRole } from "./controllers/HR/hrHelperFunctions.js";
-import hrReportInputTab from "./controllers/HR/hrReportInput.js";
 import otherOrgVacancyDetailsTab from "./controllers/HR/otherOrgVacancyDetails.js";
 
 import postRequestTab from "./controllers/HR/postRequest.js";
@@ -108,6 +95,9 @@ import activityTab from "./controllers/ProjectManagement/projectActivitiesAction
 import expenditureTab from "./controllers/ProjectManagement/projectExpenditureAction.js";
 import completionTab from "./controllers/ProjectManagement/addCompletionDateAction.js";
 
+//Lumpsum
+import lumpSumTab from "./controllers/ProjectManagement/addLumpSum.js";
+
 // REPORTS
 import parlimentaryReportTab from "./controllers/Reports/parliamentaryReports.js";
 import billReportTab from "./controllers/Reports/billPreConstitutionReports.js";
@@ -134,6 +124,7 @@ import projectsDataQcReportTab from "./controllers/Reports/dataQc/index.js";
 import projectsMisReportTab from "./controllers/Reports/projectMis/index.js";
 import kpiDgs1_0Tab from "./controllers/Reports/kpiDgs1_0.js";
 import kpiDgs2_0Tab from "./controllers/Reports/kpiDgs2_0.js";
+import kpiDgsFlaggingReports from "./controllers/Reports/kpiDgsFlagging.js";
 import kpiDgs3_0Tab from "./controllers/Reports/kpiDgs2_3.js";
 import TrafficVesselReportTab from "./controllers/Reports/trafficVesselReports.js";
 import TrafficVesselDrilldownReportTab from "./controllers/Reports/trafficVesselDrilldownReports.js";
@@ -167,33 +158,16 @@ import sciReportTab from "./controllers/Reports/sciReports.js";
 import imuTab from "./controllers/KPI/imuDetails.js";
 import imuReportTab from "./controllers/Reports/imuReports.js";
 
-import passengerTab from "./controllers/KPI/passenger.js";
 import financialParameterTab from "./controllers/KPI/financialParameter.js";
-import cruiseTab from "./controllers/KPI/cruiseController.js";
-import cargoOperationController from "./controllers/KPI/cargoOperation.js";
-import cargoHandledController from "./controllers/KPI/cargoHandle.js";
-import digitalPortalTab from "./controllers/KPI/digitalPortals.js";
-import DredgersTab from "./controllers/KPI/DredgersController.js";
-import iwaiVesselMovementController from "./controllers/KPI/iwaiVessel.js";
-import JettiesVesselsController from "./controllers/KPI/JettiesVessels.js";
-import PassengerMovementController from "./controllers/KPI/passengerMove.js";
-import iwaiPassengerController from "./controllers/KPI/iwaiPassenger.js";
-import SurveyVesselController from "./controllers/KPI/survey.js";
 import MajorPorts from "./controllers/KPI/majorPorts.js";
-import RoroTab from "./controllers/KPI/roro.js";
-import RoPaxTab from "./controllers/KPI/ropax.js";
-import SurveyVesselTab from "./controllers/KPI/surveyVessel.js";
-import CargoVesselTab from "./controllers/KPI/cargoVessel.js";
 import TrafficTab from "./controllers/KPI/traffic.js";
 import TrafficEntry from "./controllers/KPI/trafficEntry.js";
 import TrafficDashboard from "./controllers/KPI/trafficDashboardAccess.js";
 import PortPerformanceEntry from "./controllers/KPI/portPerformanceEntry.js";
+import PortPerformanceDwell from "./controllers/KPI/portPerformanceDwell.js";
 import FinancialParameterEntry from "./controllers/KPI/financialParameterEntry.js";
 import FinancialDashboard from "./controllers/KPI/financialDashboardAccess.js";
 import CruisePassengerTrafficEntry from "./controllers/KPI/cruisePassengerTrafficEntry.js";
-import vesselMovementTab from "./controllers/KPI/vesselTerminal.js";
-import PassengerTerminalController from "./controllers/KPI/PassengerTerminal.js";
-import cargoTerminalController from "./controllers/KPI/cargoTerminal.js";
 import KpiTimePerformanceTab from "./controllers/KPI/kpiTimePerformance.js";
 import RenewableEnergyEntry from "./controllers/KPI/renewableEnergyEntry.js";
 import MMDTab from "./controllers/KPI/mmdMaster.js";
@@ -203,18 +177,13 @@ import CourseMasterTab from "./controllers/KPI/courseMaster.js";
 import KpiDGS_2_2_Tab from "./controllers/KPI/DGS_2_2.js";
 // import KpiDGS_2_9_Tab from "./controllers/KPI/DGS_2_9.js";
 import KpiDGS_2_3_Tab from "./controllers/KPI/DGS_2_3.js";
-import CMECTabList from "./controllers/KPI/cmec.js";
 
-import mopswTracker from "./controllers/MopswTracker/mopsw_tracker.js";
 
 //Long Term Strategies
 import MIVTab from "./controllers/LongTermStrategies/miv.js";
-import AKVTab from "./controllers/LongTermStrategies/amritKaal.js";
 import gmisMouTab from "./controllers/LongTermStrategies/gmisMou.js";
 import gmisMouDashboard from "./controllers/LongTermStrategies/gmisMouDashboard.js";
-
-//User manuals
-import userManualMenu from "./controllers/UserManuals/userManual.js";
+import mivDashboard from "./controllers/LongTermStrategies/mivDashboard.js";
 
 //Knowledge Repository
 import KRTab from "./controllers/KnowledgeRepository/knowledgeRep.js";
@@ -224,7 +193,6 @@ import OVDTab from "./controllers/LongTermStrategies/oneVision.js";
 import OVDDataTab from "./controllers/LongTermStrategies/ovodGet.js";
 
 import marineTab from "./controllers/KPI/marineCasualty.js";
-import momOfPswMeetingsTab from "./controllers/Governance/addminutesofmeeting.js";
 
 import entryExitTab from "./controllers/KPI/entryExitPerformance.js"
 import conciliationCourtCaseTab from "./controllers/Legal/conciliationCourtCase.js"
@@ -399,49 +367,6 @@ router.get("/attendance/downloadSampleDocument", auth, attRead, attendanceTab.do
 //view Data - Attendance
 router.get("/excelData", auth, attRead, excelDataTab.getExcelData);
 
-router.get("/attendance/user-manual", auth, attRead, userManualMenu.attendanceManual);
-
-//cpgrams
-router.get("/cpgrams", cpgramsTab.getCpgrams);
-router.post("/cpgrams", cpgramsTab.upload.single('file'), cpgramsTab.createCpgrams);
-router.get("/cpgrams/download/:id", cpgramsTab.downloadCpgrams);
-router.delete("/cpgrams/:id", cpgramsTab.deleteCpgrams);
-router.post("/cpgrams/storecsv/:id", cpgramsTab.storeCsvData);
-//viewData-cpgrams
-router.get("/cpgramsData", cpgramsDataTab.getCpgramsData);
-
-//New Cpgram
-//Category
-router.get('/category-cpgram/:Month/:Year', cpgramController.getCategoryReport);
-router.get("/category-cpgram-all", cpgramController.getCategoryAllReport);
-router.post("/category-cpgram-create", cpgramInputController.upload.single('file'), cpgramInputController.addCPGRAMCategory);
-router.put("/category-cpgram-update", cpgramInputController.upload.single('file'), cpgramInputController.updateCPGRAMCategory);
-router.get("/category-cpgram-check", cpgramInputController.getCPGRAMCategoryCheck);
-router.get("/category-cpgram-History", cpgramController.getCPGRAMHistory);
-
-//Progress
-router.get('/progress-cpgram/:Month/:Year', cpgramController.getProgressReport);
-router.get("/progress-cpgram-all", cpgramController.getProgressAllReport);
-router.post("/progress-cpgram-create", cpgramProgressController.upload.single('file'), cpgramProgressController.addCPGRAMProgress);
-router.put("/progress-cpgram-update", cpgramProgressController.upload.single('file'), cpgramProgressController.updateCPGRAMProgress);
-router.get("/progress-cpgram-check", cpgramProgressController.getCPGRAMProgressCheck);
-router.get("/progress-cpgram-History", cpgramController.getCPGRAMProgressHistory);
-
-//Ministry pendancy
-router.get('/PH3-cpgram/:Month/:Year', cpgramController.getPH3Report);
-router.get("/PH3-cpgram-all", cpgramController.getPH3AllReport);
-router.post("/PH3-cpgram-create", cpgramPH3Controller.upload.single('file'), cpgramPH3Controller.addCPGRAMPH3);
-router.put("/PH3-cpgram-update", cpgramPH3Controller.upload.single('file'), cpgramPH3Controller.updateCPGRAMPH3);
-router.get("/PH3-cpgram-check", cpgramPH3Controller.getCPGRAMPH3Check);
-router.get("/PH3-cpgram-History", cpgramController.getCPGRAMPH3History);
-
-//Age pendancy
-router.get('/age-cpgram/:Month/:Year', cpgramController.getAgeReport);
-router.get("/age-cpgram-all", cpgramController.getAgeAllReport);
-router.post("/age-cpgram-create", cpgramAgeController.upload.single('file'), cpgramAgeController.addCPGRAMAge);
-router.put("/age-cpgram-update", cpgramAgeController.upload.single('file'), cpgramAgeController.updateCPGRAMAge);
-router.get("/age-cpgram-check", cpgramAgeController.getCPGRAMAgeCheck);
-router.get("/age-cpgram-History", cpgramController.getCPGRAMAgeHistory);
 
 // disposal
 router.get("/disposal", auth, eofficeRead, disposalTab.getDisposal);
@@ -513,7 +438,7 @@ router.post(
   "/mopsw-document-uploader",
   auth,
   requireAnyModulePermission("CABINET_NOTES_MOPSW", ["create", "update"]),
-  mopswDocumentTab.upload.array("files[]", 10),
+  mopswDocumentTab.uploadDocuments,
   mopswDocumentTab.mopswDocumentUploader
 );
 router.get(
@@ -531,12 +456,14 @@ router.get(
 router.delete(
   "/cabinet-mopsw-all/:cabinet_notes_mopsw_id/:userID",
   auth,
+  pinOwnUser(),
   requireModulePermission("CABINET_NOTES_MOPSW", "delete"),
   cabinetMopswTab.deleteCabinetNotesMopsw
 );
 router.delete(
   "/cabinet-mopsw/:cabinet_notes_mopsw_id/:userID",
   auth,
+  pinOwnUser(),
   requireModulePermission("CABINET_NOTES_MOPSW", "delete"),
   cabinetMopswTab.deleteCabinetNotesMopsw
 );
@@ -615,6 +542,7 @@ router.put(
 router.delete(
   "/parliamentary-issue/:parliamentaryIssueID/:userID",
   auth,
+  pinOwnUser(),
   requireModulePermission("PARLIAMENTARY_ISSUES", "delete"),
   parliamentaryIssueTab.deleteParliamentaryIssue
 );
@@ -706,12 +634,7 @@ router.get(
   requireModulePermission("VIP_REFERENCE", "read"),
   vipReferenceTab.getUpdateVipReferenceData
 );
-router.delete(
-  "/vip-reference/:vipReferenceID/:userID",
-  auth,
-  requireModulePermission("VIP_REFERENCE", "delete"),
-  vipReferenceTab.deleteVipReference
-);
+
 // router.get("/get-vip-wing-chart", vipReferenceTab.getVipWingChartData);
 // router.get("/get-vip-division-chart", vipReferenceTab.getVipDivisionChartData);
 // router.get("/get-vip-stage-chart", vipReferenceTab.getVipStageChartData);
@@ -728,19 +651,6 @@ router.delete("/audit-para/:audit_para_id", auth, ministryOnly, requireModulePer
 
 //Issues Tracking
 
-//Inter Ministrial
-router.get("/inter-ministerial", interMinisterialController.getInterMinisterialData);
-router.post("/inter-ministerial", interMinisterialController.addInterMinisterialData);
-router.put("/inter-ministerial", interMinisterialController.updateInterMinisterialData);
-router.get("/inter-ministerial/:ID", interMinisterialController.getUpdateInterMinisterialData);
-router.post("/inter-ministerial-document", interMinisterialController.upload.single('file'), interMinisterialController.addInterMinisterialDocument);
-
-//Inter state
-router.get("/inter-state", interStateController.getInterStateData);
-router.post("/inter-state", interStateController.addInterStateData);
-router.put("/inter-state", interStateController.updateInterStateData);
-router.get("/inter-state/:ID", interStateController.getUpdateInterStateData);
-router.post("/inter-state-document", interStateController.upload.single('file'), interStateController.addInterStateDocument);
 
 //Decision Implementation
 router.get("/decision-implement", decisionController.getDecisionImplementData);
@@ -760,6 +670,10 @@ router.delete("/file-pendancy/delete/:id", auth, ministryOnly, eofficeDelete, eO
 // Unknown Emp Ids in an E-Office sheet: create them (same as Attendance, under E-Office rights)
 router.post("/eoffice-employee-data", auth, ministryOnly, eofficeCreate, empAttendanceTab.addEmpDataAttendance);
 router.get("/eoffice-employee-org-units", auth, ministryOnly, eofficeRead, empAttendanceTab.getEmployeeOrgUnits);
+// Employee Info tab: the employee list the sheets are matched against (add uses /eoffice-employee-data)
+router.get("/eoffice-employees", auth, ministryOnly, eofficeRead, eOfficeEmployeesTab.getEmployees);
+router.put("/eoffice-employees/:id", auth, ministryOnly, eofficeUpdate, eOfficeEmployeesTab.updateEmployee);
+router.delete("/eoffice-employees/:id", auth, ministryOnly, eofficeDelete, eOfficeEmployeesTab.deleteEmployee);
 router.post("/file-pendancy-create", auth, ministryOnly, eofficeCreate, EofficeFilePendancyTab.uploadSingleFile, EofficeFilePendancyTab.addFilePendancy);
 router.put("/file-pendancy-update", auth, ministryOnly, eofficeUpdate, EofficeFilePendancyTab.uploadSingleFile, EofficeFilePendancyTab.updateFilePendancy);
 
@@ -789,41 +703,32 @@ router.put("/file-disposal-update", auth, ministryOnly, eofficeUpdate, EofficeFi
 
 
 // Official Foreign Visit
-router.get("/OFV-data/:userID/:organisationID", officialForeignVisitTab.getOFVData);
-router.post("/add-OFV-data", officialForeignVisitTab.addOFVData);
-router.post("/OFV/upload-files", officialForeignVisitTab.upload.single('file'), officialForeignVisitTab.addOFVDocument);
-router.get("/OFV/download/:id", officialForeignVisitTab.downloadTour);
+// Login is already enforced globally, but these routes carried no module check, so any signed-in
+// user could read or write every organisation's foreign visits. Guard them like the other modules.
+const fvRead = requireModulePermission("FOREIGN_VISIT", "read");
+const fvCreate = requireModulePermission("FOREIGN_VISIT", "create");
+const fvUpdate = requireModulePermission("FOREIGN_VISIT", "update");
+
+router.get("/OFV-data/:userID/:organisationID", fvRead, officialForeignVisitTab.getOFVData);
+router.post("/add-OFV-data", fvCreate, officialForeignVisitTab.addOFVData);
+router.post("/OFV/upload-files", auth, requireAnyModulePermission("FOREIGN_VISIT", ["create", "update"]), officialForeignVisitTab.upload.single('file'), officialForeignVisitTab.addOFVDocument);
+router.get("/OFV/download/:id", fvRead, officialForeignVisitTab.downloadTour);
 // router.get("/get-OFV-report/:type", officialForeignVisitTab.getOFVReport);
-router.post("/get-OFV-report", officialForeignVisitTab.getOFVReport);
+router.post("/get-OFV-report/:orgID/:roleId", fvRead, officialForeignVisitTab.getOFVReport);
 
-router.get("/get-OFV-update/:ID", officialForeignVisitTab.getUpdateOFVData);
-router.get("/get-OFV-year/:year/:type", officialForeignVisitTab.getDetailYearOFVReport);
-router.get("/get-OFV-name/:name/:type", officialForeignVisitTab.getDetailNameOFVReport);
-router.get("/get-OFV-detail/:id", officialForeignVisitTab.getDetailedInfoOFV);
-router.get("/get-foreign-chart/:orgID/:roleId/:desigID/:officerName", officialForeignVisitTab.getOFVChart);
-router.post("/get-foreign-count", officialForeignVisitTab.getCountOFV);
-router.get("/get-foreign-onGoing/:orgID/:roleId/:desigID/:officerName", officialForeignVisitTab.getOnGoingListOFV);
-router.get("/get-OFV-upload/:ID", officialForeignVisitTab.getUploadData);
+router.get("/get-OFV-update/:ID", fvRead, officialForeignVisitTab.getUpdateOFVData);
+router.get("/get-OFV-year/:year/:type", fvRead, officialForeignVisitTab.getDetailYearOFVReport);
+router.get("/get-OFV-name/:name/:type", fvRead, officialForeignVisitTab.getDetailNameOFVReport);
+router.get("/get-OFV-detail/:id", fvRead, officialForeignVisitTab.getDetailedInfoOFV);
+router.get("/get-foreign-chart/:orgID/:roleId/:desigID/:officerName", fvRead, officialForeignVisitTab.getOFVChart);
+router.post("/get-foreign-count", fvRead, officialForeignVisitTab.getCountOFV);
+router.get("/get-foreign-onGoing/:orgID/:roleId/:desigID/:officerName", fvRead, officialForeignVisitTab.getOnGoingListOFV);
+router.get("/get-OFV-upload/:ID", fvRead, officialForeignVisitTab.getUploadData);
 
-router.post("/update-propsed-info", officialForeignVisitTab.updateProposedInformation);
-router.post("/update-sanctioned-info", officialForeignVisitTab.updateSanctionedInfo);
-router.post("/update-visit-tab", officialForeignVisitTab.updateVisitTab);
+router.post("/update-propsed-info", fvUpdate, officialForeignVisitTab.updateProposedInformation);
+router.post("/update-sanctioned-info", fvUpdate, officialForeignVisitTab.updateSanctionedInfo);
+router.post("/update-visit-tab", fvUpdate, officialForeignVisitTab.updateVisitTab);
 
-
-// Flagged ship
-router.get("/get-flag-data", flaggedShipTab.getFSData);
-router.get("/get-flag-update-data/:ID", flaggedShipTab.getUpdateFSData);
-router.post("/add-flag-data", flaggedShipTab.addFlaggedShip);
-router.put("/update-flag-data", flaggedShipTab.editFlaggedShip);
-router.post("/get-flag-report", flaggedShipTab.getPFSReport);
-
-router.post("/add-issue-review-items",reviewItemsTab.addIssueReviewItem)
-router.post("/add-review-items",reviewItemsTab.addReviewItems)
-router.get("/get-unique-rid-Number",reviewItemsTab.getUniqueRIDNumber)
-router.get("/get-unique-issue-Number",reviewItemsTab.getUniqueIssueNumber)
-router.get("/get-review-item-data",reviewItemsTab.getReviewItemData)
-router.get("/get-review-item-total/:reviewItemCode",reviewItemsTab.getReviewItemTotal)
-router.get("/get-review-item-code-data-by-id/:reviewItemCode",reviewItemsTab.getReviewItemCodeDataByID)
 
 // LEGAL MENU
 //  Bills/PreConstitutions Act
@@ -839,74 +744,58 @@ router.delete("/delete-bill/:billID", auth, billsDelete, billTab.deleteBill);
 //litigation court case
 router.get("/get-last-Litigation-case-no/:organisationID", litigationCourtCaseTab.getLastLitigationCaseNumber);
 router.post("/create-litigation-court-case", litigationCourtCaseTab.createLitigationCourtCase);
-router.post("/add-litigation-prev-conn-court-case", litigationCourtCaseTab.addLitigationPrevConnCases);
-router.post("/add-litigation-counsel-details", litigationCourtCaseTab.addLitigationDetailsOfCounsel);
-router.post("/add-litigation-new-court-case-org", litigationCourtCaseTab.addLitigationOtherCourtCaseOrg);
 router.post("/add-ministry-counsel-details", litigationCourtCaseTab.addMinistryDetailsOfCounsel);
-router.post("/ministry-upload-document", litigationCourtCaseTab.upload.single('file'), litigationCourtCaseTab.ministryUploadDocument);
-router.post("/ministry-intervention-document", litigationCourtCaseTab.fileUpload.single('file'), litigationCourtCaseTab.ministryInterventionDocument);
-router.post("/counter-affidavit-document", litigationCourtCaseTab.fileupload.single('file'), litigationCourtCaseTab.counterAffidavitDocument);
+
 router.post("/add-ministry-intervention", litigationCourtCaseTab.createMinistryIntervention);
 router.post("/add-court-case-OM-details", litigationCourtCaseTab.addCourtCaseOMDetails);
-router.post("/add-court-case-hearing-details", litigationCourtCaseTab.addCourtCaseHearingDetails);
-router.post("/add-court-case-interim-details", litigationCourtCaseTab.addCourtCaseInterimDetails);
+
 router.post("/create-case-status", litigationCourtCaseTab.submitCaseStatus);
-router.post("/add-professional-fee", litigationCourtCaseTab.addProfessionalFeeDetails);
-router.post("/add-other-expenses", litigationCourtCaseTab.addOtherExpensesDetails);
-router.post("/create-litigation-expenditure", litigationCourtCaseTab.submitLitigationExpenditure);
 router.get("/get-litigation-sub-table-court-cases-data/:typeName/:caseID", litigationCourtCaseTab.getSubTableCourtCasesData);
-router.get("/get-ministry-upload-document/:caseID", litigationCourtCaseTab.getMinistryUploadDocument);
-router.delete("/delete-ministry-uploaded-document/:caseID/:replyFiledDoc", litigationCourtCaseTab.deleteMinistryInterventionDocument);
-router.delete("/delete-ministry-intervention-document/:caseID/:intrevenDoc", litigationCourtCaseTab.deleteMinistryInterventionDoc);
-router.delete("/delete-ministry-affidavit-file-document/:caseID/:affidavitFile", litigationCourtCaseTab.deletecounterAffiDocument);
+
 router.get("/get-all-litigation-case-data/:userID", litigationCourtCaseTab.getAllLitigationData);
 router.post("/add-litigation-petitioner-and-respondent",litigationCourtCaseTab.addLitigationPetitionerAndRespondent);
 router.get("/get-litigation-petitioner-and-respondent/:caseID",litigationCourtCaseTab.getLitigationPetitionerAndRespondent);
 router.get("/check-case-number-exists/:organisationID/:caseNumber",litigationCourtCaseTab.checkCaseNumberExists);
 
-router.get("/litigation-domain-report", litigationCourtCaseTab.getLitigaitonDomainReport);
-router.get("/litigation-subdomain-report", litigationCourtCaseTab.getLitigaitonSubDomainReport);
-router.get("/litigation-domain-subdomain-report", litigationCourtCaseTab.getLitigaitonDomainAndSubDomainReport);
-router.get("/litigation-portwise-pendency-report", litigationCourtCaseTab.getLitigaitonPendencyPortWiseReport);
-router.get("/litigation-domainwise-pendency-report", litigationCourtCaseTab.getLitigaitonPendencyDomainWiseReport);
+router.get("/litigation-domain-report/:userID", litigationCourtCaseTab.getLitigationDomainReport);
+router.get("/litigation-subdomain-report/:userID", litigationCourtCaseTab.getLitigationSubDomainReport);
+router.get("/litigation-domain-subdomain-report/:userID", litigationCourtCaseTab.getLitigationDomainAndSubDomainReport);
+router.get("/litigation-portwise-pendency-report/:userID", litigationCourtCaseTab.getLitigationPendencyPortWiseReport);
+router.get("/litigation-domainwise-pendency-report/:userID", litigationCourtCaseTab.getLitigationPendencyDomainWiseReport);
 
 
-router.get("/litigation-domain-report-by-other-org", litigationCourtCaseTab.getLitigaitonDomainByOtherOrgReport);
-router.get("/litigation-sub-domain-report-by-other-org", litigationCourtCaseTab.getLitigaitonSubDomainByOtherOrgReport);
-router.get("/litigation-domain-subdomain-report-by-other-org", litigationCourtCaseTab.getLitigaitonDomainAndSubDomainByOtherOrgReport);
-router.get("/litigation-other-org-portwise-pendency-report", litigationCourtCaseTab.getLitigaitonPendencyOtherOrgWiseReport);
-router.get("/litigation-other-org-domainwise-pendency-report", litigationCourtCaseTab.getLitigaitonPendencyDomainWiseOtherOrgReport);
-// router.get("/litigation-domainwise-pendency-other-org-report", litigationCourtCaseTab.getLitigaitonPendencyDomainWiseOtherOrgReport);
+// router.get("/litigation-domain-report-by-other-org/:userID", litigationCourtCaseTab.getLitigationDomainByOtherOrgReport);
+// router.get("/litigation-sub-domain-report-by-other-org/:userID", litigationCourtCaseTab.getLitigationSubDomainByOtherOrgReport);
+router.get("/litigation-domain-subdomain-report-by-other-org/:userID", litigationCourtCaseTab.getLitigationDomainAndSubDomainByOtherOrgReport);
+router.get("/litigation-other-org-portwise-pendency-report/:userID", litigationCourtCaseTab.getLitigatonPendencyOtherOrgWiseReport);
+router.get("/litigation-other-org-domainwise-pendency-report/:userID", litigationCourtCaseTab.getLitigatonPendencyDomainWiseOtherOrgReport);
 
 router.get("/get-court-case-data-by-id/:caseType/:caseID", arbitCourtCaseTab.getCourtCaseDataByID);
 router.get("/get-sub-table-court-case-data/:typeName/:caseID", arbitCourtCaseTab.getSubTableCourtCaseData);
-router.post("/add-other-claimant-org", arbitCourtCaseTab.addOtherClaimantOrg);
-router.post("/add-other-respondent-org", arbitCourtCaseTab.addOtherRespondentOrg);
+
 router.post("/add-prev-conn-court-case", arbitCourtCaseTab.addPrevConnCases);
 router.post("/add-hearing-court-case", arbitCourtCaseTab.addHearingCases);
 router.post("/add-interim-order-court-case", arbitCourtCaseTab.addInterimOrder);
 router.post("/create-arbitration-court-case", arbitCourtCaseTab.createArbitCourtCase);
 router.put("/update-arbitration-court-case-status", arbitCourtCaseTab.updateArbitCourtCaseStatus);
-router.put("/update-arbitration-court-case-expenditure", arbitCourtCaseTab.addArbitFeeExpenseData);
 router.post("/add-counsel-details", arbitCourtCaseTab.addDetailsOfCounsel);
 router.get("/court-case-get-acts/", arbitCourtCaseTab.getActDropDownData);
-router.post("/court-case-document", arbitCourtCaseTab.upload.single('file'), arbitCourtCaseTab.courtCaseUploadDocument);
 router.get("/court-case-get-rules/:actID", arbitCourtCaseTab.getRuleDropDownData);
 router.get("/court-case-sub-court-type/:courtTypeID", arbitCourtCaseTab.getSubCourtTypeDropDown);
 router.get("/court-case-consumer-typeID/:consumerTypeID", arbitCourtCaseTab.getConsumerForumDropDown);
+router.get("/court-case/:roleID/:organisationID", pinOwnRole(), pinOwnOrganisation(), arbitCourtCaseTab.getCourtCase);
+
 router.get("/court-case/:roleID/:organisationID", arbitCourtCaseTab.getCourtCase);
-router.get("/court-case/:courtCaseID", arbitCourtCaseTab.getUpdateCourtCase);
+// router.get("/court-case/:courtCaseID", arbitCourtCaseTab.getUpdateCourtCase);
 router.get("/get-last-case-no/:organisationID", arbitCourtCaseTab.fetchLastCaseNumber);
-router.post("/court-case-stage", arbitCourtCaseTab.createCourtCaseStage);
+
 router.delete("/delete-court-case/:caseID/:userID", arbitCourtCaseTab.deleteCourtCaseData);
-router.get("/get-ministry-defence-statement-document/:caseID", arbitCourtCaseTab.getDefenceStatDoc);
-router.delete("/delete-ministry-defence-statement-document/:caseID/:defenceFile", arbitCourtCaseTab.deleteMinistryDefenceDocument);
+
+
 router.post("/add-arbitration-claimant-and-respondent",arbitCourtCaseTab.addArbitrationClaimantAndRespondent)
 router.get("/get-arbitration-claimant-and-respondent/:caseID",arbitCourtCaseTab.getArbitrationClaimantAndRespondent)
 
-router.get("/court-case-doc/:courtCaseID", arbitCourtCaseTab.getCaseDocuments);
-router.delete("/delete-court-case/:courtID", arbitCourtCaseTab.deleteCaseDocuments);
-router.get("/download-court-document/:courtID", arbitCourtCaseTab.downloadCaseDocument);
+
 
 //Court Case Report
 router.get("/all-court-case-report/:userID", arbitCourtCaseTab.getCourtCaseReport);
@@ -970,18 +859,19 @@ router.get("/project-folder-download/:userID/:emailId", auth, requireModulePermi
 router.get("/project-media-files-download/:fileName", projectListTab.projectMediaLinkDownload)
 
 router.get("/project-list-expenditurelogs/:userID", auth, requireModulePermission("PROJECTS", "read"), projectListTab.getExpLogsData);
+// These four 'capex' routes belong to the Projects module by design (project-level capex data,
+// handled by projectList.js with PROJECTS permissions). They are NOT part of the standalone Capex
+// budget-target module, so do not re-guard them with CAPEX permissions (QC CAPEX-BE-01).
 router.post('/submit-capex-project-data', auth, requireModulePermission("PROJECTS", "create"), projectListTab.submitCapexProjectData);
 router.get('/get-capex-projects-data', auth, requireModulePermission("PROJECTS", "read"), projectListTab.getCapexProjectsData);
 router.get('/get-update-capex-projects-data', auth, requireModulePermission("PROJECTS", "read"), projectListTab.getUpdateCapexProjectsData);
 router.post('/update-capex-project-data', auth, requireModulePermission("PROJECTS", "update"), projectListTab.updateCapexProjectData);
 
 router.get("/project-id-dropdown/:organisationID/:tid", auth, requireModulePermission("PROJECTS", "read"), masterTable.getDropDownProjectList);
-router.get("/subproject-id-dropdown/:organisationID/:tid/:projectId", auth, requireModulePermission("PROJECTS", "read"), masterTable.getDropDownSubProjectList);
+router.get("/subproject-id-dropdown/:organisationID/:tid", auth, requireModulePermission("PROJECTS", "read"), masterTable.getDropDownSubProjectList);
 
 router.get("/view-projectdata/:projectID/:subProjectID", auth, requireModulePermission("PROJECTS", "read"), projectListTab.viewProjectData);
 router.get("/view-projectimages/:projectID/:subProjectID", auth, requireModulePermission("PROJECTS", "read"), projectListTab.viewProjectImages);
-
-router.get("/project/user-manual", auth, requireModulePermission("PROJECTS", "read"), userManualMenu.projectManual);
 
 router.get("/viewproject-milestone-data/:projectID/:subProjectID", auth, requireModulePermission("PROJECTS", "read"), projectListTab.getUnderImplementationDate);
 router.get("/viewproject-tender-data/:projectID/:subProjectID", auth, requireModulePermission("PROJECTS", "read"), projectListTab.getUnderTenderingDate);
@@ -991,6 +881,8 @@ router.get("/viewproject-tender-data/:projectID/:subProjectID", auth, requireMod
 router.get("/get-editprojectdata/:projectID/:subProjectID", auth, requireModulePermission("PROJECTS", "read"), editProjectTab.getEdiProjectData);
 router.get("/get-expenditure-outlay/:projectID/:subProjectID", auth, requireModulePermission("PROJECTS", "read"), expenditureTab.getExpenditureOutlayCost);
 router.post("/add-expenditure-outlay", auth, requireModulePermission("PROJECTS", "update"), expenditureTab.addExpenditureOutlay);
+router.delete("/delete-expenditure-outlay/:id/:projectID/:subProjectID", auth, requireModulePermission("PROJECTS", "update"), expenditureTab.deleteExpenditureOutlay);
+
 
 router.post("/add-revised-date", auth, requireModulePermission("PROJECTS", "update"), editProjectTab.addRevisedDate);
 router.get("/get-revised-date/:projectID/:subProjectID", auth, requireModulePermission("PROJECTS", "read"), editProjectTab.getRevisedDate);
@@ -1050,6 +942,14 @@ router.post("/add-newproject", auth, requireModulePermission("PROJECTS", "create
 router.get("/subproject-parent-list", auth, requireModulePermission("PROJECTS", "create"), addNewProjectTab.getSubProjectParentList);
 router.post("/add-subproject", auth, requireModulePermission("PROJECTS", "create"), addNewProjectTab.addSubProjects);
 
+//Lumpsum Module
+router.get("/lumpsum-list/", auth, requireModulePermission("PROJECTS",  "read"), lumpSumTab.getLumpSumList);
+router.post('/add-lumpsum', auth, requireModulePermission("PROJECTS", "create"), lumpSumTab.createLumpSumData);
+router.get('/getedit-lumpsum-data/:projectID', auth, requireModulePermission("PROJECTS", "read"), lumpSumTab.getLumpSumData);
+router.put('/edit-lumpsum', auth, requireModulePermission("PROJECTS", "update"), lumpSumTab.editLumpSumData);
+router.get("/lumpsum-project-list", auth, requireModulePermission("PROJECTS", "read"), lumpSumTab.getLumpSumProjectList);
+router.delete("/delete-lumpsum-activity/:lumpsumId", auth, requireModulePermission("PROJECTS", "delete"), lumpSumTab.deleteLumpSumData);
+
 //young professionals
 router.get("/young-professional", auth, requireModulePermission("YOUNG_PROFESSIONAL", "read"), youngProfessionalsTab.getYoungProfessional);
 router.post("/young-professional", auth, requireModulePermission("YOUNG_PROFESSIONAL", "create"), youngProfessionalsTab.createYoungProfessional);
@@ -1095,49 +995,49 @@ router.delete("/consultant-candidate-all-data/:consultant_appointment_id/:userID
 router.delete("/ca-candidate-single/:candidate_id/:userID", auth, requireModulePermission("CONSULTANT_APPOINTMENT", "delete"), consultantAppointmentTab.deleteCACandidateSingle);
 
 //HR
-router.post("/hr-department", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrDepartmentTab.createHrDepartment);
-router.get("/hr-department/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrDepartmentTab.getHrDepartment);
-router.get("/get-hr-department-by-org/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDepartmentTab.getHrDepartmentByOrg);
-router.get("/get-hr-department-by-org-and-deprtid/:organisationID/:departmentID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDepartmentTab.getHrPostsByOrgAndDept);
+// router.post("/hr-department", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrDepartmentTab.createHrDepartment);
+// router.get("/hr-department/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrDepartmentTab.getHrDepartment);
+// router.get("/get-hr-department-by-org/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDepartmentTab.getHrDepartmentByOrg);
+// router.get("/get-hr-department-by-org-and-deprtid/:organisationID/:departmentID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDepartmentTab.getHrPostsByOrgAndDept);
 
-router.get("/hr-total-post-details-org", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrDepartmentTab.getTotalHrPostDetailsOrg);
-router.post("/hr-post", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrPostTab.createHrPost);
-router.get("/hr-post/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrPostTab.getHrPost);
-router.delete("/delete-hr-post/:postId", auth, requireModulePermission("HR_MANAGEMENT", "delete"), hrPostTab.deleteHrPost);
-router.delete("/delete-hr-department-data/:deptID/:orgID", auth, requireModulePermission("HR_MANAGEMENT", "delete"), hrManagementTab.deleteHrDepartment);
-router.put("/update-hr-post-strength/:Id", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrPostTab.updateHrPostStrength);
-router.get("/hr-management-post/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrPostTab.getHrManagementPost);
-router.get("/sanctioned-strength/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrPostTab.getSanctionedStrength);
-router.get("/get-filled-vacant-data-count/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrPostTab.getFilledVacantDataCount);
-router.get("/get-missing-post-data-count/:organisationId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrPostTab.getMissingPostDataCount);
+// router.get("/hr-total-post-details-org", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrDepartmentTab.getTotalHrPostDetailsOrg);
+// router.post("/hr-post", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrPostTab.createHrPost);
+// router.get("/hr-post/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrPostTab.getHrPost);
+// router.delete("/delete-hr-post/:postId", auth, requireModulePermission("HR_MANAGEMENT", "delete"), hrPostTab.deleteHrPost);
+// router.delete("/delete-hr-department-data/:deptID/:orgID", auth, requireModulePermission("HR_MANAGEMENT", "delete"), hrManagementTab.deleteHrDepartment);
+// router.put("/update-hr-post-strength/:Id", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrPostTab.updateHrPostStrength);
+// router.get("/hr-management-post/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrPostTab.getHrManagementPost);
+// router.get("/sanctioned-strength/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrPostTab.getSanctionedStrength);
+// router.get("/get-filled-vacant-data-count/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrPostTab.getFilledVacantDataCount);
+// router.get("/get-missing-post-data-count/:organisationId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrPostTab.getMissingPostDataCount);
 
 // Organisation Structure Routes
-router.get("/get-organisation-structure-posts", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrPostTab.getOrganisationStructurePosts);
+// router.get("/get-organisation-structure-posts", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrPostTab.getOrganisationStructurePosts);
 router.get("/get-organisation-structure-posts/:organisationId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrPostTab.getOrganisationStructurePosts);
 router.post("/add-organisation-structure-post", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrPostTab.addOrganisationStructurePost);
 router.put("/update-organisation-structure-post/:postId", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrPostTab.updateOrganisationStructurePost);
 router.delete("/delete-organisation-structure-post/:postId", auth, requireModulePermission("HR_MANAGEMENT", "delete"), hrPostTab.deleteOrganisationStructurePost);
 router.get("/get-organisation-structure-departments", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrPostTab.getOrganisationStructureDepartments);
 router.get("/get-organisation-structure-classes", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrPostTab.getOrganisationStructureClasses);
-router.get("/get-organisation-code/:organisationId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrManagementTab.getOrganisationCode);
-router.get("/get-department-id/:postId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getDepartmentId);
-router.get("/check-post-code/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.checkPostCode);
-router.post("/post-strength-detail", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrManagementTab.addPostStrengthDetail);
-router.post("/post-hr-anticipated-vacancies", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrManagementTab.addAnticipatedVancancies);
-router.post("/put-hr-anticipated-vacancies", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrManagementTab.updateAnticipatedVacancies);
-router.delete("/delete-hr-anticipated-vacancies/:anticipatedId", auth, requireModulePermission("HR_MANAGEMENT", "delete"), hrManagementTab.deleteAnticipatedVacancy);
-router.get("/get-hr-anticipated-vacancies/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getAnticipatedVacancies);
+// router.get("/get-organisation-code/:organisationId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrManagementTab.getOrganisationCode);
+// router.get("/get-department-id/:postId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getDepartmentId);
+// router.get("/check-post-code/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.checkPostCode);
+// router.post("/post-strength-detail", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrManagementTab.addPostStrengthDetail);
+// router.post("/post-hr-anticipated-vacancies", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrManagementTab.addAnticipatedVancancies);
+// router.post("/put-hr-anticipated-vacancies", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrManagementTab.updateAnticipatedVacancies);
+// router.delete("/delete-hr-anticipated-vacancies/:anticipatedId", auth, requireModulePermission("HR_MANAGEMENT", "delete"), hrManagementTab.deleteAnticipatedVacancy);
+// router.get("/get-hr-anticipated-vacancies/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getAnticipatedVacancies);
 router.post("/post-revive-detail", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrManagementTab.addRevivePost);
 router.get("/get-strength-data/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getPostStrengthData);
-router.get("/get-strength-absolute-data/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getPostStrengthAbsoluteData);
-router.get("/get-permanent-abolished-post/", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getPermanentAbolishedPost);
-router.get("/get-permanent-abolished-post-org/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getPermanentAbolishedPostOrg);
-router.get("/get-filled-post/:postId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getFilledPost);
-router.get("/get-vacant-post/:postId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getVacantPost);
-router.post("/post-revival-date", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrManagementTab.postReviveDate);
+// router.get("/get-strength-absolute-data/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getPostStrengthAbsoluteData);
+// router.get("/get-permanent-abolished-post/", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getPermanentAbolishedPost);
+// router.get("/get-permanent-abolished-post-org/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getPermanentAbolishedPostOrg);
+// router.get("/get-filled-post/:postId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getFilledPost);
+// router.get("/get-vacant-post/:postId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getVacantPost);
+// router.post("/post-revival-date", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrManagementTab.postReviveDate);
 router.post("/update-revive-post-approval", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrManagementTab.updateRevivePostApprovalDetails);
 
-router.delete("/delete-hr-post-data/:postId/:postCode", auth, requireModulePermission("HR_MANAGEMENT", "delete"), hrManagementTab.deleteHrPostData);
+// router.delete("/delete-hr-post-data/:postId/:postCode", auth, requireModulePermission("HR_MANAGEMENT", "delete"), hrManagementTab.deleteHrPostData);
 router.get("/get-hr-all-data/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getHRAllData);
 router.get('/get-transfer-in-employees-by-organisation/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getTransferInEmployeeListByOrgId);
 router.get('/get-emp-details-for-vacancy-management/:employeeID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getEmpDetailsForVacancyManagement);
@@ -1145,12 +1045,12 @@ router.get('/get-chd-in-employees-by-organisation/:organisationId', auth, requir
 
 router.get("/get-organisation-name/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), postRequestTab.getOrgName);
 
-router.get("/get-post-request-data/:postRequestId", auth, requireModulePermission("HR_MANAGEMENT", "read"), postRequestTab.getPostRequestData);
-router.post("/update-post-approval", requireModulePermission("HR_MANAGEMENT", "update"), postRequestTab.updatePostApprovalDetails);
-router.post("/approve-post-request", requireModulePermission("HR_MANAGEMENT", "update"), postRequestTab.approvePostRequest);
-router.post("/reject-approve-request", requireModulePermission("HR_MANAGEMENT", "update"), postRequestTab.rejectApproveRequest);
-router.post("/update-post-request-approval", requireModulePermission("HR_MANAGEMENT", "update"), postRequestTab.updatePostRequestApprovalDetail);
-router.get("/get-user-name/:userID", auth, requireModulePermission("HR_MANAGEMENT", "read"), postRequestTab.getUserName);
+// router.get("/get-post-request-data/:postRequestId", auth, requireModulePermission("HR_MANAGEMENT", "read"), postRequestTab.getPostRequestData);
+// router.post("/update-post-approval", auth, requireModulePermission("HR_MANAGEMENT", "update"), postRequestTab.updatePostApprovalDetails);
+// router.post("/approve-post-request", auth, requireModulePermission("HR_MANAGEMENT", "update"), postRequestTab.approvePostRequest);
+// router.post("/reject-approve-request", auth, requireModulePermission("HR_MANAGEMENT", "update"), postRequestTab.rejectApproveRequest);
+// router.post("/update-post-request-approval", auth, requireModulePermission("HR_MANAGEMENT", "update"), postRequestTab.updatePostRequestApprovalDetail);
+// router.get("/get-user-name/:userID", auth, requireModulePermission("HR_MANAGEMENT", "read"), postRequestTab.getUserName);
 
 router.get("/get-activity-date-data/:fromDate/:toDate/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrPostTab.getActivityDateData);
 
@@ -1165,45 +1065,42 @@ router.get("/get-dashboard-organisation-view/:userId", dashboardController.getDa
 
 //REVISED HR
 
-router.get("/hr-post-by-orgId/:organisationID/:departmentId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrManagementTab.getPostListByOrgId);
+// router.get("/hr-post-by-orgId/:organisationID/:departmentId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrManagementTab.getPostListByOrgId);
 router.post("/add-new-emplyee" , auth, requireModulePermission("HR_MANAGEMENT", "create"), hrManagementTab.addNewEmployee);
 router.post("/edit-employee-details", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrManagementTab.editEmployeeDetails);
 router.put("/edit-employee-details/:employeeMasterId/:employeeId", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrManagementTab.editEmployeeDetails);
-router.get("/get-sanctioned-strength-details/:userID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getDetailedSanctionedStrength);
-router.get("/get-total-filled-post-details/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrManagementTab.getDetailedTotalFilledPosts);
-router.get("/get-total-vacant-posts-details/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrManagementTab.getTotalVacantPosts);
-router.get("/get-abolised-vacant-posts-details/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrManagementTab.getAbolishedVacantPosts);
-router.get("/get-year-and-month/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getYearAndMonth);
+// router.get("/get-sanctioned-strength-details/:userID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getDetailedSanctionedStrength);
+// router.get("/get-total-filled-post-details/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrManagementTab.getDetailedTotalFilledPosts);
+// router.get("/get-total-vacant-posts-details/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrManagementTab.getTotalVacantPosts);
+// router.get("/get-abolised-vacant-posts-details/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrManagementTab.getAbolishedVacantPosts);
 
-router.post("/revised-hr-post", auth, requireModulePermission("HR_MANAGEMENT", "create"), revisedHrPost.createRevisedHrPost);
-router.get("/revised-hr-post/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), revisedHrPost.getRevisedHrPost);
-router.delete("/revised-delete-hr-post/:postId/:reason/:userID", auth, requireModulePermission("HR_MANAGEMENT", "delete"), revisedHrPost.revisedDeleteHrPost);
-router.get("/revised-get-hr-division/", auth, requireModulePermission("HR_MANAGEMENT", "read"), revisedHrPost.getDivisionDropdownData);
-router.put("/revised-update-hr-post-strength/:Id", auth, requireModulePermission("HR_MANAGEMENT", "update"), revisedHrPost.updateRevisedHrPostStrength);
-router.get("/revised-hr-management-post/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), revisedHrPost.getRevisedHrManagementPost);
+// router.post("/revised-hr-post", auth, requireModulePermission("HR_MANAGEMENT", "create"), revisedHrPost.createRevisedHrPost);
+// router.get("/revised-hr-post/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), revisedHrPost.getRevisedHrPost);
+// router.delete("/revised-delete-hr-post/:postId/:reason/:userID", auth, requireModulePermission("HR_MANAGEMENT", "delete"), revisedHrPost.revisedDeleteHrPost);
+// router.get("/revised-get-hr-division/", auth, requireModulePermission("HR_MANAGEMENT", "read"), revisedHrPost.getDivisionDropdownData);
+// router.put("/revised-update-hr-post-strength/:Id", auth, requireModulePermission("HR_MANAGEMENT", "update"), revisedHrPost.updateRevisedHrPostStrength);
+// router.get("/revised-hr-management-post/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), revisedHrPost.getRevisedHrManagementPost);
 
-router.get("/get-hr-employee-data/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrEmployee);
+// router.get("/get-hr-employee-data/:Id", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrEmployee);
 router.get("/get-hr-employee-by-id/:employeeMasterID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrEmployeeByID);
-router.get('/get-hr-department-dropdown-list', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getDepartmentList);
-router.post("/submit-employee-leave-history", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrEmployeeTab.submitEmpLeaveHistory);
-router.get("/get-emp-leave-history-details/:employeeID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getEmpLeaveHistoryData);
-router.get("/get-post-names-by-org/:selectedOrganisationId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getPostNamesByOrgId);
-router.post('/update-employee-status/:status/:empID/:referenceID', auth, requireModulePermission("HR_MANAGEMENT", "update"), hrEmployeeTab.updateEmployeeStatus);
+// router.get('/get-hr-department-dropdown-list', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getDepartmentList);
+// router.get("/get-post-names-by-org/:selectedOrganisationId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getPostNamesByOrgId);
+// router.post('/update-employee-status/:status/:empID/:referenceID', auth, requireModulePermission("HR_MANAGEMENT", "update"), hrEmployeeTab.updateEmployeeStatus);
 
 router.get('/get-hr-department-list/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrDepartmentList);
-router.get('/get-hr-division-list', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrDivisionList);
-router.get('/get-hr-post-list/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrPostList);
+// router.get('/get-hr-division-list', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrDivisionList);
+// router.get('/get-hr-post-list/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrPostList);
 router.get('/get-hr-post-details/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrPostDetails);
 router.get('/get-hr-vacancy-details/:postId/:isLive', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrVacancyDetails);
-router.get('/get-employee-details-by-org/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getEmployeeDetailsByOrgID);
-router.get('/get-employee-details-by-empId/:empID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getEmployeeDetailsByEmpId);
-router.get('/get-employee-list-by-org/:orgID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getEmployeeListByOrgId);
+// router.get('/get-employee-details-by-org/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getEmployeeDetailsByOrgID);
+// router.get('/get-employee-details-by-empIget-employee-details-by-empId/:empID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getEmployeeDetailsByEmpId);
+// router.get('/get-employee-list-by-org/:orgID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getEmployeeListByOrgId);
 router.get('/get-employee-list-by-organisation-dep-post/:roleID/:orgID/:depID/:postID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getEmployeeListByOrgDepPost);
 router.get('/get-post-code-by-postId/:postID/:methodOfApp', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getPostCodeByPostId);
-router.get("/get-all-hr-post-by-org/:orgID", auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getAllHrPostByOrgID);
+// router.get("/get-all-hr-post-by-org/:orgID", auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getAllHrPostByOrgID);
 router.get('/get-hr-postList-by-department-organisation/:departmentID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), revisedHrPost.getPostListByDepAndOrg);
 
-router.post("/delete-hr-post-codes",auth, requireModulePermission("HR_MANAGEMENT", "delete"), revisedHrPost.deleteHrPostCodes);
+// router.post("/delete-hr-post-codes",auth, requireModulePermission("HR_MANAGEMENT", "delete"), revisedHrPost.deleteHrPostCodes);
 router.put("/update-hr-employee-activity", auth, requireModulePermission("HR_MANAGEMENT", "update"), vacancyStatusTab.updateHrEmployeeActivity);
 // HR lists with server-side pagination (?page=&limit=, limit=all for export; organisation from the token)
 router.get('/hr/employees', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.listEmployeesHoldingDesignation);
@@ -1212,20 +1109,20 @@ router.get('/hr/anticipated-vacancies', auth, requireModulePermission("HR_MANAGE
 router.get('/hr/abolished-posts', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.listAbolishedPosts);
 router.get('/hr/abolished-posts/facets', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.listAbolishedPostFilters);
 
-router.get('/get-employee-list-holding-designation/:orgID/:depID/:postID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getEmployeeListHoldingDesig);
+// router.get('/get-employee-list-holding-designation/:orgID/:depID/:postID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getEmployeeListHoldingDesig);
 router.get('/get-employee-transaction-history-by-org/:empMasterID/:orgID/:roleID',auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getTransactionHstryOfEmp);
-router.put("/update-filled-post-activity-data",auth, requireModulePermission("HR_MANAGEMENT", "update"), revisedHrPost.updateFilledPostActivity);
+// router.put("/update-filled-post-activity-data",auth, requireModulePermission("HR_MANAGEMENT", "update"), revisedHrPost.updateFilledPostActivity);
 
 //vacancy status
 router.put("/update-all-vacancies", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrEmployeeTab.updatedVaccancyPosts);
 // router.get('/get-hr-postList-by-department-organisation/:departmentID/:organisationID', revisedHrPost.getPostListByDepAndOrg);
 router.put("/update-post-strength-log", auth, requireModulePermission("HR_MANAGEMENT", "update"), revisedHrPost.updatePostStrengthLog);
-router.get('/get-employeeId-from-post-strength/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), revisedHrPost.getEmployeeIdFromPostStrength);
+// router.get('/get-employeeId-from-post-strength/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), revisedHrPost.getEmployeeIdFromPostStrength);
 router.get('/get-post-names-by-post-code/:postCode', auth, requireModulePermission("HR_MANAGEMENT", "read"), revisedHrPost.getPostNamesByPostCode);
-router.get('/get-deputed-employees-by-organisation/:organisationId', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getDeputedEmployeeListByOrgId);
+// router.get('/get-deputed-employees-by-organisation/:organisationId', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getDeputedEmployeeListByOrgId);
 router.get('/get-vacancy-log-details-by-postcode/:postCode', auth, requireModulePermission("HR_MANAGEMENT", "read"), revisedHrPost.getVaccancyLogDetailsByPostCode);
 router.get('/get-deputed-employees-by-orgId/:organisationId/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getDeputedEmployeesByOrgId);
-router.get('/get-employee-list-by-orgID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrEmployeeListByOrgId);
+// router.get('/get-employee-list-by-orgID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrEmployeeListByOrgId);
 router.get('/get-composite-employee-list-by-orgID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getHrCompositeEmployeeListByOrgId);
 
 //hr dash
@@ -1234,12 +1131,12 @@ router.get("/get-hr-all-employee-data/:roleID/:organisationID", auth, requireMod
 router.get('/get-hr-dashboard-content/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getHRDashboardContentData);
 router.get('/get-abolishing-post-within-month/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getAbolishingPostWithinAmonth);
 router.get('/get-emp-going-to-retire-within-six-months/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getEmpGoingToRetireWithinSixMonths);
-router.get('/get-pwbd-wise-count/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getPwbdWiseCount);
-router.get('/get-experienced-emp-count/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getExperiencedEmpCount);
-router.get('/get-gender-wise-cont-by-org/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getGenderWiseContByOrg);
+// router.get('/get-pwbd-wise-count/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getPwbdWiseCount);
+// router.get('/get-experienced-emp-count/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getExperiencedEmpCount);
+// router.get('/get-gender-wise-cont-by-org/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getGenderWiseContByOrg);
 router.get('/get-department-wise-post-status/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getDepartmentWiseEmpContByOrg);
-router.get('/get-community-wise-count-by-org/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getCommunityWiseCountByOrg);
-router.get('/get-hr-dashboard-content-data-filter/:clusterID/:organisationID/:year/:month', auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getHRDashboardContentDataFiltered);
+// router.get('/get-community-wise-count-by-orgget-community-wise-count-by-org/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getCommunityWiseCountByOrg);
+// router.get('/get-hr-dashboard-content-data-filter/:clusterID/:organisationID/:year/:month', auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getHRDashboardContentDataFiltered);
 router.get('/get-department-wise-emp-count-by-org-data-filter/:clusterID/:organisationID/:year/:month', auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getDepartmentWiseEmpContByOrgFiltered);
 router.get('/get-admin-hr-dashboard-content/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getAdminHRDashboardContentData);
 router.get('/get-admin-hr-gender-wise-cont-by-org/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getAdminViewGenderWiseContByOrg);
@@ -1248,7 +1145,7 @@ router.get('/get-admin-view-pwbd-wise-count/:clusterID/:organisationID', auth, r
 router.get('/get-admin-view-community-wise-count-by-org/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getAdminViewCommunityWiseCountByOrg);
 router.get('/get-admin-view-department-wise-post-status/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getAdminViewDepartmentWiseEmpContByOrg);
 
-router.post('/revoke-revive-hr-vacant-post', auth, requireModulePermission("HR_MANAGEMENT", "update"), revisedHrPost.upload.single('file'), revisedHrPost.revokeHRVacantPost);
+// router.post('/revoke-revive-hr-vacant-post', auth, requireModulePermission("HR_MANAGEMENT", "update"), revisedHrPost.upload.single('file'), revisedHrPost.revokeHRVacantPost);
 router.get('/get-hr-mis-total-manpower-actual/:departmentID/:classID/:orgCategory/:deptCategory', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.getTotalManpowerSanctionActual);
 router.get('/get-hr-mis-gender-wise-major-port/:orgCategory', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.getHRGenderWiseCountMajorReport);
 router.get('/get-total-manpower-class-wise-report/:orgCategory/:deptCategory', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.getTotalManpowerClassWiseReport);
@@ -1256,30 +1153,31 @@ router.get('/get-hr-staffing-overview-report/:orgCategory', auth, requireModuleP
 router.get('/get-deputed-end-employee-data-org/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getDeputedEndEmployeeData);
 router.get('/get-training-details-report/:roleID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.getTrainingDetailsReport);
 router.get('/get-contract-details-report/:roleID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.getContractDetailsReport);
+router.get('/get-hr-non-port-staffing-overview/:orgCategory', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.getNonPortStaffingOverview);
 
 router.post('/hr/create-hr-training-data', auth, requireModulePermission("HR_MANAGEMENT", "create"), hrTrainingTab.createHRTraining);
 router.put('/hr/update-hr-training-data/:trainingID', auth, requireModulePermission("HR_MANAGEMENT", "update"), hrTrainingTab.updateHRTraining);
 router.get('/hr/get-hr-staff-transact-data/:organisationID/:trainingID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getHRStaffTransactData);
-router.get('/get-hr-training-data-by-org/:organisationID/:roleID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getHRTrainingDataByOrg);
+// router.get('/get-hr-training-data-by-org/:organisationID/:roleID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getHRTrainingDataByOrg);
 router.get('/hr/get-hr-training-data-by-id/:trainingID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getHRTrainingDataByID);
 router.post("/hr/contractual-employment", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrTrainingTab.createContractData);
-router.get("/get-contract-data/:roleId/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getContractData);
-router.get("/get-official-data-by-total/:contractId/:officialTotal", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getOfficialDataByTotal);
-router.get("/get-non-official-data-by-total/:contractId/:NonOffTotal", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getNonOfficialDataByTotal);
-router.get("/get-contractual-data-by-id/:contractId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getContractualDataByID);
+// router.get("/get-contract-data/:roleId/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getContractData);
+// router.get("/get-official-data-by-total/:contractId/:officialTotal", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getOfficialDataByTotal);
+// router.get("/get-non-official-data-by-total/:contractId/:NonOffTotal", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getNonOfficialDataByTotal);
+// router.get("/get-contractual-data-by-id/:contractId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getContractualDataByID);
 router.get("/check-aadhar-number-existence/:aadharNumber", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrHelperTab.checkAadharNumberExistence);
 router.get("/check-reference-number-existence/:refNo/:orgID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrHelperTab.checkReferenceNumberExistence);
 router.get("/hr/get-hr-training-title-by-org/:organisationID/:trainingType", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getTrainingTitleData);
 router.get("/hr/get-hr-training-type", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getHRTrainingType);
-router.get("/get-hr-assessment-data-by-org/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getHRAssessmentData);
-router.post("/submit-hr-vacancy-anticipation", auth, requireModulePermission("HR_MANAGEMENT", "create"), vacancyStatusTab.saveHrVacancyAnticipation);
-router.get("/get-hr-anticipated-vacancies-by-org/:departmentId/:postId/:className/:organisationID/:selectedYears", auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getAnticipatedVacanciesByOrg);
+// router.get("/get-hr-assessment-data-by-org/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getHRAssessmentData);
+// router.post("/submit-hr-vacancy-anticipation", auth, requireModulePermission("HR_MANAGEMENT", "create"), vacancyStatusTab.saveHrVacancyAnticipation);
+// router.get("/get-hr-anticipated-vacancies-by-org/:departmentId/:postId/:className/:organisationID/:selectedYears", auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getAnticipatedVacanciesByOrg);
 router.post("/submit-anticipated-vacancies", auth, requireModulePermission("HR_MANAGEMENT", "create"), vacancyStatusTab.submitAnticipatedVacancies);
 router.get("/get-mmt-organisation-by-cluster-id/:clusterID", auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getOrganisationByCluster);
 router.put("/update-hr-post-activity", auth, requireModulePermission("HR_MANAGEMENT", "update"), vacancyStatusTab.updateHRPostActivitiy);
-router.put("/update-reason-process-not-initiated", auth, requireModulePermission("HR_MANAGEMENT", "update"), vacancyStatusTab.updateReasonForProcessNotInitiated);
+// router.put("/update-reason-process-not-initiated", auth, requireModulePermission("HR_MANAGEMENT", "update"), vacancyStatusTab.updateReasonForProcessNotInitiated);
 router.delete("/delete-contractual-data/:contractId/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "delete"), pinOwnOrganisation(), hrTrainingTab.deleteContracturalData);
-router.get('/get-hr-training-details-data-by-org', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getHRTrainingDetailsDataByOrg);
+// router.get('/get-hr-training-details-data-by-org', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getHRTrainingDetailsDataByOrg);
 router.delete("/delete-training-data/:trainingID/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "delete"), pinOwnOrganisation(), hrTrainingTab.deleteTrainingData);
 router.get("/get-all-training-data/:userID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getAllTrainingData);
 router.get("/get-all-contractual-data/:userID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getAllContractualData);
@@ -1288,28 +1186,6 @@ router.put("/update-activity-data", auth, requireModulePermission("HR_MANAGEMENT
 
 router.get("/get-deputation-end-employees/:employeeId/:empMasterId/:empReferenceId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getDeputationEndEmployees);
 
-
-router.post("/submit-report-input-1-5", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrReportInputTab.createHrReportInput1_5);
-router.post("/submit-report-input-1-6", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrReportInputTab.createHrReportInput1_6);
-router.post("/add-hr-vacancy-report-input-1-2", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrReportInputTab.createHrvacancyData);
-router.post("/add-hr-vacancy-report-input-1-3", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrReportInputTab.createHrreport1_3);
-router.post("/add-hr-vacancy-report-input-1-4", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrReportInputTab.createHrreportinput1_4);
-router.post("/add-hr-vacancy-report-input-1-8", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrReportInputTab.createHrreportinput1_8);
-router.post("/submit-report-input-1-7", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrReportInputTab.createHrreportinput1_7);
-router.post("/add-hr-vacancy-report-input-1-1", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrReportInputTab.submitReportInput1_1);
-router.get("/check-financial-hr-report-input", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportInputTab.checkFinancialYearExists);
-
-//update
-router.get("/hr-report-input-list/:userID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportInputTab.getHrreportInputformList);
-router.get('/update-Hr-report-Input/:organisationID/:financialYear/:month', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportInputTab.getUpdatehrReportdata);
-router.get('/update-Hr-report-Input-update1_3/:organisationID/:financialYear/:month', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportInputTab.getUpdatehrReport1_3data);
-router.get('/update-Hr-report-Input-update1_4/:organisationID/:financialYear/:month', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportInputTab.getUpdatehrReport1_4data);
-router.get('/update-Hr-report-Input-update1_6/:organisationID/:financialYear/:month', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportInputTab.getUpdatehrReport1_6data);
-router.get('/update-Hr-report-Input-update1_8/:organisationID/:financialYear/:month', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportInputTab.getUpdatehrReport1_8data);
-router.get('/update-Hr-report-Input-update1_7/:organisationID/:financialYear/:month', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportInputTab.getUpdatehrReport1_7data);
-router.get('/update-Hr-report-Input-update1_5/:organisationID/:financialYear/:month', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportInputTab.getUpdatehrReport1_5data);
-router.post("/update-hr-vacancy-report-input-1-1", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrReportInputTab.updateReportInput1_1);
-router.get('/update-Hr-report-Input1_1/:organisationID/:financialYear', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportInputTab.getUpdatehrReport1_1data);
 // -------------------------------------------------------------------------------------------------------
 router.get('/get-hr-other-org-vacany-details/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), otherOrgVacancyDetailsTab.getOtherOrgVacancyDetails);
 router.get('/get-hr-dashboard-content-other-org/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), otherOrgVacancyDetailsTab.getHRDashboardContentOtherOrgData);
@@ -1436,10 +1312,6 @@ router.get("/employee-attendance-weekone-report/:attendanceMonth/:attendanceYear
 router.get("/employee-attendance-weekone-detail/:Year/:Month/:Wing/:Division/:type/:week", auth, ministryOnly, attRead, empAttendanceReportTab.getDetailAttendanceWeekOneReport);
 router.get("/employee-attendance-check", auth, ministryOnly, attRead, empAttendanceReportTab.getEmpAttendanceCheck);
 
-//Court Case Report
-// router.get("/all-court-case-report", arbitCourtCaseTab.getCourtCaseReport),
-//     router.get("/get-detailed-case-report/:organisationid/:type/:typeofcourt", arbitCourtCaseTab.getDetailCourtCaseReport),
-
 // Cabinet Notes - MoPSW Reports
 router.get(
   "/cabinetmopsw-report",
@@ -1512,18 +1384,18 @@ router.get("/cadivision-report/:wingID/", auth, requireModulePermission("CONSULT
 router.get("/wingwise-cacandidate/:wingID/", auth, requireModulePermission("CONSULTANT_APPOINTMENT", "read"), consultAppReportTab.getCaWingWiseCandidateReport);
 router.get("/divisionwise-cacandidate/:divisionID/", auth, requireModulePermission("CONSULTANT_APPOINTMENT", "read"), consultAppReportTab.getCaDivisionWiseCandidateReport);
 
-// Vip Reference 
-router.get("/vipwingwise-report", vipReportTab.vipWingWiseReport);
-router.get("/vipdivisionwise-report/:wingID/", vipReportTab.vipDivisionWiseReport);
-router.get("/getvip-wingwise/:wingID/:vipStage", vipReportTab.getDetailVipWingWise);
-router.get("/getvip-divisionwise/:divisionID/:vipStage", vipReportTab.getDetailVipDivisionWise);
-router.get("/getCurrentDate", vipReportTab.getCurrentDate);
+// Vip Reference
+router.get("/vipwingwise-report", auth, requireModulePermission("VIP_REFERENCE", "read"), vipReportTab.vipWingWiseReport);
+router.get("/vipdivisionwise-report/:wingID/", auth, requireModulePermission("VIP_REFERENCE", "read"), vipReportTab.vipDivisionWiseReport);
+router.get("/getvip-wingwise/:wingID/:vipStage", auth, requireModulePermission("VIP_REFERENCE", "read"), vipReportTab.getDetailVipWingWise);
+router.get("/getvip-divisionwise/:divisionID/:vipStage", auth, requireModulePermission("VIP_REFERENCE", "read"), vipReportTab.getDetailVipDivisionWise);
+router.get("/getCurrentDate", auth, vipReportTab.getCurrentDate);
 
 // Pendency Vip Reference
-router.get("/vip-pendencywingwise-report", vipReportTab.vipPendencyWingWiseReport);
-router.get("/vip-pendencydivisionwise-report/:wingID/", vipReportTab.vipPendencyDivisionWiseReport);
-router.get("/getvippendency-wingwise/:wingID/:countDate", vipReportTab.getDetailVipPendencyWingWise);
-router.get("/getvippendency-divisionwise/:divisionID/:countDate", vipReportTab.getDetailVipPendencyDivisionWise);
+router.get("/vip-pendencywingwise-report", auth, requireModulePermission("VIP_REFERENCE", "read"), vipReportTab.vipPendencyWingWiseReport);
+router.get("/vip-pendencydivisionwise-report/:wingID/", auth, requireModulePermission("VIP_REFERENCE", "read"), vipReportTab.vipPendencyDivisionWiseReport);
+router.get("/getvippendency-wingwise/:wingID/:countDate", auth, requireModulePermission("VIP_REFERENCE", "read"), vipReportTab.getDetailVipPendencyWingWise);
+router.get("/getvippendency-divisionwise/:divisionID/:countDate", auth, requireModulePermission("VIP_REFERENCE", "read"), vipReportTab.getDetailVipPendencyDivisionWise);
 
 // Social Media & Outreach
 router.post(
@@ -1565,7 +1437,7 @@ router.get("/gem-yoy-report", auth, requireModulePermission("GEM_PROCUREMENT", "
 // MIV
 router.post("/mivdetailed-report/", auth, requireModulePermission("MIV_2030", "read"), mivReportTab.mivDetailedData);
 router.post("/miv-theme-detailed-report/", auth, requireModulePermission("MIV_2030", "read"), mivReportTab.mivThemeDetailedData); //MIV THEME WISE REPORT
-router.get("/miv-document/download/:filename", mivReportTab.downloadDocument);
+router.get("/miv-document/download/:filename", auth, requireModulePermission("MIV_2030", "read"), mivReportTab.downloadDocument);
 //Theme Wise MIV Report:
 router.get("/get-mmt-Theme-Values/", auth, requireModulePermission("MIV_2030", "read"), mivReportTab.getmmtThemeValues);
 
@@ -1588,15 +1460,6 @@ router.get("/hrsecond-report/:orgCatDrop/:orgDrop", auth, requireModulePermissio
 router.get("/hrdetailed-revival-report/:organisationID/:classID/:type/:postID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.hrDetailedRevivalReport);
 router.get("/hrdetailed-status-report/:organisationID/:classID/:type/:postID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.hrDetailedStatusReport);
 router.get("/hrdetailed-status-filling-report/:organisationID/:type", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.detailedHrStatusFillingReport);
-
-router.get("/hrfirst-report-other-org/:roleID/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnRole(), pinOwnOrganisation(), hrReportInputTab.hrFirstReportOtherOrg);
-router.get("/hrsecond-report-other-org/:roleID/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnRole(), pinOwnOrganisation(), hrReportInputTab.hrSecondReportOtherOrg);
-router.get("/hrsixth-report-other-org/:roleID/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnRole(), pinOwnOrganisation(), hrReportInputTab.hrSixthReportOtherOrg);
-router.get("/hrseventh-report-other-org/:roleID/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnRole(), pinOwnOrganisation(), hrReportInputTab.hrSeventhReportOtherOrg);
-router.get("/hreighth-report-other-org/:roleID/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnRole(), pinOwnOrganisation(), hrReportInputTab.hrEighthReportOtherOrg);
-router.get("/hrabstarct-report-other-org/:roleID/:organisationID",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnRole(), pinOwnOrganisation(), hrReportInputTab.hrAbstarctReportOtherOrg);
-router.get("/hrfourth-report-other-org/:roleID/:organisationID",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnRole(), pinOwnOrganisation(), hrReportInputTab.hrFourthReportOtherOrg);
-router.get("/hrfifth-report-other-org/:roleID/:organisationID",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnRole(), pinOwnOrganisation(), hrReportInputTab.hrFifthReportOtherOrg);
 
 // Capex report 
 router.get("/capex-report/:selectedYear", auth, requireStrictModulePermission("CAPEX", "read"), capexReportTab.capexReportData);
@@ -1637,63 +1500,63 @@ router.get("/hr-drilled-balance-fill-to-be-in-moa-wise-report/:organisationID/:c
 
 // ---------------------------------------------------------- Project Report --------------------------------------------------
 // Report 1.0
-router.get("/proposalhistory-report/:isSagarmalaFunded", proposalHistoryReportTab.projectHistoryAbstractData);
-router.get("/getdetail-history-data/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded", proposalHistoryReportTab.getDetailsHistoryData);
-router.get("/get-total-history-data/:modOfImp/:columnNo/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", proposalHistoryReportTab.getGrandTotalHistoryData);
+router.get("/proposalhistory-report/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), proposalHistoryReportTab.projectHistoryAbstractData);
+router.get("/getdetail-history-data/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), proposalHistoryReportTab.getDetailsHistoryData);
+router.get("/get-total-history-data/:modOfImp/:columnNo/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", requireModulePermission("PROJECTS", "read"), proposalHistoryReportTab.getGrandTotalHistoryData);
 
 // Report 1.1
-router.get("/proposalabstract-report/:isSagarmalaFunded", proposalReportTab.proposalAbstractReportData);
-router.get("/getdetail-proposal/:organisationID/:proposalStage/:modOfImp/:isSagarmalaFunded", proposalReportTab.getDataProposalReportStageWise);
-router.get("/get-stagewise-grandtotal/:proposalStage/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", proposalReportTab.getGrandTotalProposalStagewise);
-router.get("/getdetailtotal-proposal/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded", proposalReportTab.getDetailsProposalCol4);
-router.get("/get-proposalcolum-grandtotal/:modOfImp/:columnNo/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", proposalReportTab.getGrandTotalProposalCol4);
+router.get("/proposalabstract-report/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), proposalReportTab.proposalAbstractReportData);
+router.get("/getdetail-proposal/:organisationID/:proposalStage/:modOfImp/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), proposalReportTab.getDataProposalReportStageWise);
+router.get("/get-stagewise-grandtotal/:proposalStage/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", requireModulePermission("PROJECTS", "read"), proposalReportTab.getGrandTotalProposalStagewise);
+router.get("/getdetailtotal-proposal/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), proposalReportTab.getDetailsProposalCol4);
+router.get("/get-proposalcolum-grandtotal/:modOfImp/:columnNo/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", requireModulePermission("PROJECTS", "read"), proposalReportTab.getGrandTotalProposalCol4);
 
 // Report 1.2
-router.get("/undertendering-report/:isSagarmalaFunded", underTenderingReportTab.underTenderingReport);
-router.get("/getdetail-undertendering/:organisationID/:subStageId/:modOfImp/:isSagarmalaFunded", underTenderingReportTab.getDetailsUTStageWise);
-router.get("/getdetailtotal-ut-stagewise/:subStageId/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", underTenderingReportTab.getGrandTotalUTStageWise);
+router.get("/undertendering-report/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), underTenderingReportTab.underTenderingReport);
+router.get("/getdetail-undertendering/:organisationID/:subStageId/:modOfImp/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), underTenderingReportTab.getDetailsUTStageWise);
+router.get("/getdetailtotal-ut-stagewise/:subStageId/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", requireModulePermission("PROJECTS", "read"), underTenderingReportTab.getGrandTotalUTStageWise);
 
-router.get("/getdetailtotal-ut/:organisationID/:modOfImp/:isSagarmalaFunded", underTenderingReportTab.getDetailsUnderTenderingcol4);
-router.get("/get-grandtotal-utcol4/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", underTenderingReportTab.getGrandTotalUTcol4);
+router.get("/getdetailtotal-ut/:organisationID/:modOfImp/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), underTenderingReportTab.getDetailsUnderTenderingcol4);
+router.get("/get-grandtotal-utcol4/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", requireModulePermission("PROJECTS", "read"), underTenderingReportTab.getGrandTotalUTcol4);
 
-router.get("/getdetail-utbeginingstage/:organisationID/:modOfImp/:isSagarmalaFunded", underTenderingReportTab.getDetailsUTbeginStage);
-router.get("/get-grandtotal-utbeginingstage/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", underTenderingReportTab.getGrandTotalUTbeginStage);
+router.get("/getdetail-utbeginingstage/:organisationID/:modOfImp/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), underTenderingReportTab.getDetailsUTbeginStage);
+router.get("/get-grandtotal-utbeginingstage/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", requireModulePermission("PROJECTS", "read"), underTenderingReportTab.getGrandTotalUTbeginStage);
 
 // Report 1.3
-router.get("/underimplementation-report/:isSagarmalaFunded", underImplementationReportTab.underImplementationReport);
-router.get("/getdetail-uistage1/:organisationID/:milestoneId/:modOfImp/:isSagarmalaFunded", underImplementationReportTab.getDetailsUnderImpStage1Report);
-router.get("/getdetailtotal-uistage1/:milestoneId/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", underImplementationReportTab.getDetailsUIStage1GrTotal);
-router.get("/getdetailtotal-uistage/:organisationID/:subStage/:modOfImp/:isSagarmalaFunded", underImplementationReportTab.getDetailsUnderImpColmn45);
-router.get("/get-grandtotal-ui/:subStage/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", underImplementationReportTab.getGrandTotalUIColmn45);
-router.get("/getdetail-underimplementation/:organisationID/:milestoneId/:modOfImp/:isSagarmalaFunded", underImplementationReportTab.getDetailsUIColumnBtoFReport);
-router.get("/getdetailtotal-ui-column/:milestoneId/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", underImplementationReportTab.getDetailsGrTotalUIColumnBtoF);
-router.get("/ui-projectimage/download/:filename/:subProjectID", underImplementationReportTab.uiReportImageDownload);
+router.get("/underimplementation-report/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), underImplementationReportTab.underImplementationReport);
+router.get("/getdetail-uistage1/:organisationID/:milestoneId/:modOfImp/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), underImplementationReportTab.getDetailsUnderImpStage1Report);
+router.get("/getdetailtotal-uistage1/:milestoneId/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", requireModulePermission("PROJECTS", "read"), underImplementationReportTab.getDetailsUIStage1GrTotal);
+router.get("/getdetailtotal-uistage/:organisationID/:subStage/:modOfImp/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), underImplementationReportTab.getDetailsUnderImpColmn45);
+router.get("/get-grandtotal-ui/:subStage/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", requireModulePermission("PROJECTS", "read"), underImplementationReportTab.getGrandTotalUIColmn45);
+router.get("/getdetail-underimplementation/:organisationID/:milestoneId/:modOfImp/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), underImplementationReportTab.getDetailsUIColumnBtoFReport);
+router.get("/getdetailtotal-ui-column/:milestoneId/:modOfImp/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", requireModulePermission("PROJECTS", "read"), underImplementationReportTab.getDetailsGrTotalUIColumnBtoF);
+router.get("/ui-projectimage/download/:filename/:subProjectID", requireModulePermission("PROJECTS", "read"), underImplementationReportTab.uiReportImageDownload);
 
 // Report 1.4
-router.get("/financialprogress-report/:isSagarmalaFunded", financialProgressReportTab.financialProgressReport);
-router.get("/getDetail-financialprogress/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded", financialProgressReportTab.getDetailsFinancialReport);
-router.get("/get-grandtotal-financialreport/:modOfImp/:columnNo/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", financialProgressReportTab.getGrandTotalFinancialReport);
+router.get("/financialprogress-report/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), financialProgressReportTab.financialProgressReport);
+router.get("/getDetail-financialprogress/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), financialProgressReportTab.getDetailsFinancialReport);
+router.get("/get-grandtotal-financialreport/:modOfImp/:columnNo/:isSagarmalaFunded/:orgCategoryFilter/:orgFilter", requireModulePermission("PROJECTS", "read"), financialProgressReportTab.getGrandTotalFinancialReport);
 
 //Report 1.0 IWAI
-router.get("/iwai-proposalhistory-report/:orgCate/:organisation/:category/:isSagarmalaFunded", proposalHistoryReportTab.iwaiProjectHistoryAbstractData);
-router.get("/iwai-getdetail-history-data/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded/:projectId", proposalHistoryReportTab.getIwaiDetailsHistoryData);
+router.get("/iwai-proposalhistory-report/:orgCate/:organisation/:category/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), proposalHistoryReportTab.iwaiProjectHistoryAbstractData);
+router.get("/iwai-getdetail-history-data/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded/:projectId", requireModulePermission("PROJECTS", "read"), proposalHistoryReportTab.getIwaiDetailsHistoryData);
 
 // Report 1.1
-router.get("/iwai-proposalabstract-report/:orgCate/:organisation/:category/:isSagarmalaFunded", proposalReportTab.iwaiProposalAbstractReportData);
-router.get("/iwai-getdetailtotal-proposal/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded/:projectId/:stageId", proposalReportTab.iwaigetDetailsProposal);
+router.get("/iwai-proposalabstract-report/:orgCate/:organisation/:category/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), proposalReportTab.iwaiProposalAbstractReportData);
+router.get("/iwai-getdetailtotal-proposal/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded/:projectId/:stageId", requireModulePermission("PROJECTS", "read"), proposalReportTab.iwaigetDetailsProposal);
 
 // Report 1.2
-router.get("/iwai-undertendering-report/:orgCate/:organisation/:category/:isSagarmalaFunded", underTenderingReportTab.iwaiUnderTenderingReport);
+router.get("/iwai-undertendering-report/:orgCate/:organisation/:category/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), underTenderingReportTab.iwaiUnderTenderingReport);
 // router.get("/iwai-detail-ut-othercolumn/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded/:projectId", underTenderingReportTab.iwaiUT2BOtherColumn);
 // router.get("/iwai-detail-ut-stagebegin/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded/:projectId/:stageId", underTenderingReportTab.iwaiUT2BOtherColumn);
 
 // Report 1.3
-router.get("/iwai-underimplementation-report/:orgCate/:organisation/:category/:isSagarmalaFunded", underImplementationReportTab.iwaiUnderImplementationReport);
+router.get("/iwai-underimplementation-report/:orgCate/:organisation/:category/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), underImplementationReportTab.iwaiUnderImplementationReport);
 // router.get("/iwai-getdetail-ui/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded/:projectId", underImplementationReportTab.iwaiUIgetDetail);
 
 // Report 1.4
-router.get("/iwai-financialprogress-report/:orgCate/:organisation/:category/:isSagarmalaFunded", financialProgressReportTab.iwaiFinancialProgressReport);
-router.get("/iwai-getDetail-financialprogress/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded/:projectId", financialProgressReportTab.getDetailsIwaiFinancialReport);
+router.get("/iwai-financialprogress-report/:orgCate/:organisation/:category/:isSagarmalaFunded", requireModulePermission("PROJECTS", "read"), financialProgressReportTab.iwaiFinancialProgressReport);
+router.get("/iwai-getDetail-financialprogress/:organisationID/:modOfImp/:columnNo/:isSagarmalaFunded/:projectId", requireModulePermission("PROJECTS", "read"), financialProgressReportTab.getDetailsIwaiFinancialReport);
 
 
 // projectReport
@@ -1702,7 +1565,7 @@ router.get("/iwai-getDetail-financialprogress/:organisationID/:modOfImp/:columnN
 
 
 // --------------------------------------------------- Lumpsum Report ------------------------------------------------------
-router.get('/lumpsum-report', lumpsumReportTab.lumpsumReport);
+router.get('/lumpsum-report', requireModulePermission("PROJECTS", "read"), lumpsumReportTab.lumpsumReport);
 
 
 router.get("/get-organisation-name/:organisationID", financialParameterTab.getOrganisationName);
@@ -1713,8 +1576,14 @@ router.get("/Financial-Chart-Data/:getCurrentFinancialYear", financialParameterT
 router.get("/Financial-Fin-Year-Chart-Data", financialParameterTab.getFinancialFinYearChartData);
 
 
-// -------------------------------------------kpi-----------------------------------------------------
-router.post('/add-kpi2-1-1', dgsTabList.createDgsKpi2_1_1Data);
+// -------------------------------------------KPI 2.1 -----------------------------------------------------
+// router.post('/add-kpi2-1-1', dgsTabList.createDgsKpi2_1_1Data);
+
+// const sciRead = requireModulePermission("KPI_SCI", "read");
+// const sciCreate = requireModulePermission("KPI_SCI", "create");
+// const sciUpdate = requireModulePermission("KPI_SCI", "update");
+// const sciDelete = requireModulePermission("KPI_SCI", "delete");
+router.post("/add-kpi2-1-1", auth, requireModulePermission("KPI_DGS", "create"),  dgsTabList.createDgsKpi2_1_1Data);
 router.get("/previousCumulative-2-1-data/:year/:month", dgsTabList.getPreviousCumulativeData);
 router.get("/kpi2-1-list", dgsTabList.getKpi2_1_List);
 router.get("/getedit-2-1-data/:year/:month", dgsTabList.getUpdateMmd_2_1Data);
@@ -1736,29 +1605,25 @@ router.get("/getedit-2-2-fa/:fundAppId", KpiDGS_2_2_Tab.getUpdateMmd_2_2Fa_Data)
 
 router.get("/kpi2-2-fa-template", KpiDGS_2_2_Tab.downloadFASampleDocument);
 
-// 2.3.2
-router.get("/get_addkpi2_3_masterdata/:year/:month/:type", KpiDGS_2_3_Tab.getAddKpi2_3_Masterdata);
-router.get("/get_editkpi2_3_masterdata/:year/:month/:typeId", KpiDGS_2_3_Tab.getEditKpi2_3_Masterdata);
+// DGS K-2.3 Exam Performance: KPI_DGS rights on every route (login is checked for all routes above).
+// The input-form lookups (grid, duplicate check, saved entry) also serve users who can only add or edit.
+const dgs23Read = requireModulePermission("KPI_DGS", "read");
+const dgs23FormLookup = requireAnyModulePermission("KPI_DGS", ["create", "update", "read"]);
 
-router.get("/checkData-2-3-2-data/:year/:month/:onType", KpiDGS_2_3_Tab.checkData_2_3_2);
-router.post('/add-kpi2-3-2', KpiDGS_2_3_Tab.createDgsKpi2_3_2Data);
-router.get("/kpi2-3-2-list", KpiDGS_2_3_Tab.getKpi2_3_2_List);
+// 2.3.2 (the save adds new rows and updates saved ones; the handler checks create / update for each)
+router.get("/get_addkpi2_3_masterdata/:year/:month/:type", dgs23FormLookup, KpiDGS_2_3_Tab.getAddKpi2_3_Masterdata);
+router.get("/get_editkpi2_3_masterdata/:year/:month/:typeId", dgs23FormLookup, KpiDGS_2_3_Tab.getEditKpi2_3_Masterdata);
 
-// MoPSWTracker
-router.get("/tracker-list", mopswTracker.trackerList);
-
-router.get("/checkData-tracker/:year/:month/", mopswTracker.checkDataMopswTracker);
-router.get("/get_addtracker_masterdata/:year/:month", mopswTracker.getAddTrackerMasterdata);
-router.post('/add-mopswtracker', mopswTracker.createMopswTracker);
-// Report 
-router.get('/get-mopswtracker-report', mopswTracker.getmopswTrackermonthlyReport);
+router.get("/checkData-2-3-2-data/:year/:month/:onType", dgs23FormLookup, KpiDGS_2_3_Tab.checkData_2_3_2);
+router.post('/add-kpi2-3-2', requireAnyModulePermission("KPI_DGS", ["create", "update"]), validateKpiBody, KpiDGS_2_3_Tab.createDgsKpi2_3_2Data);
+router.get("/kpi2-3-2-list", dgs23Read, KpiDGS_2_3_Tab.getKpi2_3_2_List);
 
 // 2.3.1
-router.get("/checkData-2-3-1-data/:year/:month", KpiDGS_2_3_Tab.checkData_2_3_1);
-router.post('/add-kpi2-3-1', KpiDGS_2_3_Tab.createDgsKpi2_3_1Data);
-router.get("/kpi2-3-1-list", KpiDGS_2_3_Tab.getKpi2_3_1_List);
-router.get("/getedit-2-3-1-data/:year/:month", KpiDGS_2_3_Tab.getUpdateMmd_2_3_1Data);
-router.put("/edit-2-3-1-data", KpiDGS_2_3_Tab.editDgsKpi2_3_1Data);
+router.get("/checkData-2-3-1-data/:year/:month", dgs23FormLookup, KpiDGS_2_3_Tab.checkData_2_3_1);
+router.post('/add-kpi2-3-1', requireModulePermission("KPI_DGS", "create"), validateKpiBody, KpiDGS_2_3_Tab.createDgsKpi2_3_1Data);
+router.get("/kpi2-3-1-list", dgs23Read, KpiDGS_2_3_Tab.getKpi2_3_1_List);
+router.get("/getedit-2-3-1-data/:year/:month", dgs23FormLookup, KpiDGS_2_3_Tab.getUpdateMmd_2_3_1Data);
+router.put("/edit-2-3-1-data", requireModulePermission("KPI_DGS", "update"), validateKpiBody, KpiDGS_2_3_Tab.editDgsKpi2_3_1Data);
 
 //2.6.1
 router.get("/checkData-2-6-1-data/:year/:month/:mmdName", dgsTab.checkData_2_6_1);
@@ -1813,131 +1678,6 @@ router.post("/edit-2-9-4-placement-record", KpiDGS_2_9_Tab.editKpi2_9_4_placemen
 router.get("/get-2-9-1-4-report", KpiDGS_2_9_Tab.getKpi2_9_1_4_report);
 
 
-router.post('/passenger', passengerTab.addPassengerData);
-router.get('/passenger-data', passengerTab.getPassengerData);
-router.get('/monthly-passenger-data', passengerTab.getMonthlyPassengerData);
-router.get('/quarterly-passenger-data', passengerTab.getQuarterlyPassengerData);
-router.get('/annually-passenger-data', passengerTab.getAnnuallyPassengerData);
-
-//roro
-router.post('/Roro', RoroTab.addRoroData);
-router.get('/Roro-data', RoroTab.getRoroData);
-router.get('/monthly-Roro-data', RoroTab.getMonthlyRoroData);
-router.get('/quarterly-Roro-data', RoroTab.getQuarterlyRoroData);
-router.get('/annually-Roro-data', RoroTab.getAnnuallyRoroData);
-
-//RoPax
-router.post('/RoPax', RoPaxTab.addRoPaxData);
-router.get('/RoPax-data', RoPaxTab.getRoPaxData);
-router.get('/monthly-RoPax-data', RoPaxTab.getMonthlyRoPaxData);
-router.get('/quarterly-RoPax-data', RoPaxTab.getQuarterlyRoPaxData);
-router.get('/annually-RoPax-data', RoPaxTab.getAnnuallyRoPaxData);
-
-//CargoVessel
-router.post('/Cargo-Vessel', CargoVesselTab.addCargoVessel);
-router.get('/Cargo-Vessel-data', CargoVesselTab.getCargoVessel);
-router.get('/monthly-Cargo-Vessel-data', CargoVesselTab.getMonthlyCargoVessel);
-router.get('/quarterly-Cargo-Vessel-data', CargoVesselTab.getQuarterlyCargoVessel);
-router.get('/annually-Cargo-Vessel-data', CargoVesselTab.getAnnuallyCargoVessel);
-
-//SurveyVessel
-router.post('/Survey-Vessel', SurveyVesselTab.addSurveyVessel);
-router.get('/Survey-Vessel-data', SurveyVesselTab.getSurveyVessel);
-router.get('/monthly-Survey-Vessel-data', SurveyVesselTab.getMonthlySurveyVessel);
-router.get('/quarterly-Survey-Vessel-data', SurveyVesselTab.getQuarterlySurveyVessel);
-router.get('/annually-Survey-Vessel-data', SurveyVesselTab.getAnnuallySurveyVessel);
-
-//Cargo operation
-router.post('/cargo-operations-data', cargoOperationController.createCargoOperationsData);
-router.get('/cargo-operations-data', cargoOperationController.getCargoOperationsData);
-router.get('/monthly-cargo-operations-data', cargoOperationController.getMonthlyCargoOperationsData);
-router.get('/quarterly-cargo-operations-data', cargoOperationController.getQuarterlyCargoOperationsData);
-router.get('/annually-cargo-operations-data', cargoOperationController.getAnnuallyCargoOperationsData);
-
-// cruise passenger data
-router.post("/cruise-passenger-data", cruiseTab.createCruisePassengerData);
-router.get("/cruise-passenger-data", cruiseTab.getCruisePassengerData);
-router.get("/monthly-cruise-data", cruiseTab.getMonthlyCruiseData);
-router.get("/quarterly-cruise-data", cruiseTab.getQuarterlyCruiseData);
-router.get("/annually-cruise-data", cruiseTab.getAnnuallyCruiseData);
-
-//Digital portals
-router.post('/digital-data', digitalPortalTab.createDigitalData);
-router.get('/digital-data', digitalPortalTab.getDigitalData);
-router.get('/monthly-digital-data', digitalPortalTab.getMonthlyDigitalData);
-router.get('/quarterly-digital-data', digitalPortalTab.getQuarterlyDigitalData);
-router.get('/annually-digital-data', digitalPortalTab.getAnnuallyDigitalData);
-
-//Dredgers
-router.post("/dredgers-data", DredgersTab.createDredgersData);
-router.get("/dredgers-data", DredgersTab.getDredgersData);
-router.get("/monthly-dredgers-data", DredgersTab.getMonthlyDredgersData);
-router.get("/quarterly-dredgers-data", DredgersTab.getQuarterlyDredgersData);
-router.get("/annually-dredgers-data", DredgersTab.getAnnuallyDredgersData);
-
-//surveyvessel
-router.post("/survey-vessel-data", SurveyVesselController.createSurveyVesselData);
-router.get("/survey-vessel-data", SurveyVesselController.getSurveyVesselData);
-router.get("/monthly-survey-vessel-data", SurveyVesselController.getMonthlySurveyVesselData);
-router.get("/quarterly-survey-vessel-data", SurveyVesselController.getQuarterlySurveyVesselData);
-router.get("/annually-survey-vessel-data", SurveyVesselController.getAnnuallySurveyVesselData);
-
-//Vessel movement-Iwai
-router.post('/iwai-vessel-movement-data', iwaiVesselMovementController.addiwaiVesselMovementData);
-router.get('/iwai-vessel-movement-data', iwaiVesselMovementController.getiwaiVesselMovementData);
-router.get('/monthly-iwai-vessel-movement-data', iwaiVesselMovementController.getMonthlyiwaiVesselMovementData);
-router.get('/quarterly-iwai-vessel-movement-data', iwaiVesselMovementController.getQuarterlyiwaiVesselMovementData);
-router.get('/annually-iwai-vessel-movement-data', iwaiVesselMovementController.getAnnuallyiwaiVesselMovementData);
-
-//passenger movement-terminal
-router.post("/passenger-movement-data", PassengerMovementController.createPassengerMovementData);
-router.get("/passenger-movement-data", PassengerMovementController.getPassengerMovementData);
-router.get("/monthly-passenger-movement-data", PassengerMovementController.getMonthlyPassengerMovementData);
-router.get("/quarterly-passenger-movement-data", PassengerMovementController.getQuarterlyPassengerMovementData);
-router.get("/annually-passenger-movement-data", PassengerMovementController.getAnnuallyPassengerMovementData);
-
-//passenger movement-Iwai
-router.post('/iwai-passenger-movement-data', iwaiPassengerController.addiwaiPassengerMovementData);
-router.get('/iwai-passenger-movement-data', iwaiPassengerController.getiwaiPassengerMovementData);
-router.get('/monthly-iwai-passenger-movement-data', iwaiPassengerController.getMonthlyiwaiPassengerMovementData);
-router.get('/quarterly-iwai-passenger-movement-data', iwaiPassengerController.getQuarterlyiwaiPassengerMovementData);
-router.get('/annually-iwai-passenger-movement-data', iwaiPassengerController.getAnnuallyiwaiPassengerMovementData);
-
-//cargo-terminal
-router.post('/cargo-handled-data', cargoHandledController.addCargoHandledData);
-router.get('/cargo-handled-data', cargoHandledController.getCargoHandledData);
-router.get('/monthly-cargo-handled-data', cargoHandledController.getMonthlyCargoHandledData);
-router.get('/quarterly-cargo-handled-data', cargoHandledController.getQuarterlyCargoHandledData);
-router.get('/annually-cargo-handled-data', cargoHandledController.getAnnuallyCargoHandledData);
-
-//Terminals / Jetties (Vessels)
-router.post('/jetties-vessels-data', JettiesVesselsController.addJettiesVesselsData);
-router.get('/jetties-vessels-data', JettiesVesselsController.getJettiesVesselsData);
-router.get('/monthly-jetties-vessels-data', JettiesVesselsController.getMonthlyJettiesVesselsData);
-router.get('/quarterly-jetties-vessels-data', JettiesVesselsController.getQuarterlyJettiesVesselsData);
-router.get('/annually-jetties-vessels-data', JettiesVesselsController.getAnnuallyJettiesVesselsData);
-
-//Vessel Movement
-router.post('/vessel-movement-data', vesselMovementTab.addVesselMovementData);
-router.get('/vessel-movement-data', vesselMovementTab.getVesselMovementData);
-router.get('/monthly-vessel-movement-data', vesselMovementTab.getMonthlyVesselMovementData);
-router.get('/quarterly-vessel-movement-data', vesselMovementTab.getQuarterlyVesselMovementData);
-router.get('/annually-vessel-movement-data', vesselMovementTab.getAnnuallyVesselMovementData);
-
-//Passenger Movement 
-router.post('/passenger-terminal-data', PassengerTerminalController.addPassengerTerminalData);
-router.get('/passenger-terminal-data', PassengerTerminalController.getPassengerTerminalData);
-router.get('/monthly-passenger-terminal-data', PassengerTerminalController.getMonthlyPassengerTerminalData);
-router.get('/quarterly-passenger-terminal-data', PassengerTerminalController.getQuarterlyPassengerTerminalData);
-router.get('/annually-passenger-terminal-data', PassengerTerminalController.getAnnuallyPassengerTerminalData);
-
-// cargo-terminal
-router.post('/cargo-terminal-data', cargoTerminalController.addCargoTerminalData);
-router.get('/cargo-terminal-data', cargoTerminalController.getCargoTerminalData);
-router.get('/monthly-cargo-terminal-data', cargoTerminalController.getMonthlyCargoTerminalData);
-router.get('/quarterly-cargo-terminal-data', cargoTerminalController.getQuarterlyCargoTerminalData);
-router.get('/annually-cargo-terminal-data', cargoTerminalController.getAnnuallyCargoTerminalData);
-
 
 //Major Ports Data
 router.post('/KPI-Major-Ports-data/', MajorPorts.addMajorPortsData);
@@ -1970,6 +1710,7 @@ router.get('/kpi/traffic/access', auth, requireModulePermission(TRAFFIC_MODULE, 
 router.post('/kpi/traffic/access', auth, requireModulePermission(TRAFFIC_MODULE, "create"), TrafficEntry.createTrafficAccessGrant);
 router.patch('/kpi/traffic/access/:accessId/revoke', auth, requireModulePermission(TRAFFIC_MODULE, "update"), TrafficEntry.revokeTrafficAccessGrant);
 // Traffic dashboard: the earlier portal's queries behind login, permission and organisation scope
+router.get('/kpi/traffic/dashboard/organisations', auth, requireModulePermission(TRAFFIC_MODULE, "read"), TrafficEntry.getTrafficDashboardOrganisations);
 router.get('/kpi/traffic/dashboard/traffic', auth, requireModulePermission(TRAFFIC_MODULE, "read"), TrafficDashboard.traffic);
 router.get('/kpi/traffic/dashboard/cargo', auth, requireModulePermission(TRAFFIC_MODULE, "read"), TrafficDashboard.cargo);
 router.get('/kpi/traffic/dashboard/performance', auth, requireModulePermission(TRAFFIC_MODULE, "read"), TrafficDashboard.performance);
@@ -1996,6 +1737,14 @@ router.delete('/kpi/port-performance/targets/record', auth, requireModulePermiss
 router.get('/kpi/port-performance/access', auth, requireModulePermission(TRAFFIC_MODULE, "read"), PortPerformanceEntry.getPortPerformanceAccessGrants);
 router.post('/kpi/port-performance/access', auth, requireModulePermission(TRAFFIC_MODULE, "create"), PortPerformanceEntry.createPortPerformanceAccessGrant);
 router.patch('/kpi/port-performance/access/:accessId/revoke', auth, requireModulePermission(TRAFFIC_MODULE, "update"), PortPerformanceEntry.revokePortPerformanceAccessGrant);
+// Dwell time: monthly Excel upload by the Ministry (preview, then save), list and delete per month
+router.get('/kpi/port-performance/dwell', auth, requireModulePermission(TRAFFIC_MODULE, "read"), PortPerformanceDwell.getDwellPeriods);
+router.get('/kpi/port-performance/dwell/template', auth, requireModulePermission(TRAFFIC_MODULE, "read"), PortPerformanceDwell.downloadDwellTemplate);
+router.post('/kpi/port-performance/dwell/upload', auth, requireAnyModulePermission(TRAFFIC_MODULE, ["create", "update"]), PortPerformanceDwell.receiveDwellFile, PortPerformanceDwell.uploadDwellSheet);
+router.delete('/kpi/port-performance/dwell/period', auth, requireModulePermission(TRAFFIC_MODULE, "delete"), PortPerformanceDwell.deleteDwellPeriod);
+router.get('/kpi/port-performance/dwell/period', auth, requireModulePermission(TRAFFIC_MODULE, "read"), PortPerformanceDwell.getDwellPeriod);
+router.put('/kpi/port-performance/dwell/period', auth, requireModulePermission(TRAFFIC_MODULE, "update"), PortPerformanceDwell.updateDwellPeriod);
+router.get('/kpi/port-performance/dwell/period/excel', auth, requireModulePermission(TRAFFIC_MODULE, "read"), PortPerformanceDwell.downloadDwellPeriodExcel);
 
 // Financial Parameters data entry: identity and organisation from the JWT; organisation users
 // own the monthly actuals and ministry users the targets (enforced in the controller). No entry window.
@@ -2010,6 +1759,7 @@ router.post('/kpi/financial-parameters/targets', auth, requireModulePermission(T
 router.put('/kpi/financial-parameters/targets/:id', auth, requireModulePermission(TRAFFIC_MODULE, "update"), FinancialParameterEntry.updateFinancialParameterTarget);
 router.delete('/kpi/financial-parameters/targets/:id', auth, requireModulePermission(TRAFFIC_MODULE, "delete"), FinancialParameterEntry.deleteFinancialParameterTarget);
 // Financial dashboard: the earlier portal's queries behind login, read permission and input validation
+router.get('/kpi/financial-parameters/dashboard/organisations', auth, requireModulePermission(TRAFFIC_MODULE, "read"), FinancialParameterEntry.getFinancialDashboardOrganisations);
 router.get('/kpi/financial-parameters/dashboard/summary', auth, requireModulePermission(TRAFFIC_MODULE, "read"), FinancialDashboard.summary);
 router.get('/kpi/financial-parameters/dashboard/drill', auth, requireModulePermission(TRAFFIC_MODULE, "read"), FinancialDashboard.drill);
 
@@ -2171,12 +1921,15 @@ router.get('/get-kpi-majorports-20-1-reports',kpiDgsPortPerformanceTab.getEffect
 router.get('/get-kpi-majorports-20-2-reports',kpiDgsPortPerformanceTab.getEffectiveObsd_20_2_1_Report);
 router.get('/get-kpi-majorports-20-3-reports',kpiDgsPortPerformanceTab.getEffectiveObsd_20_3_1_Report);
 
-// KPI DGS report 1.0
-router.get('/kpi-dgs-1-1-report', kpiDgs1_0Tab.getKpiDgs1_1);
-router.get('/kpi-dgs-1-2-report', kpiDgs1_0Tab.getKpiDgs1_2);
-router.get('/kpi-dgs-1-3-report', kpiDgs1_0Tab.getKpiDgs1_3);
-router.get('/kpi-dgs-1-4-report', kpiDgs1_0Tab.getKpiDgs1_4);
-router.get('/kpi-dgs-1-5-report', kpiDgs1_0Tab.getKpiDgs1_5);
+// // KPI DGS report 1.0
+// router.get('/kpi-dgs-1-1-report', kpiDgs1_0Tab.getKpiDgs1_1);
+router.get('/kpi-dgs-2-1-flagging-report', auth, requireModulePermission("KPI_DGS", "read"), kpiDgs1_0Tab.getKpiDgsFlaggingAddition);
+router.get('/kpi-dgs-flagging-deletion-ship-report', auth, requireModulePermission("KPI_DGS", "read"), kpiDgs1_0Tab.getKpiDgsFlaggingDeletion);
+router.get('/kpi-dgs-flagging-cumulative-ship-report', auth, requireModulePermission("KPI_DGS", "read"), kpiDgs1_0Tab.getKpiDgs1_3);
+router.get('/kpi-dgs-flagging-tonnange-monthly-report', auth, requireModulePermission("KPI_DGS", "read"), kpiDgs1_0Tab.getKpiDgs1_4);
+router.get('/kpi-dgs-flagging-tonnange-yearly-report', auth, requireModulePermission("KPI_DGS", "read"), kpiDgs1_0Tab.getKpiDgs1_5);
+
+
 
 router.get('/kpi-dgs-1-3-1-report', kpiDgsPortPerformanceTab.getDwellTimeImportCycle_k_1_3_1_Report);
 router.get('/kpi-dgs-1-3-2-report',kpiDgsPortPerformanceTab.getDwellTimeCalMonthWise_k_1_3_2_Report);
@@ -2189,15 +1942,23 @@ router.get('/get-kpi-dgs-k-1-4-3-report', kpiDgsPortPerformanceTab.getPortPerfor
 // KPI DGS report 2.0
 router.get('/kpi-dgs-2-0-report', kpiDgs2_0Tab.getKpiDgs2_0);
 router.get('/kpi-dgs-2-1-report', kpiDgs2_0Tab.getKpiDgs2_1);
+router.post('/submit-shipyard-data', kpiDgs2_0Tab.submitShipyard);
+router.post('/update-shipyard-data', kpiDgs2_0Tab.updateShipyard);
+router.post('/update-shipyard-status', kpiDgs2_0Tab.updateShipyardStatus);
+
+// K-2.1.1 and K-2.1.2 — Flagging of Vessels (Addition / Deletion) MMD-wise reports
+router.get('/kpi-dgs-flagging-addition-report', kpiDgsFlaggingReports.getFlaggingAdditionReport);
+router.get('/kpi-dgs-flagging-deletion-report', kpiDgsFlaggingReports.getFlaggingDeletionReport);
 router.get('/kpi-dgs-2-2-report', kpiDgs2_0Tab.getKpiDgs2_2);
 router.get('/kpi-dgs-2-3-report', kpiDgs2_0Tab.getKpiDgs2_3);
 router.get('/kpi-dgs-2-4-report', kpiDgs2_0Tab.getKpiDgs2_4);
 router.get('/kpi-dgs-2-5-report', kpiDgs2_0Tab.getKpiDgs2_5);
 router.get('/kpi-dgs-2-6-report', kpiDgs2_0Tab.getKpiDgs2_6);
 
-router.get('/kpi-dgs-2-3-1-report', kpiDgs3_0Tab.getReportKpiDgs2_3_1);
-router.get('/kpi-dgs-2-3-2-report', kpiDgs3_0Tab.getReportKpiDgs2_3_2);
-router.get('/kpi-dgs-2-3-3-report', kpiDgs3_0Tab.getReportKpiDgs2_3_3);
+// K-2.3 reports need KPI_DGS read, like the K-2.3 lists above
+router.get('/kpi-dgs-2-3-1-report', dgs23Read, kpiDgs3_0Tab.getReportKpiDgs2_3_1);
+router.get('/kpi-dgs-2-3-2-report', dgs23Read, kpiDgs3_0Tab.getReportKpiDgs2_3_2);
+router.get('/kpi-dgs-2-3-3-report', dgs23Read, kpiDgs3_0Tab.getReportKpiDgs2_3_3);
 
 // KPI DGS report 6
 //kpi report 2_6_1 Report
@@ -3081,6 +2842,8 @@ router.get('/get-target-date/:initiativeID', auth, requireModulePermission("MIV_
 router.get('/meetinglogs-mopsw/:organisationId', auth, requireModulePermission("MIV_2030", "read"), MIVTab.getLogMeetingMopsw);
 
 router.get('/get-miv-dashboard', auth, requireModulePermission("MIV_2030", "read"), MIVTab.getMIVDashboard);
+// MIV 2030 dashboard (themes, statuses, organisations, overdue); organisation users see their own
+router.get('/miv-dashboard', auth, requireModulePermission("MIV_2030", "read"), mivDashboard.getMivDashboard);
 router.get('/get-miv-activity-status-wise', auth, requireModulePermission("MIV_2030", "read"), MIVTab.getMIVactivityStatusWise);
 router.get('/get-miv-activity-current-status-port-wise', auth, requireModulePermission("MIV_2030", "read"), MIVTab.getMIVactivityCurrentStatusPortWise);
 router.get('/get-miv-category-count-wise', auth, requireModulePermission("MIV_2030", "read"), MIVTab.getMIVCategoryCountWise);
@@ -3099,34 +2862,9 @@ router.put('/miv-data/:id', auth, requireModulePermission("MIV_2030", "update"),
 // router.put('/miv/:id', auth, requireModulePermission("MIV_2030", "update"), MIVTab.editMIVData);
 router.get('/meeting', auth, requireModulePermission("MIV_2030", "read"), MIVTab.getMeeting);
 router.post("/meeting", auth, requireModulePermission("MIV_2030", "create"), MIVTab.uploadMeeting.single('file'), MIVTab.createMeeting);
-router.get("/meeting/download/:id", MIVTab.downloadMeeting);
+router.get("/meeting/download/:id", auth, requireModulePermission("MIV_2030", "read"), MIVTab.downloadMeeting);
 // router.get('/meeting-no', auth, requireModulePermission("MIV_2030", "read"), MIVTab.getNoOfMeetings);
 
-router.post("/mom-of-psw-meeting", momOfPswMeetingsTab.createMOM);
-router.post("/mom-of-psw-meeting-edit", momOfPswMeetingsTab.createMOMedit);
-router.post("/mom-of-file-psw", momOfPswMeetingsTab.upload.single('file'), momOfPswMeetingsTab.addNewMOMFile);
-router.get('/meeting-status-summary/:roleID/:userID/:organisationID/:WingId', momOfPswMeetingsTab.getMeetingStatusSummary);
-router.get('/meeting-status-summary-edit/:roleID/:userID/:organisationID/:WingId', momOfPswMeetingsTab.getMeetingStatusSummaryedit);
-router.get("/view-post-mom-request/:meetingId/:status", momOfPswMeetingsTab.addMOMRequest);
-router.post("/actionpointdocument", momOfPswMeetingsTab.upload.single('file'),momOfPswMeetingsTab.addNewactionpointsFileupload);
-router.put("/update-action-points-fileupload",momOfPswMeetingsTab.updateActionPointfileupload);
-router.get("/download-actionpoints-pdf-document", momOfPswMeetingsTab.actionpointsPdfFileDownload);
-router.delete("/delete-actionpointsfile", momOfPswMeetingsTab.actionpointsfileDelete);
-router.delete("/delete-momfile", momOfPswMeetingsTab.momfileDelete);
-router.get("/mompsw-report", momOfPswMeetingsTab.getmomofPswReport);
-router.get('/mompsw-report-data/:meetingId', momOfPswMeetingsTab.getmomofPswReportdata);
-
-
-//Amrit Kaal Vision 
-router.get('/AKV-data', AKVTab.getAKVData);
-router.post('/AKV-data', AKVTab.createAKVData);
-router.put('/AKV-data-update', AKVTab.editAKVData);
-router.get("/AKV-datas/:ID", AKVTab.getUpdateAKV);
-router.post('/AKV-data/upload-files', AKVTab.uploadAKVFiles);
-router.get('/akv-report', AKVTab.getAmritReport);
-router.get('/get-akv-initiative-name/:initiativeID', AKVTab.getAKVInitiativeName);
-router.get('/AKV-Entity-data', AKVTab.getAKVEntityData);
-router.get('/MIV-initiative-count', AKVTab.MIVInitiativeID);
 
 //Knowledge Repository
 router.post('/add-knowledge-rep', KRTab.addKnowledgeRepositoryFile);
@@ -3136,43 +2874,49 @@ router.post("/kr/upload-files", KRTab.upload.single('file'), KRTab.krUploadFiles
 router.get("/kr-document/download/:filename", KRTab.downloadKRDocument);
 router.get('/knowledge-rep-key/:docID', KRTab.getKnowledgeRepositoryKey);
 router.delete("/delete-knowledge-rep/:id/:documentType", auth, KRTab.deleteKnowledgeRepository);
-router.get("/kr/user-manual", userManualMenu.krManual);
 
-// One vision one document
-router.get("/OVD-datas/:ID", OVDTab.getUpdateOVD);
-router.post('/OVD-data', OVDTab.createOVDData);
-router.post('/OVD-L2-data', OVDTab.createOVDL2Data);
-router.post('/api/OVD-L2-data', OVDTab.createOVDL2Data);
-router.post('/save-ovod-b2-b3', OVDTab.createOVDL2Data);
-router.put('/OVD-datas', OVDTab.updateOVDData);
-router.post("/ovd-document", OVDTab.upload.single('file'), OVDTab.ovdUploadDocument);
-router.get('/OVD-data-count/:wingID/:orgID/:vision/:priority/:vibhasID/:userID/:mivChapterSelect/:makvThemeSelect', OVDTab.getOvdCount);
-router.get('/OVD-data-report/:wingID/:orgID/:vision/:priority/:vibhasID/:userID/:mivChapterSelect/:makvThemeSelect/:statusCurrent', OVDTab.getAllResultOVDData);
-router.get('/OVD-ministry-chart/:wingID/:orgID/:vision/:priority/:vibhasID/:mivChapterSelect/:makvThemeSelect', OVDTab.getMinistryOVDChart);
-router.get('/OVD-ministry-b2-chart/:wingID/:orgID/:vision/:priority/:vibhasID/:mivChapterSelect/:makvThemeSelect', OVDTab.getMinistryOVDChartB2);
-router.get('/OVD-organisation-chart/:userID/:vision/:priority/:vibhasID/:mivChapterSelect/:makvThemeSelect', OVDTab.getOrganisationOVDChart);
-router.get('/get-intervention-documents/:ID', OVDTab.getInterventionDocuments);
-router.delete("/delete-intervention-document/:ID/:nameDoc", OVDTab.deleteInterventionDocument);
-router.get("/download-intervention-document/:ID", OVDTab.downloadInterventionDocument);
-router.post("/ovod-finance-document", OVDTab.upload.single('file'), OVDTab.ovodFinanceDocument);
-router.get('/get-ovod-finance-documents/:ID/:sourceOfFundList', OVDTab.getFinanceDocuments);
-router.delete("/delete-ovod-finance-document/:ID/:nameDoc", OVDTab.deleteFinanceDocument);
-router.get("/download-ovod-finance-document/:ID", OVDTab.downloadFinanceDocument);
-router.put('/update-ovod-action', OVDTab.updateOVODActions);
-router.delete('/delete-ovod-action/:ID/:userID', OVDTab.deleteOVODAction);
+// One vision one document (Drishti Portal / OVOD)
+// These routes carried no module check, so any signed-in user could read and write every
+// organisation's OVOD data straight from the API. The module code is DRISHTI_PORTAL, which is
+// the row that exists in tbl_modules; ONE_VISION_ONE_DOCUMENT and OVOD are aliases of it.
+const ovodRead = requireModulePermission('DRISHTI_PORTAL', 'read');
+const ovodCreate = requireModulePermission('DRISHTI_PORTAL', 'create');
+const ovodUpdate = requireModulePermission('DRISHTI_PORTAL', 'update');
+const ovodDelete = requireModulePermission('DRISHTI_PORTAL', 'delete');
+router.get("/OVD-datas/:ID", ovodRead, OVDTab.getUpdateOVD);
+router.post('/OVD-data', ovodCreate, OVDTab.createOVDData);
+router.post('/OVD-L2-data', ovodCreate, OVDTab.createOVDL2Data);
+router.post('/api/OVD-L2-data', ovodCreate, OVDTab.createOVDL2Data);
+router.post('/save-ovod-b2-b3', ovodCreate, OVDTab.createOVDL2Data);
+router.put('/OVD-datas', ovodUpdate, OVDTab.updateOVDData);
+router.post("/ovd-document", ovodCreate, OVDTab.upload.single('file'), OVDTab.ovdUploadDocument);
+router.get('/OVD-data-count/:wingID/:orgID/:vision/:priority/:vibhasID/:userID/:mivChapterSelect/:makvThemeSelect', ovodRead, OVDTab.getOvdCount);
+router.get('/OVD-data-report/:wingID/:orgID/:vision/:priority/:vibhasID/:userID/:mivChapterSelect/:makvThemeSelect/:statusCurrent', ovodRead, OVDTab.getAllResultOVDData);
+router.get('/OVD-ministry-chart/:wingID/:orgID/:vision/:priority/:vibhasID/:mivChapterSelect/:makvThemeSelect', ovodRead, OVDTab.getMinistryOVDChart);
+router.get('/OVD-ministry-b2-chart/:wingID/:orgID/:vision/:priority/:vibhasID/:mivChapterSelect/:makvThemeSelect', ovodRead, OVDTab.getMinistryOVDChartB2);
+router.get('/OVD-organisation-chart/:userID/:vision/:priority/:vibhasID/:mivChapterSelect/:makvThemeSelect', ovodRead, OVDTab.getOrganisationOVDChart);
+router.get('/get-intervention-documents/:ID', ovodRead, OVDTab.getInterventionDocuments);
+router.delete("/delete-intervention-document/:ID/:nameDoc", ovodDelete, OVDTab.deleteInterventionDocument);
+router.get("/download-intervention-document/:ID", ovodRead, OVDTab.downloadInterventionDocument);
+router.post("/ovod-finance-document", ovodCreate, OVDTab.upload.single('file'), OVDTab.ovodFinanceDocument);
+router.get('/get-ovod-finance-documents/:ID/:sourceOfFundList', ovodRead, OVDTab.getFinanceDocuments);
+router.delete("/delete-ovod-finance-document/:ID/:nameDoc", ovodDelete, OVDTab.deleteFinanceDocument);
+router.get("/download-ovod-finance-document/:ID", ovodRead, OVDTab.downloadFinanceDocument);
+router.put('/update-ovod-action', ovodUpdate, OVDTab.updateOVODActions);
+router.delete('/delete-ovod-action/:ID/:userID', ovodDelete, OVDTab.deleteOVODAction);
 
 // OVOD
-router.get('/OVD-data/:userID/:wingId', OVDDataTab.getOVDData);
-router.get('/OVD-data/:userID/:wingId/:vibhasId', OVDDataTab.getOVDVibhasData);
-router.get('/OVD-status-data/:type', OVDDataTab.getDEStatusDetail);
-router.get('/api/OVD-status-data/:type', OVDDataTab.getDEStatusDetail);
-router.get("/ovod-org-status/:organisation", OVDDataTab.getOVODStatusData);
-router.get("/ovod-org-list-data/:userID", OVDDataTab.getOVODOrgAllData);
-router.get("/ovod-org-filter/:tid/:orgId", OVDDataTab.getOVODDropDownData);
-router.get("/get-ovod-org-id/:orgId", OVDDataTab.getOVODImpId);
-router.get("/OVD-percentage/:ID", OVDDataTab.getPercentageOVD);
-router.get('/OVD-init-drop/:wingID/:orgID/:vision/:priority/:vibhasID/:mivChapterSelect/:makvThemeSelect/:userID', OVDDataTab.getCountInitDetail);
-router.get('/get-ovod-add-data/:goalA1/:a2Intervention/:goalB1/:interventionB2/:type/:impId', OVDDataTab.getAddOVDData);
+router.get('/OVD-data/:userID/:wingId', ovodRead, OVDDataTab.getOVDData);
+router.get('/OVD-data/:userID/:wingId/:vibhasId', ovodRead, OVDDataTab.getOVDVibhasData);
+router.get('/OVD-status-data/:type', ovodRead, OVDDataTab.getDEStatusDetail);
+router.get('/api/OVD-status-data/:type', ovodRead, OVDDataTab.getDEStatusDetail);
+router.get("/ovod-org-status/:organisation", ovodRead, OVDDataTab.getOVODStatusData);
+router.get("/ovod-org-list-data/:userID", ovodRead, OVDDataTab.getOVODOrgAllData);
+router.get("/ovod-org-filter/:tid/:orgId", ovodRead, OVDDataTab.getOVODDropDownData);
+router.get("/get-ovod-org-id/:orgId", ovodRead, OVDDataTab.getOVODImpId);
+router.get("/OVD-percentage/:ID", ovodRead, OVDDataTab.getPercentageOVD);
+router.get('/OVD-init-drop/:wingID/:orgID/:vision/:priority/:vibhasID/:mivChapterSelect/:makvThemeSelect/:userID', ovodRead, OVDDataTab.getCountInitDetail);
+router.get('/get-ovod-add-data/:goalA1/:a2Intervention/:goalB1/:interventionB2/:type/:impId', ovodRead, OVDDataTab.getAddOVDData);
 
 
 // chatbot
@@ -3183,14 +2927,6 @@ router.get('/get-cc-logical-queries-mail/:moduleId', dashboardController.getCCEm
 router.get('/get-module-name/:moduleId', dashboardController.getModuleName);
 router.get('/get-user-details-for-mail/:userId', dashboardController.getUserDetailsForMail);
 
-//cruise ports
-router.post('/submit-cruise-port', cruisePortsTab.submitCruisePortsData);
-router.get('/get-cruise-ports-report-data', cruisePortsTab.getCruisePortsReportData);
-router.get('/get-cruise-ports-data', cruisePortsTab.getCruisePortsDataByYearAndMonth);
-router.get("/cruise-list/:roleID/:organisationID", cruisePortsTab. getcruisepassengersData);
-router.get("/update-cruise-shipping-data/:CruiseShippingId", cruisePortsTab.getUpdateCruiseShippingdata);
-router.put('/update-cruise-data-edit',cruisePortsTab.updateCruiseshippingData);
-
 
 // GMIS & IMW MoU Tracking
 router.get('/get-gmis-mou-paginated', auth, requireModulePermission("GMIS_IMW_MOU_TRACKING", "read"), gmisMouTab.getGmisMouPaginated);
@@ -3200,7 +2936,7 @@ router.get('/get-mou-category-names', auth, requireModulePermission("GMIS_IMW_MO
 router.post('/submit-gmis-mou-data', auth, requireModulePermission("GMIS_IMW_MOU_TRACKING", "create"), gmisMouTab.submitGmisMouData);
 router.post("/gmisdocumentUploader", auth, requireModulePermission("GMIS_IMW_MOU_TRACKING", "create"), gmisMouTab.upload.single('file'), gmisMouTab.addNewgmisFileupload);
 router.put('/update-gmis-mou-data', auth, requireModulePermission("GMIS_IMW_MOU_TRACKING", "update"), gmisMouTab.updateGmisMouData);
-router.get('/get-gmis-mou-data-by-id/:mouID', auth, requireModulePermission("GMIS_IMW_MOU_TRACKING", "read"), gmisMouTab.getGmisMouDataByID);
+// router.get('/get-gmis-mou-data-by-id/:mouID', auth, requireModulePermission("GMIS_IMW_MOU_TRACKING", "read"), gmisMouTab.getGmisMouDataByID);
 router.get("/download-gmismou-pdf-document", auth, requireModulePermission("GMIS_IMW_MOU_TRACKING", "read"), gmisMouTab.gmisPdfFileDownload);
 router.delete("/delete-gmisfile", auth, requireModulePermission("GMIS_IMW_MOU_TRACKING", "delete"), gmisMouTab.gmisfileDelete);
 router.post("/add-revised-financial-progress-date", auth, requireModulePermission("GMIS_IMW_MOU_TRACKING", "update"), gmisMouTab.addRevisedfinancialprogressdate);
@@ -3221,62 +2957,48 @@ router.get('/get-category-wise-summary/:userId', auth, requireModulePermission("
 router.get('/get-physical-and-financial-progress-wise/:userId', auth, requireModulePermission("GMIS_IMW_MOU_TRACKING", "read"), gmisMouTab.getPhysicalAndFinancialProgressWise);
 router.get('/get-dropped-mous-report/:userId', auth, requireModulePermission("GMIS_IMW_MOU_TRACKING", "read"), gmisMouTab.getDroppedMousReport);
 
-//Marine Casualty
-router.post('/submit-marine-prev-data', marineTab.addMarinePrevIncident);
-router.post('/submit-marine-year-wise', marineTab.addMarineYearWise);
-router.get('/get-kpi-marine-data/:type', marineTab.getMarineCasultyData);
-router.get('/get-kpi-marine-data-by-year/:type/:year', marineTab.getMarineCasultyDataByYear);
-router.get('/get-kpi-marine-data-by-year/:type/:year/:casualtyType', marineTab.getMarineCasultyDataByYear);
-router.put('/update-marine-prev-data', marineTab.updateMarinePrevIncident);
-router.put('/update-marine-year-wise', marineTab.updateMarineYearWise);
-
-
-//KPI incidents country wise
-router.post("/submit-kpi-incident-country-wise", marineTab.submitIncidentCountryWise);
-router.get("/get-incidents-country-wise", marineTab.getCountryWise);
-router.get("/get-incidents-country-wise-data/:year/:casualtyType", marineTab.getCoutryWiseYearAndCasualty);//check year and casualty
-router.get("/get-incidents-country-wises-casualty-year/:year/:casualtyType", marineTab.getDataCountryWisebyYearAndCasualty);
-
-
-//KPI incidents vessel wise
-router.post("/submit-kpi-vessel-incident-country-wise", marineTab.submitIncidentVesselWise);
-router.get("/get-incidents-vessel-wise", marineTab.getVesselWise);
-router.get("/get-incidents-vessel-wise-data/:year/:casualtyType", marineTab.getIncidentsVesselDataByYearAndType);
-router.get("/get-incidents-vessel-wises-type-year/:year/:casualtyType", marineTab.getDataVesselWisebyYearAndCasualty);
-
-//Marine Report
-router.get('/get-kpi-marine-prev-curr-report', marineTab.getMarinePrevCurrYrReport);
-router.get('/get-kpi-marine-country-wise-report', marineTab.getMarineCountryWiseReport);
-router.get('/get-kpi-marine-year-wise-report', marineTab.getMarineYearWiseReport);
-router.get('/get-kpi-marine-vessel-wise-report', marineTab.getMarineVesselWiseReport);
+// DGS K-2.5 Marine Casualty Serious & Other Incidents: KPI_DGS rights on every route (login is
+// checked for all routes above). :sheet is incident-types (K-2.5.1), countries (K-2.5.3) or
+// vessels (K-2.5.4); the year-wise routes (K-2.5.2) come first so "year-wise" isn't read as a sheet.
+const dgs25Read = requireModulePermission("KPI_DGS", "read");
+const dgs25FormLookup = requireAnyModulePermission("KPI_DGS", ["create", "update", "read"]);
+router.get('/kpi-dgs-2-5/year-wise/list', dgs25Read, marineTab.listYearWise);
+router.get('/kpi-dgs-2-5/year-wise/entry', dgs25FormLookup, marineTab.getYearWiseEntry);
+router.post('/kpi-dgs-2-5/year-wise', requireModulePermission("KPI_DGS", "create"), validateKpiBody, marineTab.saveYearWise);
+router.put('/kpi-dgs-2-5/year-wise', requireModulePermission("KPI_DGS", "update"), validateKpiBody, marineTab.saveYearWise);
+router.get('/kpi-dgs-2-5/report/year-wise', dgs25Read, marineTab.yearWiseReport);
+router.get('/kpi-dgs-2-5/report/:sheet', dgs25Read, marineTab.sheetReport);
+router.get('/kpi-dgs-2-5/:sheet/list', dgs25Read, marineTab.listSheet);
+router.get('/kpi-dgs-2-5/:sheet/form', dgs25FormLookup, marineTab.getSheetForm);
+router.post('/kpi-dgs-2-5/:sheet', requireModulePermission("KPI_DGS", "create"), marineTab.saveSheet);
+router.put('/kpi-dgs-2-5/:sheet', requireModulePermission("KPI_DGS", "update"), marineTab.saveSheet);
 
 //Conciliation Court Case
 router.get("/get-last-conciliation-number-no/:organisationID", conciliationCourtCaseTab.getLastConciliationNumber);
 router.post("/add-conciliators-data", conciliationCourtCaseTab.addConciliatorsData);
 router.post("/add-second-party-data", conciliationCourtCaseTab.addSecondPartyData);
 router.post("/add-conciliation-prev-conn-cases", conciliationCourtCaseTab.addConciliationPrevConnCases);
-router.post("/add-conciliation-other-court-case-Org", conciliationCourtCaseTab.addConciliationOtherCourtCaseOrg);
-router.post("/add-conciliation-other-second-party-org", conciliationCourtCaseTab.addConciliationOtherSecondParty);
 router.post("/create-conciliation-court-case", conciliationCourtCaseTab.createConciliationCourtCase);
 router.post("/add-first-party-data", conciliationCourtCaseTab.addConciliationFirstParty);
 router.post("/add-conciliators-hearing-data", conciliationCourtCaseTab.addConciliatorsHearingData);
 router.post("/create-conciliation-status", conciliationCourtCaseTab.createConciliationStatus);
-router.post("/add-fee-expenses-details", conciliationCourtCaseTab.addFeeExpensesdetails);
-router.post("/add-other-expenses-details", conciliationCourtCaseTab.addOtherExpensesdetails);
-router.post("/create-conciliation-expenditure", conciliationCourtCaseTab.createConciliationExpenditure);
 router.get("/get-conciliation-sub-tables-court-cases-data/:typeName/:caseID", conciliationCourtCaseTab.getSubTablesCourtCaseData);
 
 router.post("/add-conciliation-first-party-and-second-party", conciliationCourtCaseTab.addConciliationFirstPartyAndSecondParty);
 router.get("/get-conciliation-first-party-and-second-party/:caseID", conciliationCourtCaseTab.getConciliationFirstPartyAndSecondParty);
 
-//KPI DGS Entry Exit
-router.post('/add-entry-exit-data', entryExitTab.addEntryExitData);
-router.get('/get-entry-exit-data', entryExitTab.getEntryExitData);
-router.get('/get-entry-exit-data-by-id/:Id', entryExitTab.getEntryExitDataByID);
-router.put('/update-entry-exit-data-by-id', entryExitTab.updateEntryExitData);
-router.get('/get-abstract-entry-exit-report', entryExitTab.getAbstractEntryExitReport);
-router.get('/get-monthly-entry-exit-report', entryExitTab.getMonthlyEntryExitReport);
-router.get('/get-yearly-entry-exit-report', entryExitTab.getYearlyEntryExitReport);
+// DGS K-2.4 Entry and Exit of Candidates: KPI_DGS rights on every route, as K-2.3 (login is
+// checked for all routes above). The input-form lookups also serve users who can only add or edit.
+const dgs24Read = requireModulePermission("KPI_DGS", "read");
+const dgs24FormLookup = requireAnyModulePermission("KPI_DGS", ["create", "update", "read"]);
+router.get('/checkData-entry-exit/:year/:month/:grade', dgs24FormLookup, entryExitTab.checkEntryExitData);
+router.post('/add-entry-exit-data', requireModulePermission("KPI_DGS", "create"), validateKpiBody, entryExitTab.addEntryExitData);
+router.get('/get-entry-exit-data', dgs24Read, entryExitTab.getEntryExitData);
+router.get('/get-entry-exit-data-by-id/:Id', dgs24FormLookup, entryExitTab.getEntryExitDataByID);
+router.put('/update-entry-exit-data-by-id', requireModulePermission("KPI_DGS", "update"), validateKpiBody, entryExitTab.updateEntryExitData);
+router.get('/get-abstract-entry-exit-report', dgs24Read, entryExitTab.getAbstractEntryExitReport);
+router.get('/get-monthly-entry-exit-report', dgs24Read, entryExitTab.getMonthlyEntryExitReport);
+router.get('/get-yearly-entry-exit-report', dgs24Read, entryExitTab.getYearlyEntryExitReport);
 
 
 // rbac
@@ -3299,33 +3021,6 @@ router.get("/cruise-and-passenger-traffic-actual", getKpiCruiseAndPassengerActua
 router.get("/cruise-and-passenger-traffic-target", getKpiCruiseAndPassengerTarget);
 router.get("/traffic-kpi-actual", getKpiTrafficActual);
 router.get("/kpi-port-performance-actual", getKpiPortPerformanceActual);
-
-// MoPSW Tracker
-router.get("/download-tracker-excel", mopswTracker.downloadTrackerExcel);
-//CMEC
-router.post("/add-cmec-researchers-data",CMECTabList.addcmecResearchersdata);
-router.get("/cmec-Research-list/:userID", CMECTabList.getcmecResearchList);
-router.get("/update-cmec-research-data/:cmecResearchId",CMECTabList.getUpdatecmecResearchdata);
-router.put('/cmec-resaerch-update-data',CMECTabList.updatecmecResearchesData);
-router.get('/get-cmec-year-wise-report',CMECTabList.getCmecYearWiseReport);
-
-router.post("/add-cmec-publications-data",CMECTabList.addcmecPublicationdata);
-router.get("/cmec-Publications-list/:userID",CMECTabList.getcPublicationsdataList);
-router.get("/update-cmec-publications-data/:cmecPublicationsId",CMECTabList.getUpdatecmecPublicationsdata);
-router.put('/cmec-publications-update-data',CMECTabList.updatecmecPublicationsData);
-
-router.post("/add-policy-advisory-data",CMECTabList.addcmecPolicyAdvisoryNotes);
-router.post("/cmecdocumentuploader", CMECTabList.upload.single('file'),CMECTabList.addNewcmecFileupload);
-router.get("/policy-advisory-list/:userID",CMECTabList.getcmecpolicyAdvisorydataList);
-router.get("/cmec-list/:cmecAdvisoryId", CMECTabList.getUpdateCmecAdvisoryData);
-router.get("/download-cmecfile-pdf-document", CMECTabList.cmecPdfFileDownload);
-router.delete("/delete-cmecfile", CMECTabList.cmecfileDelete);
-router.put("/update-cmec-list", CMECTabList.updatecmecpolicyAdvisorydata);
-
-router.post("/add-cmec-maritime-talks-data",CMECTabList.addcmecMaritimetalksdata);
-router.get("/maritime-public-list/:userID",CMECTabList.getcmecmaritimedataList);
-router.get("/update-cmec-maritime-data/:cmecmaritimeId",CMECTabList.getUpdatecmecMaritimedata);
-router.put('/cmec-Maritime-talks-update-data',CMECTabList.updatecmecMaritimeTalksData);
 
 
 router.get("/traffic-liquid-bulk-single-leg", getLiquidBulkSingleLeg);
@@ -3383,6 +3078,7 @@ router.get(
   formBuilderController.downloadFormFile
 );
 // Studio drafts (unpublished form designs, private to their author)
+router.get('/get-form-targets', auth, requireModulePermission("FORM_BUILDER", "create"), formBuilderController.getFormTargets); // Studio: organisations and wings to assign
 router.get('/get-form-drafts', auth, requireModulePermission("FORM_BUILDER", "create"), formBuilderController.getFormDrafts);
 router.post('/save-form-draft', auth, requireModulePermission("FORM_BUILDER", "create"), formBuilderController.saveFormDraft);
 router.delete('/delete-form-draft/:draftId', auth, requireModulePermission("FORM_BUILDER", "create"), formBuilderController.deleteFormDraft);

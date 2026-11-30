@@ -1,138 +1,5 @@
 import { pool } from "../../db.js";
-import fs from 'fs';
-import path from 'path';
-import multer from 'multer';
-import { fileURLToPath } from 'url';
-
-// async function(req, res) {
-//     let caseType = req.params.caseType;
-//     const caseID = req.params.caseID;
-
-//     if (!caseType || !caseID) {
-//         return res.status(400).json({ error: "Invalid case type or case ID" });
-//     }
-
-//     const conn = await pool;
-//     const request = conn.request();
-//     request.input("caseID", caseID);
-
-//     let caseQueryA, caseQueryB;
-//     let lCaseQueryA,lCaseQueryB,lCaseQueryC;
-//     let cCaseQueryA,cCaseQueryB;
-
-//     try {
-//         if (caseType === 'Arbitration') {
-//             caseQueryA = `
-//                 SELECT COUNT(*) as count 
-//                 FROM tbl_court_cases_counsel_details 
-//                 WHERE case_id = @caseID
-//             `;
-
-//             caseQueryB = `
-//                 SELECT is_award_passed 
-//                 FROM tbl_arbitration_cases 
-//                 WHERE case_id = @caseID
-//             `;
-
-//             const resultA = await request.query(caseQueryA);
-//             const resultB = await request.query(caseQueryB);
-
-//             const countA = resultA.recordset[0].count;
-//             const isAwardPassed = resultB.recordset.length > 0 ? resultB.recordset[0].is_award_passed : null;
-
-//             if (countA > 0 && isAwardPassed !== null) {
-//                 return res.json({ status: 3 });  
-//             } else if (countA > 0 && isAwardPassed === null) {
-//                 return res.json({ status: 2 });  
-//             } else {
-//                 return res.json({ status: 1 });  
-//             }
-
-//         } else if (caseType === 'Litigation') {
-
-//            // Your SQL queries
-//             const lCaseQueryA = `
-//             SELECT COUNT(*) as count 
-//             FROM tbl_court_cases_counsel_details 
-//             WHERE case_id = @caseID
-//             `;
-
-//             const lCaseQueryB = `
-//             SELECT is_execution_required 
-//             FROM tbl_litigation_cases 
-//             WHERE case_id = @caseID
-//             `;
-
-//             const lCaseQueryC = `
-//             SELECT is_final_order_or_judgement_passed
-//             FROM tbl_litigation_cases
-//             WHERE case_id = @caseID
-//             `;
-
-//             try {
-//             // Execute the queries
-//             const resultA = await request.query(lCaseQueryA);
-//             const resultB = await request.query(lCaseQueryB);
-//             const resultC = await request.query(lCaseQueryC);
-
-//             const countA = resultA.recordset[0].count;
-//             const IsNatureOfExecution = resultB.recordset.length > 0 ? resultB.recordset[0].is_execution_required : null;
-//             const isfinalJudgementOrNot = resultC.recordset.length > 0 ? resultC.recordset[0].is_final_order_or_judgement_passed : null;
-
-//             let status = 1; // Default status is 1 (Step 1)
-
-//             if (IsNatureOfExecution !== null && isfinalJudgementOrNot !== null) {
-//                 status = 4; // All steps enabled, Step 4
-//             } else if (IsNatureOfExecution !== null && isfinalJudgementOrNot === null) {
-//                 status = 3; // Step 3 enabled
-//             } else if (countA > 0 && IsNatureOfExecution === null) {
-//                 status = 2; // Step 2 enabled
-//             }
-
-//             // Send the status to the frontend
-//             return res.json({ status });
-
-//             } catch (error) {
-//             console.error('Error executing queries:', error);
-//             return res.status(500).json({ error: 'Database query error' });
-//             }
-
-
-//         }else if (caseType === 'Conciliation') {
-//             cCaseQueryA = `
-//             SELECT is_pre_conn_case FROM tbl_conciliation_cases 
-//             WHERE case_id = @caseID`;
-
-//             cCaseQueryB = `
-//             SELECT is_complaince_Done FROM tbl_conciliation_cases
-//             WHERE case_id = @caseID
-//             `;
-
-//             const resultA = await request.query(cCaseQueryA);
-//             const resultB = await request.query(cCaseQueryB);
-
-//             const prevConnCaseOrNot = resultA.recordset.length > 0 ? resultA.recordset[0].is_pre_conn_case : null;
-
-//             const complainceDoneOrNot = resultB.recordset.length > 0 ? resultB.recordset[0].is_complaince_Done : null;
-            
-//             if (prevConnCaseOrNot !== null && complainceDoneOrNot !== null) {
-//                 return res.json({ status: 3 });  
-//             }else if (prevConnCaseOrNot !== null && complainceDoneOrNot === null) {
-//                 return res.json({ status: 2 });  
-//             } else {
-//                 return res.json({ status: 1 });  
-//             }            
-//         }
-
-//         return res.status(400).json({ error: "Invalid case type" });
-//     }
-//     catch (err) {
-//         // console.error(err);
-//         return res.sendStatus(500);
-//     }
-// }
-
-
+import { isWideRole } from "../../middleware/dataScope.js";
 
 async function getCourtCaseDataByID(req,res){
     let caseType = req.params.caseType;
@@ -167,33 +34,6 @@ async function getCourtCaseDataByID(req,res){
         return res.sendStatus(500);
     }
 }
-// async function getCourtCaseDataByID(req,res){
-//     // let caseType = req.params.caseType;
-//     const caseID = req.params.caseID;
-
-//    if (!caseID) {
-//         return res.status(400).json({ error: "Invalid case ID" });
-//     }
-
-//     const conn = await pool;
-//     const request = conn.request();
-//     // request.input("caseType", caseType);
-//     request.input("caseID", caseID);
-
-
-//     const caseQuery = `SELECT * FROM tbl_arbitration_cases WHERE case_id = @caseID ORDER BY case_id ASC`;
-
-//     try {
-//         const result = await request.query(caseQuery);
-//         res.json(result.recordset);
-//     } catch (err) {
-//         // console.log(err);
-//         return res.sendStatus(500);
-//     }
-// }
-
-
-
 
 async function getSubTableCourtCaseData(req,res){
     let typeName = req.params.typeName;
@@ -228,12 +68,7 @@ async function getSubTableCourtCaseData(req,res){
         else if(typeName == 'Interim'){
             caseQuery = `SELECT * FROM tbl_court_case_interim_order WHERE case_id = @caseID`;
         }
-        else if(typeName == 'profExp'){
-            caseQuery = `SELECT * FROM tbl_court_case_prof_fee_la WHERE case_id = @caseID`;
-        }
-        else if(typeName == 'otherExp'){
-            caseQuery = `SELECT * FROM tbl_court_case_other_expense WHERE case_id = @caseID`;
-        }else if(typeName == 'OMS'){
+        else if(typeName == 'OMS'){
             caseQuery = `SELECT * FROM tbl_court_case_om WHERE case_id = @caseID`
         }else if(typeName == 'conciliator'){
             caseQuery = `SELECT * FROM tbl_conciliators WHERE case_id = @caseID`
@@ -241,8 +76,6 @@ async function getSubTableCourtCaseData(req,res){
             caseQuery = `SELECT * FROM tbl_claim_first_parties WHERE case_id = @caseID`
         }else if(typeName == 'secondParties'){
             caseQuery = `SELECT * FROM tbl_claim_second_parties WHERE case_id = @caseID`
-        }else if(typeName == 'feeExp'){
-            caseQuery = `SELECT * FROM tbl_court_case_fee_expenses WHERE case_id = @caseID`
         }
 
         // firstParties
@@ -274,59 +107,6 @@ async function fetchLastCaseNumber(req,res){
     catch (err) {
         // //console.log(err);
         return res.sendStatus(500);
-    }
-}
-
-async function addOtherClaimantOrg(req, res) {
-    const { otherOrg } = req.body;
-
-    if (!Array.isArray(otherOrg) || otherOrg.length === 0) {
-        return res.status(400).json({ error: "Invalid data" });
-    }
-
-    const conn = await pool;
-
-    try {
-        const existingOrgNames = [];
-
-        //check which organisations already exist in the database
-        const placeholders = otherOrg.map((_, index) => `@organisationName${index}`).join(', ');
-        const selectRequest = conn.request();
-        otherOrg.forEach((orgName, index) => {
-            selectRequest.input(`organisationName${index}`, orgName);
-        });
-
-        const result = await selectRequest.query(
-            `SELECT organisation_name FROM mmt_arbitration_claimant WHERE organisation_name IN (${placeholders})`
-        );
-
-        // Extract the existing organisation names from the result
-        result.recordset.forEach(row => existingOrgNames.push(row.organisation_name));
-
-        // Insert new organisations that don't already exist
-        for (const orgName of otherOrg) {
-            if (!existingOrgNames.includes(orgName)) {
-                const request = conn.request();
-                request.input("organisationName", orgName);
-                await request.query(`INSERT INTO mmt_arbitration_claimant (organisation_name,status) VALUES (@organisationName ,1) `);
-            }
-        }
-
-        // Fetch and return the organisation IDs for all input organisations (including both new and existing ones)
-        const finalSelectRequest = conn.request();
-        otherOrg.forEach((orgName, index) => {
-            finalSelectRequest.input(`organisationName${index}`, orgName);
-        });
-
-        const finalResult = await finalSelectRequest.query(
-            `SELECT organisation_id, organisation_name FROM mmt_arbitration_claimant WHERE organisation_name IN (${placeholders})`
-        );
-
-        res.json(finalResult.recordset);
-    } catch (err) {
-        // Log the error for debugging purposes (optional)
-        console.log(err);
-        return res.status(500).json({ error: "Internal Server Error" });
     }
 }
 
@@ -499,125 +279,6 @@ async function addDetailsOfCounsel(req, res) {
     } catch (err) {
         console.log("add details counsel",err);
         return res.sendStatus(500);
-    }
-}
-
-async function addArbitFeeExpenseData(req, res) {
-    const { caseID, feeType, feeTypeDetails, profFeeExpenseData, otherExpenseData, feeExpenseData } = req.body;
-
-    if (!Array.isArray(feeExpenseData) || feeExpenseData.length === 0 ||
-        !Array.isArray(profFeeExpenseData) || profFeeExpenseData.length === 0 ||
-        !Array.isArray(otherExpenseData) || otherExpenseData.length === 0) {
-        return res.status(400).json({ error: "Invalid details of fee expense data" });
-    }
-
-    const conn = await pool;
-    const request = conn.request();
-
-    try {
-        if (profFeeExpenseData.length > 0 || otherExpenseData.length >= 0) {
-            await addProfOtherExpenseData({ body: { caseID, profFeeExpenseData, otherExpenseData } });
-        }
-
-        let checkQuery = `SELECT * FROM tbl_court_case_fee_expenses WHERE case_id = @caseID`;
-        request.input('caseID', caseID);
-    
-        let checkQueryRes = await request.query(checkQuery);
-        if (checkQueryRes.recordset.length != 0) {
-            let deleteExistingDataQuery = `DELETE FROM tbl_court_case_fee_expenses WHERE case_id = @caseID`;
-            await request.query(deleteExistingDataQuery);
-        }
-
-        for (const feeExpense of feeExpenseData) {
-            request.input("feeArbitratorName", feeExpense.feeArbitratorName);
-            request.input("feeNatureOfExp", feeExpense.feeNatureOfExp);
-            request.input("feeExpAmount", feeExpense.feeExpAmount);
-            request.input("feeDateOfPay", feeExpense.feeDateOfPay);
-
-            await request.query(`
-                INSERT INTO tbl_court_case_fee_expenses (case_id, name_of_arbitrator, nature_of_expense, fee_expense_amount, date_of_payment) 
-                VALUES (@caseID, @feeArbitratorName, @feeNatureOfExp, @feeExpAmount, @feeDateOfPay)
-            `);
-        }
-
-        const updateQuery = `UPDATE tbl_arbitration_cases SET fee_type = @feeType, fee_type_details = @feeTypeDetails WHERE case_id = @caseID;`;
-
-        request.input("feeType", feeType);
-        request.input("feeTypeDetails", feeTypeDetails);
-        await request.query(updateQuery);
-
-        res.status(200).json({ message: "Details of arbitration expense data added successfully." });
-    } catch (err) {
-        console.log("expendire err",err)
-        if (!res.headersSent) {
-            res.status(500).send("An error occurred while processing the request.");
-        }
-    }
-}
-
-async function addProfOtherExpenseData(req) {
-    const { caseID, profFeeExpenseData, otherExpenseData } = req.body;
-
-    if (!Array.isArray(profFeeExpenseData) || profFeeExpenseData.length === 0 ||
-        !Array.isArray(otherExpenseData) || otherExpenseData.length === 0) {
-        throw new Error("Invalid details of expense"); 
-    }
-
-    const conn = await pool;
-    const request = conn.request();
-
-    request.input("caseID", caseID);
-
-    try {
-        let propExpCheckQuery = `SELECT * FROM tbl_court_case_prof_fee_la WHERE case_id = @caseID`;
-    
-        let propExpCheckQueryRes = await request.query(propExpCheckQuery);
-        if (propExpCheckQueryRes.recordset.length != 0) {
-            let deleteExistingDataQuery = `DELETE tbl_court_case_prof_fee_la WHERE case_id = @caseID`;
-            await request.query(deleteExistingDataQuery);
-        }
-
-        for (const profExpData of profFeeExpenseData) {
-          
-            const request = conn.request();
-            request.input("profFeeArbitratorName", profExpData.profFeeArbitratorName);
-            request.input("profFeeNatureOfExp", profExpData.profFeeNatureOfExp);
-            request.input("profFeeExpAmount", profExpData.profFeeExpAmount);
-            request.input("profFeeDateOfPay", profExpData.profFeeDateOfPay);
-            request.input("caseID", caseID);
-
-            await request.query(`
-                INSERT INTO tbl_court_case_prof_fee_la (case_id, name_of_advocate, nature_of_claim, prof_fee_amount, date_of_payment) 
-                VALUES (@caseID, @profFeeArbitratorName, @profFeeNatureOfExp, @profFeeExpAmount, @profFeeDateOfPay)
-            `);
-        }
-
-        let otherExpCheckQuery = `SELECT * FROM tbl_court_case_other_expense WHERE case_id = @caseID`;
-    
-        let otherExpCheckQueryRes = await request.query(otherExpCheckQuery);
-        if (otherExpCheckQueryRes.recordset.length != 0) {
-            let deleteExistingDataQuery = `DELETE tbl_court_case_other_expense WHERE case_id = @caseID`;
-            await request.query(deleteExistingDataQuery);
-        }
-
-        for (const otherExpData of otherExpenseData) {
-           
-            const request = conn.request();
-            request.input("caseID", caseID);
-            request.input("paymentMadeTo", otherExpData.paymentMadeTo);
-            request.input("natureOfExpense", otherExpData.natureOfExpense);
-            request.input("otherExpenseAmount", otherExpData.otherExpenseAmount);
-            request.input("otherExpDateOfPay", otherExpData.otherExpDateOfPay);
-
-            await request.query(`
-                INSERT INTO tbl_court_case_other_expense (case_id, payment_made_to, nature_of_expense, other_expense_amount, date_of_payment) 
-                VALUES (@caseID, @paymentMadeTo, @natureOfExpense, @otherExpenseAmount, @otherExpDateOfPay)
-            `);
-        }
-
-    } catch (err) {
-        //console.log(err);
-        throw err; 
     }
 }
 
@@ -868,7 +529,7 @@ async function getCourtCase(req, res) {
     request.input("organisationID",organisationID);
 
     let query;
-    if (roleID == 2 || roleID == 3 || roleID == 4 || roleID == 5 || roleID == 8) {
+    if (await isWideRole(roleID)) {
         query = `
             SELECT 
                 ac.organisation_id,
@@ -996,265 +657,6 @@ async function getCourtCase(req, res) {
     }
 };
 
-const uploadDestination = './fileuploads/Court_Case';
-
-if (!fs.existsSync(uploadDestination)) {
-    fs.mkdirSync(uploadDestination, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-    destination: (req, file, callback) => {
-        callback(null, "./fileuploads/Court_Case");
-    },
-    filename: (req, file, callback) => {
-        const uniqueFileName = generateUniqueFileName(file.originalname);
-        req.uniqueFileName = uniqueFileName; 
-        callback(null, uniqueFileName); 
-    },
-});
-
-const upload = multer({
-    storage: storage,
-    limits: { fileSize: 10000000 }
-});
-
-async function courtCaseUploadDocument(req, res) {
-    try {
-        const conn = await pool;
-        const request = conn.request();
-
-        const caseID = req.body.caseID;  
-        
-        const pathFolder = req.body.path;  
-        // console.log("case ",caseID,"path ",pathFolder);
-        const uploadDir = path.join(__dirname, "../../../fileuploads/Court_Case"); 
-
-        request.input("caseID", caseID);
-
-        if (pathFolder === 'Arbitration') {
-            const fullPath = path.join(uploadDir, pathFolder);
-
-            if (!fs.existsSync(fullPath)) {
-                fs.mkdirSync(fullPath, { recursive: true });
-            }
-
-            const existingDocResult = await request.query(`
-                SELECT defence_doc_name FROM tbl_arbitration_cases 
-                WHERE case_id = @caseID
-            `);
-
-            const existingFileName = existingDocResult.recordset[0]?.defence_doc_name;
-
-            if (existingFileName) {
-                const existingFilePath = path.join(fullPath, existingFileName);
-
-                if (fs.existsSync(existingFilePath)) {
-                    try {
-                        fs.unlinkSync(existingFilePath);  
-                        console.log(`Existing file ${existingFileName} deleted successfully.`);
-                    } catch (err) {
-                        console.error("Error deleting file:", err);
-                    }
-                }
-            }
-
-            const newFileName = req.uniqueFileName;  
-            const newFilePath = path.join(fullPath, newFileName);
-
-            request.input("newFileName", newFileName);
-
-            if (req.file && req.file.path) {
-                fs.renameSync(req.file.path, newFilePath); 
-            } else {
-                console.error("No file found in req.file or req.file.path");
-            }
-
-            const result = await request.query(`
-                UPDATE tbl_arbitration_cases 
-                SET defence_doc_name = @newFileName 
-                WHERE case_id = @caseID
-            `);
-            res.status(201).json({ message: "Document uploaded and updated successfully." });
-        } else {
-            return res.status(400).json({ error: "Invalid path. Document upload is only allowed for 'Arbitration'." });
-        }
-    } catch (err) {
-        // console.error(err);
-        res.status(500).json({ error: "Internal server error" });
-    }
-}
-
-async function getUpdateCourtCase(req, res) {
-    const courtCaseID = req.params.courtCaseID;
-
-    const conn = await pool;
-    const request = conn.request();
-    request.input("courtCaseID", courtCaseID);
-    try {
-        const result = await request.query(`SELECT * FROM tbl_court_case WHERE tbl_court_case.court_case_id = @courtCaseID;`);
-
-        res.json(result.recordset);
-    }
-    catch (err) {
-        //console.log(err);
-        return res.sendStatus(500);
-    }
-};
-
-async function createCourtCaseStage(req, res) {
-    const courtCaseID = req.body.courtCaseID;
-    const stage = req.body.selectedStage;
-
-    const conn = await pool;
-    const request = conn.request();
-
-    request.input("courtCaseID", courtCaseID);
-    request.input("stage", stage);
-
-    try {
-
-        const checkResult = await request.query(`
-        SELECT COUNT(*) AS recordCount
-        FROM tbl_court_case_stage
-        WHERE court_case_id = @courtCaseID
-    `);
-
-        if (checkResult.recordset[0].recordCount > 0) {
-
-            const updateResult = await request.query(`
-            UPDATE tbl_court_case_stage
-            SET stage_name = @stage
-            WHERE court_case_id = @courtCaseID
-        `);
-        } else {
-
-            const insertResult = await request.query(`
-            INSERT INTO tbl_court_case_stage (court_case_id, stage_name)
-            VALUES (@courtCaseID, @stage);
-        `);
-        }
-        res.sendStatus(201);
-    }
-
-
-    catch (err) {
-        //console.log(err);
-        return res.sendStatus(500);
-    }
-};
-
-
-function generateUniqueFileName(originalFileName) {
-    const currentDate = new Date();
-    const year = currentDate.getFullYear();
-    const month = (currentDate.getMonth() + 1).toString().padStart(2, '0');
-    const day = currentDate.getDate().toString().padStart(2, '0');
-
-    const hours = currentDate.getHours().toString().padStart(2, '0');
-    const minutes = currentDate.getMinutes().toString().padStart(2, '0');
-    const seconds = currentDate.getSeconds().toString().padStart(2, '0');
-
-    const fileExtension = originalFileName.split('.').pop();
-    const baseFileName = originalFileName.substring(0, originalFileName.lastIndexOf('.'));
-
-    return `${baseFileName}_${day}${month}${year}_${hours}${minutes}${seconds}.${fileExtension}`;
-}
-
-async function getCaseDocuments(req, res) {
-    const courtCaseID = req.params.courtCaseID;
-
-    const conn = await pool;
-    const request = conn.request();
-    request.input("courtCaseID", courtCaseID);
-
-    try {
-        let result = await request.query(`SELECT * 
-        FROM tbl_court_case_document WHERE court_id = @courtCaseID ;`);
-        res.json(result.recordset);
-    }
-    catch (err) {
-        //console.log(err);
-        return res.sendStatus(500);
-    }
-}
-
-async function deleteCaseDocuments(req, res) {
-    try {
-
-        const courtID = req.params.courtID;
-        const conn = await pool;
-        const request = conn.request();
-
-        request.input("courtID", courtID);
-
-
-        const result = await request.query(
-            `SELECT ID,file_name FROM tbl_court_case_document WHERE ID = @courtID`
-        );
-
-        // console.log("result",result);
-
-        const fileName = result.recordset[0].file_name;
-
-        //const fileResult = await conn.query(`SELECT id FROM tbl_attendance WHERE file_name = '${fileName}'`);
-        //const fileId = fileResult.recordset[0].id;
-
-        if (fs.existsSync(`./fileuploads/Court_Case/${fileName}`)) {
-
-            fs.unlink(`./fileuploads/Court_Case/${fileName}`, (err) => {
-                if (err) {
-                    console.error("Error deleting file:", err);
-                }
-            });
-        } else {
-            console.log("File does not exist, no deletion needed");
-        }
-
-        let results = await request.query(`DELETE FROM tbl_court_case_document WHERE ID = @courtID`);
-
-        res.status(201).send({ message: 'File and data deleted' });
-    } catch (err) {
-        // console.error(err);
-        res.status(500).send({ message: err.message });
-    }
-}
-
-//---------------------------------------------------------------------------- Download logic ----------------------------------------------------------
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-async function downloadCaseDocument(req, res) {
-    try {
-        const courtID = req.params.courtID;
-        const conn = await pool;
-        const request = conn.request();
-
-        request.input("courtID", courtID);
-
-        const result = await request.query(`SELECT file_name FROM tbl_court_case_document WHERE ID = @courtID`);
-        const fileName = result.recordset[0].file_name;
-        const file_path = path.join(__dirname, "../../../fileuploads/Court_Case", fileName);
-
-        if (fs.existsSync(file_path)) {
-            res.setHeader('Content-Type', 'application/octet-stream');
-            res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-            res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
-            res.setHeader('Content-Length', fs.statSync(file_path).size);
-
-            // Create a readable stream and pipe it to the response
-            const fileStream = fs.createReadStream(file_path);
-            fileStream.pipe(res);
-
-        } else {
-            console.error("File not found on the server.");
-            res.status(404).send({ message: "File not found" });
-        }
-    } catch (err) {
-        // console.error(err);
-        res.status(500).send({ message: err.message });
-    }
-}
-
 async function getCourtCaseReport(req, res) {
     try {
         
@@ -1272,7 +674,7 @@ async function getCourtCaseReport(req, res) {
         const { role_id, organisation_id } = userResult.recordset[0];
 
         let result;
-        if (role_id === 1 || role_id === 2 || role_id === 3 || role_id === 4 || role_id === 5 || role_id === 8) {
+        if (await isWideRole(role_id)) {
              result = await conn.query(`
                 SELECT 
                     ROW_NUMBER() OVER (ORDER BY org.organisation_id) AS [S No],
@@ -1585,7 +987,6 @@ async function getArbitrationDetailCourtCaseReport(req, res) {
 async function deleteCourtCaseData(req, res) {
     try {
         const courtCaseId = req.params.caseID;
-        const userID = req.params.userID;
 
         if (!courtCaseId) {
             return res.status(400).json({ error: "Invalid Case ID" });
@@ -1593,99 +994,50 @@ async function deleteCourtCaseData(req, res) {
 
         const conn = await pool;
         const request = conn.request();
+        request.input("caseId", courtCaseId);
 
-        if (courtCaseId.startsWith('AR')) {
-            // Use named parameter for the query
-            const result = await request
-                .input('caseId', courtCaseId)
-                .query('SELECT defence_doc_name FROM tbl_arbitration_cases WHERE case_id = @caseId');
-            const defenceDocName = result.recordset[0]?.defence_doc_name;
+        let deleteQueries;
 
-            if (defenceDocName) {
-                const filePath = path.join(__dirname, 'fileuploads', 'Court_Case', defenceDocName);
-            
-                if (fs.existsSync(filePath)) {
-                    fs.unlinkSync(filePath); 
-                    console.log(`File ${defenceDocName} deleted successfully.`);
-                } else {
-                    console.log(`File ${defenceDocName} not found.`);
-                }
-            }
-
-            const deleteQueries = [
-                'DELETE FROM tbl_arbitration_cases WHERE case_id = @caseId',
-                'DELETE FROM tbl_arbitrators WHERE case_id = @caseId',
-                'DELETE FROM tbl_court_case_hearing WHERE case_id = @caseId',
-                'DELETE FROM tbl_court_case_interim_order WHERE case_id = @caseId',
-                'DELETE FROM tbl_court_case_other_expense WHERE case_id = @caseId',
-                'DELETE FROM tbl_court_case_prof_fee_la WHERE case_id = @caseId',
-                'DELETE FROM tbl_court_cases_counsel_details WHERE case_id = @caseId',
-                'DELETE FROM tbl_prev_conn_court_cases WHERE case_id = @caseId',
-                'DELETE FROM tbl_party_requesting_arbitration WHERE case_id = @caseId'
+        if (courtCaseId.startsWith("AR")) {
+            deleteQueries = [
+                "DELETE FROM tbl_arbitration_cases WHERE case_id = @caseId",
+                "DELETE FROM tbl_arbitrators WHERE case_id = @caseId",
+                "DELETE FROM tbl_court_case_hearing WHERE case_id = @caseId",
+                "DELETE FROM tbl_court_case_interim_order WHERE case_id = @caseId",
+                "DELETE FROM tbl_court_cases_counsel_details WHERE case_id = @caseId",
+                "DELETE FROM tbl_prev_conn_court_cases WHERE case_id = @caseId",
+                "DELETE FROM tbl_party_requesting_arbitration WHERE case_id = @caseId",
             ];
-
-            for (const query of deleteQueries) {
-                await request.query(query);
-            }
-
-            res.status(200).send({ message: 'Court case and related data deleted successfully' });
-        } else if(courtCaseId.startsWith('LI')){
-            const result = await request
-            .input('caseId', courtCaseId)
-
-            .query('SELECT file_of_affidavit FROM tbl_litigation_cases WHERE case_id = @caseId');
-            const counterAffidavitDocument = result.recordset[0]?.file_of_affidavit;
-        if (counterAffidavitDocument) {
-            const filePath = path.join(__dirname, 'affidavitFiles', 'counter_affidavit_Document', counterAffidavitDocument);
-        
-            if (fs.existsSync(filePath)) {
-                fs.unlinkSync(filePath); 
-                console.log(`File ${counterAffidavitDocument} deleted successfully.`);
-            } else {
-                console.log(`File ${counterAffidavitDocument} not found.`);
-            }
+        } else if (courtCaseId.startsWith("LI")) {
+            deleteQueries = [
+                "DELETE FROM tbl_litigation_cases WHERE case_id = @caseId",
+                "DELETE FROM tbl_prev_conn_court_cases WHERE case_id = @caseId",
+                "DELETE FROM tbl_court_cases_counsel_details WHERE case_id = @caseId",
+                "DELETE FROM tbl_court_case_om WHERE case_id = @caseId",
+                "DELETE FROM tbl_court_case_interim_order WHERE case_id = @caseId",
+                "DELETE FROM tbl_court_case_hearing WHERE case_id = @caseId",
+            ];
+        } else if (courtCaseId.startsWith("CO")) {
+            deleteQueries = [
+                "DELETE FROM tbl_conciliation_cases WHERE case_id = @caseId",
+                "DELETE FROM tbl_prev_conn_court_cases WHERE case_id = @caseId",
+                "DELETE FROM tbl_conciliators WHERE case_id = @caseId",
+                "DELETE FROM tbl_claim_first_parties WHERE case_id = @caseId",
+                "DELETE FROM tbl_claim_second_parties WHERE case_id = @caseId",
+                "DELETE FROM tbl_court_case_hearing_for_conciliation WHERE case_id = @caseId",
+            ];
+        } else {
+            return res.status(400).json({ error: "Unknown case type" });
         }
-        const deleteQueries = [
-            'DELETE FROM tbl_litigation_cases WHERE case_id = @caseId',
-            'DELETE FROM tbl_prev_conn_court_cases WHERE case_id = @caseId',
-            'DELETE FROM tbl_court_cases_counsel_details WHERE case_id = @caseId',
-            'DELETE FROM tbl_court_case_om WHERE case_id = @caseId',
-            'DELETE FROM tbl_court_case_interim_order WHERE case_id = @caseId',
-            'DELETE FROM tbl_court_case_hearing WHERE case_id = @caseId',
-            'DELETE FROM tbl_court_case_fee_expenses WHERE case_id = @caseId',
-            'DELETE FROM tbl_court_case_other_expense WHERE case_id = @caseId',
-            'DELETE FROM tbl_litigation_court_case_fee_expenses WHERE case_id = @caseId',
 
-        ];
         for (const query of deleteQueries) {
             await request.query(query);
         }
-        res.status(200).send({ message: 'Court case and related data deleted successfully' });
 
-     }else if(courtCaseId.startsWith('CO')){
-
-                const result = await request
-                .input('caseId', courtCaseId)
-
-            const deleteQueries = [
-                'DELETE FROM tbl_conciliation_cases WHERE case_id = @caseId',
-                'DELETE FROM tbl_prev_conn_court_cases WHERE case_id = @caseId',
-                'DELETE FROM tbl_conciliators WHERE case_id = @caseId',
-                'DELETE FROM tbl_claim_first_parties WHERE case_id = @caseId',
-                'DELETE FROM tbl_claim_second_parties WHERE case_id = @caseId',
-                'DELETE FROM tbl_court_case_hearing_for_conciliation WHERE case_id = @caseId',
-                'DELETE FROM tbl_court_case_conciliation_expenses WHERE case_id = @caseId',
-                'DELETE FROM tbl_court_case_other_expense WHERE case_id = @caseId',
-
-            ];
-            for (const query of deleteQueries) {
-                await request.query(query);
-            }
-            res.status(200).send({ message: 'Court case and related data deleted successfully' });
-        }
+        return res.status(200).json({ message: "Court case and related data deleted successfully" });
     } catch (err) {
-        // console.error(err);
-        res.status(500).send({ message: err.message });
+        console.error(err);
+        return res.status(500).json({ message: err.message });
     }
 }
 
@@ -1750,128 +1102,6 @@ async function getConsumerForumDropDown(req, res) {
     catch (err) {
         //console.log(err);
         return res.sendStatus(500);
-    }
-}
-
-async function addOtherRespondentOrg(req, res) {
-    const { otherOrg } = req.body;
-
-    if (!Array.isArray(otherOrg) || otherOrg.length === 0) {
-        return res.status(400).json({ error: "Invalid data" });
-    }
-
-    const conn = await pool;
-
-    try {
-        const existingOrgNames = [];
-
-        //check which organisations already exist in the database
-        const placeholders = otherOrg.map((_, index) => `@organisationName${index}`).join(', ');
-        const selectRequest = conn.request();
-        otherOrg.forEach((orgName, index) => {
-            selectRequest.input(`organisationName${index}`, orgName);
-        });
-
-        const result = await selectRequest.query(
-            `SELECT organisation_name FROM mmt_arbitration_respondent WHERE organisation_name IN (${placeholders})`
-        );
-
-        // Extract the existing organisation names from the result
-        result.recordset.forEach(row => existingOrgNames.push(row.organisation_name));
-
-        // Insert new organisations that don't already exist
-        for (const orgName of otherOrg) {
-            if (!existingOrgNames.includes(orgName)) {
-                const request = conn.request();
-                request.input("organisationName", orgName);
-                await request.query(`INSERT INTO mmt_arbitration_respondent (organisation_name,status) VALUES (@organisationName ,1) `);
-            }
-        }
-
-        // Fetch and return the organisation IDs for all input organisations (including both new and existing ones)
-        const finalSelectRequest = conn.request();
-        otherOrg.forEach((orgName, index) => {
-            finalSelectRequest.input(`organisationName${index}`, orgName);
-        });
-
-        const finalResult = await finalSelectRequest.query(
-            `SELECT organisation_id, organisation_name FROM mmt_arbitration_respondent WHERE organisation_name IN (${placeholders})`
-        );
-
-        res.json(finalResult.recordset);
-    } catch (err) {
-        // Log the error for debugging purposes (optional)
-        // console.log(err);
-        return res.status(500).json({ error: "Internal Server Error" });
-    }
-}
-async function getDefenceStatDoc(req,res) {
-    const caseID = req.params.caseID;
-    try {
-        // console.log("caseID",caseID)
-        const conn = await pool;
-        const request = conn.request();
-        request.input("caseID", caseID);
-
-        let result = await request.query(`SELECT case_id,defence_doc_name
-            FROM tbl_arbitration_cases WHERE case_id = @caseID ;`)
-            res.json(result.recordset);
-            // console.log("result",result)
-    } catch (error) {
-        // console.log("error",error)
-        return res.status(500).json({error: "Internal server error" });
-    }    
-}
-
-async function deleteMinistryDefenceDocument(req, res) {
-    const caseID = req.params.caseID;
-    const defenceFile = req.params.defenceFile;
-    
-    const conn = await pool;
-    const request = conn.request();
-    request.input("caseID", caseID);
-    request.input("defenceFile", defenceFile);
-
-    try {
-        const checkResult = await request.query(`SELECT case_id,defence_doc_name FROM tbl_arbitration_cases WHERE case_id = @caseID`);
-     
-        if (checkResult.recordset.length > 0) {
-            await request.query(`UPDATE tbl_arbitration_cases SET defence_doc_name = NULL WHERE case_id = @caseID AND defence_doc_name = @defenceFile`);
-            const fileDeleted = deleteFile(defenceFile);
-            if (fileDeleted) {
-                return res.status(200).json({ message: "Document and file deleted successfully." });
-            } else {
-                return res.status(500).json({ error: "File deletion failed" });
-            }
-        } else {
-            const fileDeleted = deleteFile(defenceFile);
-            if (fileDeleted) {
-                return res.status(200).json({ message: "File deleted successfully" });
-            } else {
-                return res.status(404).json({ error: "File not found " });
-            }
-        }
-    } catch (err) {
-        // console.log(err);
-        return res.status(500).json({error: "Internal server error" });
-    }
-}
-
-
-function deleteFile(fileName) {
-    try{
-        if (fileName) {
-            const filePath = `./fileuploads/Court_Case/Arbitration/${fileName}`;
-            if (fs.existsSync(filePath)) {
-                fs.unlinkSync(filePath); 
-                return true; 
-            }else {
-                return false;
-            }
-        }     
-    }catch(error){
-        console.error("Error deleting file:", error);
-        return false;
     }
 }
 
@@ -2177,11 +1407,10 @@ async function getArbitrationClaimantAndRespondent(req,res){
 }
 
 export default {
-    getCourtCase, getUpdateCourtCase, createCourtCaseStage, upload, getCaseDocuments,
-    deleteCaseDocuments, downloadCaseDocument,
+    getCourtCase, 
     getCourtCaseReport, getArbitrationDetailCourtCaseReport,
     deleteCourtCaseData, getActDropDownData, getRuleDropDownData, getSubCourtTypeDropDown, 
-    getConsumerForumDropDown, fetchLastCaseNumber,addOtherClaimantOrg,addOtherRespondentOrg,addDetailsOfCounsel, 
-    courtCaseUploadDocument,addPrevConnCases,createArbitCourtCase,addHearingCases, addInterimOrder, updateArbitCourtCaseStatus, addArbitFeeExpenseData, addProfOtherExpenseData, getCourtCaseDataByID, getSubTableCourtCaseData,
-    getDefenceStatDoc,deleteMinistryDefenceDocument,getConciliationDetailCourtCaseReport,getLitigationcourtcasesReport,addArbitrationClaimantAndRespondent,getArbitrationClaimantAndRespondent
+    getConsumerForumDropDown, fetchLastCaseNumber,addDetailsOfCounsel, 
+    addPrevConnCases,createArbitCourtCase,addHearingCases, addInterimOrder, updateArbitCourtCaseStatus, getCourtCaseDataByID, getSubTableCourtCaseData,
+    getConciliationDetailCourtCaseReport,getLitigationcourtcasesReport,addArbitrationClaimantAndRespondent,getArbitrationClaimantAndRespondent
 }

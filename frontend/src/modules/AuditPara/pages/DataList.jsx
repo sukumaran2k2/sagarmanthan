@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { Search, ChevronLeft, ChevronRight, Edit, Trash2, ChevronDown, Filter, ChevronUp, X } from 'lucide-react';
+import { Search, ChevronLeft, ChevronRight, Edit, Eye, Trash2, ChevronDown, Filter, ChevronUp, X } from 'lucide-react';
 import { AgGridReact } from 'ag-grid-react';
 import { AllCommunityModule, ModuleRegistry } from 'ag-grid-community';
 import { useShallow } from 'zustand/react/shallow';
@@ -9,6 +9,8 @@ import CopyButton from '../../../components/CopyButton';
 import ExportDropdown from '../../../components/ExportDropdown';
 import { getWrapColumnProps, renderWrappedText } from '../../../utils/tableCellWrap';
 import { useNotifier, COMMON_TOASTS } from '../../../utils/notify';
+import { exportRowsToFile } from '../../../utils/exportGridReport';
+import { cellText } from '../../../utils/cellText';
 
 ModuleRegistry.registerModules([AllCommunityModule]);
 
@@ -23,7 +25,7 @@ const COLUMN_LABELS = {
   lastUpdated: 'Last Updated Date',
 };
 
-const EXPORT_FILE = 'audit_paras.csv';
+const EXPORT_FILE = 'Audit_Paras';
 
 const sameText = (a, b) => (a || '').toLowerCase() === (b || '').toLowerCase();
 
@@ -35,6 +37,7 @@ export default function DataList({
   onEdit,
   onDelete,
   canEdit = true,
+  canView = false,
   canRemove = false,
   triggerNotification,
 }) {
@@ -130,7 +133,7 @@ export default function DataList({
     const header = ['S.No', ...cols.map((c) => COLUMN_LABELS[c])];
     const rows = filteredData.map((row, i) => [
       i + 1,
-      ...cols.map((c) => (c === 'statusSteps' ? getParaStatusText(row[c]) : (row[c] ?? ''))),
+      ...cols.map((c) => (c === 'statusSteps' ? getParaStatusText(row[c]) : cellText(row[c]))),
     ]);
     return { header, rows };
   };
@@ -145,23 +148,14 @@ export default function DataList({
     }
   };
 
-  const handleExcel = () => {
+  // Excel (.xlsx) / PDF of every filtered para, straight to a file (no print dialog or new tab)
+  const download = (type) => {
     const { header, rows } = exportTable();
-    const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const csv = '﻿' + [header, ...rows].map((r) => r.map(cell).join(',')).join('\r\n');
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = EXPORT_FILE;
-    a.click();
-    URL.revokeObjectURL(url);
-    notify(COMMON_TOASTS.excelExported(EXPORT_FILE));
+    const name = exportRowsToFile(type, { title: 'Audit Paras', headers: header, rows, fileName: EXPORT_FILE });
+    notify(COMMON_TOASTS.excelExported(name, 'Every filtered para'));
   };
-
-  const handlePdf = () => {
-    notify(COMMON_TOASTS.pdfPreparing());
-    window.print();
-  };
+  const handleExcel = () => download('excel');
+  const handlePdf = () => download('pdf');
 
   const handleResetFilters = () => {
     resetFilters();
@@ -203,8 +197,8 @@ export default function DataList({
     ...(visibleCols.remarks ? [{
       headerName: 'Remarks', field: 'remarks', minWidth: 220,
       tooltipValueGetter: (params) => params.value || 'No remarks',
-      ...getWrapColumnProps('text-slate-550 border-r border-slate-100 font-medium'),
-      cellRenderer: (params) => renderWrappedText(params.value, 'text-slate-550 font-medium', '--'),
+      ...getWrapColumnProps('text-slate-500 border-r border-slate-100 font-medium'),
+      cellRenderer: (params) => renderWrappedText(params.value, 'text-slate-500 font-medium', '--'),
     }] : []),
     ...(visibleCols.lastUpdated ? [{ headerName: 'Last Updated Date', field: 'lastUpdated', minWidth: 155, cellClass: 'text-center flex items-center justify-center border-r border-slate-100 font-medium',
       valueFormatter: (params) => {
@@ -214,18 +208,27 @@ export default function DataList({
         return d.toISOString().split('T')[0];
       },
     }] : []),
-    ...(canEdit || canRemove ? [{
-      headerName: 'Actions', field: 'id', pinned: 'right', width: canEdit && canRemove ? 90 : 60,
+    ...(canEdit || canView || canRemove ? [{
+      headerName: 'Actions', field: 'id', pinned: 'right', width: (canEdit || canView) && canRemove ? 90 : 60,
       cellClass: 'text-center flex items-center justify-center gap-1',
       cellRenderer: (params) => (
         <>
-          {canEdit && (
+          {canEdit ? (
             <button
               onClick={() => onEdit && onEdit(params.data)}
               className="p-1.5 hover:bg-amber-50 dark:hover:bg-slate-800 text-amber-600 dark:text-amber-400 rounded-lg transition cursor-pointer"
               title="Update Status Details"
             >
               <Edit className="h-4 w-4" />
+            </button>
+          ) : canView && (
+            /* Read without update: the para still opens, in the read-only form */
+            <button
+              onClick={() => onEdit && onEdit(params.data)}
+              className="p-1.5 hover:bg-blue-50 dark:hover:bg-slate-800 text-[#0f417a] hover:text-[#1e5ea8] dark:text-blue-400 rounded-lg transition cursor-pointer"
+              title="View Audit Para"
+            >
+              <Eye className="h-4 w-4" />
             </button>
           )}
           {canRemove && (
@@ -240,7 +243,7 @@ export default function DataList({
         </>
       )
     }] : []),
-  ], [page, pageSize, canEdit, canRemove, onEdit, onDelete, visibleCols]);
+  ], [page, pageSize, canEdit, canView, canRemove, onEdit, onDelete, visibleCols]);
 
   const filterSelectClass = 'w-full text-xs px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-1 focus:ring-blue-500 font-semibold text-slate-700 dark:text-slate-200';
   const filterLabelClass = 'block text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider';
@@ -292,11 +295,11 @@ export default function DataList({
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="text-xs font-bold text-slate-555 uppercase tracking-wider bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800">
+          <div className="text-xs font-bold text-slate-500 uppercase tracking-wider bg-slate-100 dark:bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800">
             Total: {loading ? '...' : totalEntries}
           </div>
           <CopyButton onCopy={handleCopy} color="#0f417a" hoverBg="#f1f5f9" />
-          <ExportDropdown onExportExcel={handleExcel} onExportPdf={handlePdf} color="#0f417a" hoverColor="#1d5594" />
+          <ExportDropdown onExportExcel={handleExcel} onExportPdf={handlePdf} color="#0f417a" hoverColor="#1e5ea8" />
           <div className="relative" ref={visibilityRef}>
             <button
               type="button"
@@ -412,7 +415,7 @@ export default function DataList({
                   key={p}
                   type="button"
                   onClick={() => setCurrentPage(p)}
-                  className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${page === p ? 'bg-[#0f417a] text-white shadow-sm' : 'border border-slate-200 dark:border-slate-700 text-slate-655 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}`}
+                  className={`px-3 py-1.5 rounded-lg font-bold transition cursor-pointer ${page === p ? 'bg-[#0f417a] text-white shadow-sm' : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'}`}
                 >
                   {p}
                 </button>
@@ -423,7 +426,7 @@ export default function DataList({
               type="button"
               onClick={() => setCurrentPage(Math.min(totalPages, page + 1))}
               disabled={page === totalPages || totalEntries === 0}
-              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-660 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition cursor-pointer"
+              className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:hover:bg-transparent transition cursor-pointer"
             >
               <ChevronRight className="h-4 w-4" />
             </button>

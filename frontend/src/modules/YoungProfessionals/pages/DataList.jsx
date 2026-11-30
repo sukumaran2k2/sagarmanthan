@@ -10,6 +10,7 @@ import CopyButton from '../../../components/CopyButton';
 import { useYpStore } from '../store/useYpStore';
 import { useNotifier, COMMON_TOASTS, getErrorMessage, toastError } from '../../../utils/notify';
 import { YP_TOASTS } from '../toastMessages';
+import { exportRowsToFile } from '../../../utils/exportGridReport';
 
 const STATIC_WINGS = [
   'Shipping', 'Vigilance', 'Ports', 'IWT', 'Administration',
@@ -238,117 +239,77 @@ export default function DataList({
     }
   };
 
+  // Fetches every row matching the current filters, not just the page on screen.
+  const fetchAllRows = useCallback(async () => {
+    const res = await fetchYoungProfessionals({
+      all: true,
+      search: debouncedSearch,
+      wing: selectedWing,
+      division: selectedDivision,
+      status: activeStatusTab
+    });
+    const payload = res.data;
+    const list = Array.isArray(payload) ? payload : Array.isArray(payload?.data) ? payload.data : [];
+    return list.map((item, idx) => ({ ...item, sNo: idx + 1 }));
+  }, [debouncedSearch, selectedWing, selectedDivision, activeStatusTab]);
+
   const handleExport = async (type) => {
-    const escHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const pdfCols = columnDefs.filter((col) => col.headerName && col.headerName !== 'Action' && !col.hide);
+    const cellValue = (col, row, rowIndex) => {
+      if (col.field === 'sNo') return row.sNo || rowIndex + 1;
+      if (col.field === 'is_active') return (row[col.field] === 1 || row[col.field] === true) ? 'Active' : 'Relieved';
+      return row[col.field] !== undefined && row[col.field] !== null ? row[col.field] : '';
+    };
+
     if (type === 'Copy') {
-      if (gridApiRef.current) {
-        let tsv = '';
-        const headers = [];
-        columnDefs.forEach(col => {
-          if (col.headerName && col.headerName !== 'Action') {
-            headers.push(col.headerName);
-          }
-        });
-        tsv += headers.join('\t') + '\n';
-        
-        data.forEach((row, rowIndex) => {
-          const line = [];
-          columnDefs.forEach(col => {
-            if (col.headerName && col.headerName !== 'Action') {
-              let val = '';
-              if (col.field === 'sNo') {
-                val = row.sNo || rowIndex + 1;
-              } else if (col.field === 'is_active') {
-                val = (row[col.field] === 1 || row[col.field] === true) ? 'Active' : 'Relieved';
-              } else {
-                val = row[col.field] !== undefined ? row[col.field] : '';
-              }
-              line.push(val);
-            }
-          });
-          tsv += line.join('\t') + '\n';
-        });
-        
-        navigator.clipboard.writeText(tsv)
-          .then(() => notify(COMMON_TOASTS.copySuccess(data.length)))
-          .catch(() => notify(COMMON_TOASTS.copyFailed()));
-      } else {
-        notify(COMMON_TOASTS.tableNotReady('copy'));
-      }
-    } else if (type === 'Excel') {
-      if (gridApiRef.current) {
-        const fileName = `Young_Professionals_Page_${currentPage}.csv`;
-        gridApiRef.current.exportDataAsCsv({ fileName });
-        notify(COMMON_TOASTS.excelExported(fileName));
-      } else {
-        notify(COMMON_TOASTS.tableNotReady('export'));
-      }
-    } else if (type === 'PDF') {
-      const printWindow = window.open('', '_blank');
-      if (!printWindow) {
-        notify(COMMON_TOASTS.popupBlocked());
+      let allRows;
+      try {
+        allRows = await fetchAllRows();
+      } catch (err) {
+        console.error('Failed to fetch young professionals for copy:', err);
+        notify(COMMON_TOASTS.loadFailed('The young professionals data'));
         return;
       }
-      notify(COMMON_TOASTS.pdfPreparing());
-      const title = 'Young Professionals - Data List';
-
-      let headersHtml = '';
-      columnDefs.forEach(col => {
-        if (col.headerName && col.headerName !== 'Action') {
-          headersHtml += `<th style="border: 1px solid #cbd5e1; padding: 10px; text-align: left; background-color: #f8fafc; font-size: 11px; font-weight: bold; text-transform: uppercase;">${escHtml(col.headerName)}</th>`;
-        }
+      const headers = pdfCols.map((col) => col.headerName);
+      let tsv = headers.join('\t') + '\n';
+      allRows.forEach((row, rowIndex) => {
+        tsv += pdfCols.map((col) => cellValue(col, row, rowIndex)).join('\t') + '\n';
       });
-
-      let rowsHtml = '';
-      data.forEach((row, rowIndex) => {
-        rowsHtml += '<tr>';
-        columnDefs.forEach(col => {
-          if (col.headerName && col.headerName !== 'Action') {
-            let val = '';
-            if (col.field === 'sNo') {
-              val = row.sNo || rowIndex + 1;
-            } else if (col.field === 'is_active') {
-              val = (row[col.field] === 1 || row[col.field] === true) ? 'Active' : 'Relieved';
-            } else {
-              val = row[col.field] !== undefined ? row[col.field] : '';
-            }
-            rowsHtml += `<td style="border: 1px solid #e2e8f0; padding: 8px; font-size: 11px;">${escHtml(val)}</td>`;
-          }
-        });
-        rowsHtml += '</tr>';
+      navigator.clipboard.writeText(tsv)
+        .then(() => notify(COMMON_TOASTS.copySuccess(allRows.length)))
+        .catch(() => notify(COMMON_TOASTS.copyFailed()));
+    } else if (type === 'Excel') {
+      let allRows;
+      try {
+        allRows = await fetchAllRows();
+      } catch (err) {
+        console.error('Failed to fetch young professionals for export:', err);
+        notify(COMMON_TOASTS.loadFailed('The young professionals data'));
+        return;
+      }
+      const file = exportRowsToFile('excel', {
+        title: 'Young Professionals - Data List',
+        headers: pdfCols.map((col) => col.headerName),
+        rows: allRows.map((row, i) => pdfCols.map((col) => cellValue(col, row, i))),
+        fileName: 'Young_Professionals_Data_List',
       });
-
-      printWindow.document.write(`
-        <html>
-          <head>
-            <title>${title}</title>
-            <style>
-              body { font-family: 'Google Sans', system-ui, -apple-system, sans-serif; color: #1e293b; padding: 20px; }
-              h1 { font-size: 18px; margin-bottom: 5px; color: #0f417a; }
-              table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-            </style>
-          </head>
-          <body>
-            <h1>${title}</h1>
-            <p style="font-size: 11px; color: #64748b; margin-top: 0; margin-bottom: 20px;">Generated on: ${new Date().toLocaleDateString()}</p>
-            <table>
-              <thead>
-                <tr>${headersHtml}</tr>
-              </thead>
-              <tbody>
-                ${rowsHtml}
-              </tbody>
-            </table>
-            <script>
-              window.onload = function() {
-                window.print();
-                window.close();
-              };
-            </script>
-          </body>
-        </html>
-      `);
-      printWindow.document.close();
+      notify(COMMON_TOASTS.excelExported(file));
+    } else if (type === 'PDF') {
+      let allRows;
+      try {
+        allRows = await fetchAllRows();
+      } catch (err) {
+        console.error('Failed to fetch young professionals for export:', err);
+        notify(COMMON_TOASTS.loadFailed('The young professionals data'));
+        return;
+      }
+      const file = exportRowsToFile('pdf', {
+        title: 'Young Professionals - Data List',
+        headers: pdfCols.map((col) => col.headerName),
+        rows: allRows.map((row, i) => pdfCols.map((col) => cellValue(col, row, i))),
+        fileName: 'Young_Professionals_Data_List',
+      });
+      notify(COMMON_TOASTS.excelExported(file));
     }
   };
 

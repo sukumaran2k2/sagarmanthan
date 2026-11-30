@@ -60,24 +60,35 @@ const COLUMN_LABELS = {
   remarks: 'Remarks / Details',
   nextSteps: 'Next Steps',
   reasonForDropping: 'Reason for Dropping',
+  lastUpdated: 'Last Updated Date',
   document: 'Document PDF',
 };
 
 const formatDate = (v) => (v ? new Date(v).toLocaleDateString('en-GB') : '-');
 const formatAmount = (v) => (v !== undefined && v !== null && v !== '' ? `₹ ${Number(v).toLocaleString()}` : '-');
 
-// Copy / Excel / PDF columns (the page on show)
+// Copy / Excel / PDF columns (the page on show): the ones ticked in Visibility, in table order
+const pct = (v) => (v === null || v === undefined || v === '' ? '' : `${v}%`);
 const EXPORT_COLUMNS = [
   { key: 'org', label: 'Organisation', value: (r) => r.organisation_name || '' },
-  { key: 'event', label: 'Summit', value: (r) => r.event_name || '' },
   { key: 'name', label: 'MoU Name', value: (r) => r.name_of_mou || '' },
+  { key: 'event', label: 'Summit', value: (r) => r.event_name || '' },
   { key: 'party2', label: '2nd Party', value: (r) => r.name_of_second_party || '' },
-  { key: 'nature', label: 'Nature', value: (r) => r.nature_of_second_party || '' },
-  { key: 'navic', label: 'NAVIC Cell', value: (r) => r.navic_name || '' },
+  { key: 'nature', label: 'Nature of 2nd Party', value: (r) => r.nature_of_second_party || '' },
+  { key: 'navic', label: 'NAVIC / VIBHAS Cell', value: (r) => r.navic_name || '' },
+  { key: 'category', label: 'Category', value: (r) => r.mou_category_name || '' },
   { key: 'amount', label: 'Amount (Cr)', value: (r) => r.amount ?? '' },
   { key: 'revisedAmount', label: 'Revised Amount (Cr)', value: (r) => r.revised_amount ?? '' },
-  { key: 'category', label: 'Category', value: (r) => r.mou_category_name || '' },
   { key: 'status', label: 'Status', value: (r) => r.present_status || '' },
+  { key: 'physicalProgress', label: 'Physical %', value: (r) => pct(r.physical_progress_percentage) },
+  { key: 'physicalDate', label: 'Physical Date', value: (r) => (r.physical_progress_date ? formatDate(r.physical_progress_date) : '') },
+  { key: 'financialProgress', label: 'Financial %', value: (r) => pct(r.financial_progress_percentage) },
+  { key: 'financialDate', label: 'Financial Date', value: (r) => (r.financial_progress_date ? formatDate(r.financial_progress_date) : '') },
+  { key: 'mouBrief', label: 'MoU Brief', value: (r) => r.mou_brief || '' },
+  { key: 'remarks', label: 'Remarks / Detailed Status', value: (r) => r.remark_or_detailed_status || '' },
+  { key: 'nextSteps', label: 'Next Steps', value: (r) => r.next_steps || '' },
+  { key: 'reasonForDropping', label: 'Reason for Dropping', value: (r) => r.reason_for_dropping || '' },
+  { key: 'lastUpdated', label: 'Last Updated Date', value: (r) => (r.updated_on ? formatDate(r.updated_on) : '') },
 ];
 
 const textCell = (params) => (
@@ -188,6 +199,7 @@ export default function GMISDataList({ onEdit, notify, organisations, categories
 
   // MoU opened in the detail view
   const [selectedMou, setSelectedMou] = useState(null);
+  const [exporting, setExporting] = useState(false);
 
   // Column visibility dropdown
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -392,6 +404,15 @@ export default function GMISDataList({ onEdit, notify, organisations, categories
       cellClass: 'text-xs text-rose-600 dark:text-rose-400 font-medium',
       hide: !visibleCols.reasonForDropping,
       cellRenderer: textCell,
+    },
+    {
+      headerName: 'Last Updated Date',
+      field: 'updated_on',
+      minWidth: 140,
+      cellClass: 'text-xs text-slate-600 dark:text-slate-400 text-center',
+      headerClass: 'text-center',
+      hide: !visibleCols.lastUpdated,
+      valueFormatter: (p) => formatDate(p.value),
     },
     {
       headerName: 'MoU Document',
@@ -761,15 +782,19 @@ const handleExport = async (type) => {
           />
         </div>
 
-        <TablePagination
-          currentPage={currentPage}
+         <TablePagination
+          currentPage={currentPage - 1}
           totalPages={totalPages}
           totalRows={totalCount}
           pageSize={pageSize}
-          onPageChange={(page) => { if (page >= 1 && page <= totalPages) setCurrentPage(page); }}
-          onPageSizeChange={(size) => setPageSize(Number(size))}
+          onPageChange={(index) => {
+            const page = index + 1;
+            if (page >= 1 && page <= totalPages) setCurrentPage(page);
+          }}
         />
       </div>
     </div>
+    
   );
 }
+

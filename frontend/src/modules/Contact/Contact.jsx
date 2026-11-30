@@ -14,7 +14,7 @@ const CONTACTS_DATA = [
     initials: "DD",
     name: "Deputy Director",
     division: "Special Initiatives & Projects",
-    modules: ["MIV 2030", "AKV 2047", "GMIS MOU tracking"],
+    modules: ["MIV 2030", "GMIS MOU tracking"],
     email: "ddports-psw@gov.in",
     phone: "011-23705360"
   },
@@ -22,7 +22,7 @@ const CONTACTS_DATA = [
     initials: "US",
     name: "Under Secretary",
     division: "IC Division",
-    modules: ["Foreign Visit", "KPI CMEC"],
+    modules: ["Foreign Visit"],
     email: "usic-psw@gov.in",
     phone: "011-23719207"
   },
@@ -110,7 +110,7 @@ const CONTACTS_DATA = [
     initials: "US",
     name: "Under Secretary(Coord-I&II)",
     division: "Coordination Division",
-    modules: ["Gem procurement", "Cabinet notes-MOPSW", "Cabinet notes-other ministries", "VIP reference", "Audit paras", "Interstate and Interministerial Issues", "Drishti portal", "Knowledge repository", "Senior Officer Meetings", "MOPSW Tracker"],
+    modules: ["Gem procurement", "Cabinet notes-MOPSW", "Cabinet notes-other ministries", "VIP reference", "Audit paras", "Interstate and Interministerial Issues", "Drishti Portal (OVOD)", "Knowledge repository", "Senior Officer Meetings", "MOPSW Tracker"],
     email: "uscoord1-psw@gov.in",
     phone: "011-23711139"
   }

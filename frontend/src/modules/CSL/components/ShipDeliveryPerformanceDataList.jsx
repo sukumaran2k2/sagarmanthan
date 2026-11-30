@@ -5,12 +5,15 @@ import TablePagination from '../../../components/TablePagination';
 import DataListToolbar from '../../../components/DataListToolbar';
 import { exportDataListToPdf } from '../../../utils/exportReportPdf';
 import { COMMON_TOASTS } from '../../../utils/notify';
+import { cellText, lastUpdatedText } from '../../../utils/cellText';
+import { exportGridApiToExcel, exportRowsToFile } from '../../../utils/exportGridReport';
 
 const COLUMN_LABELS = {
   financial_year: 'Financial Year',
   financial_quater: 'Financial Quarter',
   total_no_ship_orders_received: 'Total No Of Ship Orders Received',
   no_of_ships_delivered: 'No Of Ships Delivered on Time',
+  updated_date: 'Last Updated Date',
 };
 
 const QUARTER_LABELS = { Q1: 'Q1 (Apr - Jun)', Q2: 'Q2 (Jul - Sep)', Q3: 'Q3 (Oct - Dec)', Q4: 'Q4 (Jan - Mar)' };
@@ -20,10 +23,12 @@ const DEFAULT_VISIBLE_COLS = {
   financial_quater: true,
   total_no_ship_orders_received: true,
   no_of_ships_delivered: true,
+  updated_date: false, // offered in Visibility, unticked (as in 2.0)
 };
 
 export default function ShipDeliveryPerformanceDataList({
   rowData = [],
+  fetchAllRows,
   loading = false,
   onEdit,
   onDelete,
@@ -48,30 +53,34 @@ export default function ShipDeliveryPerformanceDataList({
   });
   const gridRef = useRef(null);
 
-  const handleExport = (type) => {
+  const handleExport = async (type) => {
+    const allData = fetchAllRows ? await fetchAllRows() : rowData;
     if (type === 'Copy') {
       const cols = Object.keys(visibleCols).filter((c) => visibleCols[c]);
       let tsv = ['S.No', ...cols.map((c) => COLUMN_LABELS[c])].join('\t') + '\n';
-      rowData.forEach((row, i) => {
-        const line = [i + 1, ...cols.map((c) => c === 'financial_quater' ? (QUARTER_LABELS[row[c]] || row[c]) : (row[c] ?? ''))];
+      allData.forEach((row, i) => {
+        const line = [i + 1, ...cols.map((c) => c === 'financial_quater' ? (QUARTER_LABELS[row[c]] || row[c]) : cellText(row[c]))];
         tsv += line.join('\t') + '\n';
       });
       navigator.clipboard.writeText(tsv).then(
-        () => notify?.(COMMON_TOASTS.copySuccess(rowData.length)),
+        () => notify?.(COMMON_TOASTS.copySuccess(allData.length)),
         () => notify?.(COMMON_TOASTS.copyFailed()),
       );
     } else if (type === 'Excel') {
-      gridRef.current?.api?.exportDataAsCsv({ fileName: 'csl_ship_delivery_performance' });
-      notify?.(COMMON_TOASTS.excelExported('csl_ship_delivery_performance.csv'));
+      const cols = Object.keys(visibleCols).filter((c) => visibleCols[c]);
+      const headers = ['S.No', ...cols.map((c) => COLUMN_LABELS[c])];
+      const excelRows = allData.map((row, i) => [i + 1, ...cols.map((c) => c === 'financial_quater' ? (QUARTER_LABELS[row[c]] || row[c]) : cellText(row[c]))]);
+      const file = exportRowsToFile('excel', { title: 'CSL Ship Delivery Performance Data List', headers, rows: excelRows, fileName: 'csl_ship_delivery_performance' });
+      notify?.(COMMON_TOASTS.excelExported(file));
     } else if (type === 'PDF') {
-      exportDataListToPdf({
+      const file = exportDataListToPdf({
         title: 'CSL Ship Delivery Performance Data List',
         columnLabels: COLUMN_LABELS,
         visibleCols,
-        rowData: rowData,
+        rowData: allData,
         fileName: 'csl_ship_delivery_performance',
       });
-      notify?.(COMMON_TOASTS.downloadStarted('csl_ship_delivery_performance.pdf'));
+      notify?.(COMMON_TOASTS.excelExported(file));
     }
   };
 
@@ -86,6 +95,12 @@ export default function ShipDeliveryPerformanceDataList({
     ...(visibleCols.total_no_ship_orders_received ? [{ headerName: 'Total No Of Ship Orders Received', field: 'total_no_ship_orders_received', wrapText: true, autoHeight: true, flex: 1.5, minWidth: 230, cellClass: 'text-center text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold border-r border-slate-100 dark:border-slate-700' }] : []),
     ...(visibleCols.no_of_ships_delivered ? [{ headerName: 'No Of Ships Delivered on Time', field: 'no_of_ships_delivered', wrapText: true, autoHeight: true, flex: 1.5, minWidth: 220, cellClass: 'text-center text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold border-r border-slate-100 dark:border-slate-700' }] : []),
 
+    ...(visibleCols.updated_date ? [{
+      headerName: 'Last Updated Date', field: 'updated_date', minWidth: 140,
+      cellClass: 'text-center text-slate-600 dark:text-slate-300 flex items-center justify-center border-r border-slate-100 dark:border-slate-700',
+      valueFormatter: (params) => lastUpdatedText(params.value),
+      useValueFormatterForExport: true,
+    }] : []),
     ...(canEdit || canRemove ? [{
       headerName: 'Actions', field: 'csl_shipdelivery_id', pinned: 'right', minWidth: canEdit && canRemove ? 110 : 70,
       cellClass: 'text-center flex items-center justify-center gap-1',

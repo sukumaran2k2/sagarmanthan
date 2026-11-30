@@ -10,7 +10,9 @@ import ExportDropdown from '../../../../components/ExportDropdown';
 import CopyButton from '../../../../components/CopyButton';
 import ChartExportMenu from '../../../../components/ChartExportMenu';
 import { exportReportToPdf } from '../../../../utils/exportReportPdf';
+import { keepValueLabelsApart } from '../../../../utils/chartValueLabels';
 import { COMMON_TOASTS } from '../../../../utils/notify';
+import { exportGridToExcel } from '../../../../utils/exportGridReport';
 
 // The backend groups by (Financial Year, Month) and the legacy site's own
 // chart uses Month alone as the x-axis category (confirmed from
@@ -89,8 +91,9 @@ export default function FabricationOfSteelsReports({ notify }) {
       am5xy.XYChart.new(root, { panX: false, panY: false, wheelX: 'none', wheelY: 'none', layout: root.verticalLayout, paddingTop: 10, paddingBottom: 0, paddingRight: 20, paddingLeft: 10 })
     );
 
-    const xRenderer = am5xy.AxisRendererX.new(root, { minGridDistance: 50, cellStartLocation: 0.1, cellEndLocation: 0.9 });
-    xRenderer.labels.template.setAll({ rotation: -45, centerY: am5.p50, centerX: am5.p100, fontSize: 10, fill: am5.color(0x64748b) });
+    // Every month is labelled (minGridDistance small enough that none is skipped), in a smaller font
+    const xRenderer = am5xy.AxisRendererX.new(root, { minGridDistance: 10, cellStartLocation: 0.1, cellEndLocation: 0.9 });
+    xRenderer.labels.template.setAll({ rotation: -45, centerY: am5.p50, centerX: am5.p100, fontSize: 8, fill: am5.color(0x64748b) });
     xRenderer.grid.template.setAll({ stroke: am5.color(0xe2e8f0), strokeWidth: 1 });
 
     const xAxis = chart.xAxes.push(am5xy.CategoryAxis.new(root, { categoryField: 'month', renderer: xRenderer }));
@@ -111,8 +114,9 @@ export default function FabricationOfSteelsReports({ notify }) {
     targetSeries.columns.template.setAll({ fill: am5.color(0x87ceeb), stroke: am5.color(0x87ceeb), cornerRadiusTL: 3, cornerRadiusTR: 3, width: am5.percent(70) });
     targetSeries.columns.template.states.create('hover', { fill: am5.color(0x5ba3d0) });
     targetSeries.bullets.push((root) => {
-      const label = am5.Label.new(root, { fill: am5.color(0x1e293b), centerX: am5.p50, centerY: am5.p100, dy: -8, fontSize: 10, fontWeight: '700', populateText: true, text: '{valueY}' });
-      return am5.Bullet.new(root, { sprite: label });
+      // Target on top of its bar, clear of the Actual line that runs through the bars
+      const label = am5.Label.new(root, { fill: am5.color(0x1e293b), centerX: am5.p50, centerY: am5.p100, dy: -2, fontSize: 9, fontWeight: '700', populateText: true, text: '{valueY}' });
+      return am5.Bullet.new(root, { locationY: 1, sprite: label });
     });
     targetSeries.data.setAll(chartData);
 
@@ -129,7 +133,8 @@ export default function FabricationOfSteelsReports({ notify }) {
       sprite: am5.Circle.new(root, { radius: 4, fill: am5.color(0x22c55e), stroke: am5.color(0xffffff), strokeWidth: 2 })
     }));
     actualSeries.bullets.push((root) => {
-      const label = am5.Label.new(root, { fill: am5.color(0x22c55e), centerX: am5.p50, centerY: am5.p0, dy: -26, fontSize: 10, fontWeight: '700', populateText: true, text: '{valueY}' });
+      // Actual just under its point, so it never meets the Target above the bar
+      const label = am5.Label.new(root, { fill: am5.color(0x15803d), centerX: am5.p50, centerY: am5.p0, dy: 6, fontSize: 9, fontWeight: '700', populateText: true, text: '{valueY}' });
       return am5.Bullet.new(root, { sprite: label });
     });
     actualSeries.data.setAll(chartData);
@@ -139,6 +144,8 @@ export default function FabricationOfSteelsReports({ notify }) {
     legend.data.setAll(chart.series.values);
 
     chart.set('cursor', am5xy.XYCursor.new(root, { behavior: 'none', xAxis }));
+    // Numbers that would land on one another are moved apart
+    keepValueLabelsApart(root, chart);
     chart.appear(800, 100);
 
     return () => { root.dispose(); setChartRoot(null); };
@@ -160,15 +167,16 @@ export default function FabricationOfSteelsReports({ notify }) {
     let tsv = columnDefs.map((c) => c.headerName).join('\t') + '\n';
     filteredRowData.forEach((row) => { tsv += columnDefs.map((c) => row[c.field] ?? '').join('\t') + '\n'; });
     navigator.clipboard.writeText(tsv).then(
-      () => notify?.(COMMON_TOASTS.copySuccess(filteredRowData.length)),
+      () => notify?.(COMMON_TOASTS.copySuccess(filteredRowData.length, 'from the report')),
       () => notify?.(COMMON_TOASTS.copyFailed()),
     );
   };
 
   const handleExport = (type) => {
-    if (type === 'Excel' && gridRef.current?.api) {
-      gridRef.current.api.exportDataAsCsv({ fileName: 'csl_fabrication_of_steels_report.csv' });
-      notify?.(COMMON_TOASTS.excelExported('csl_fabrication_of_steels_report.csv'));
+    if (type === 'Excel') {
+      // Works in Chart view too: the table (and its grid) only exists in Table view
+      const file = exportGridToExcel({ title, columns: columnDefs, rows: filteredRowData, fileName: 'csl_fabrication_of_steels_report' });
+      notify?.(COMMON_TOASTS.excelExported(file, 'The report'));
     }
     else if (type === 'PDF') {
       exportReportToPdf({
@@ -177,8 +185,8 @@ export default function FabricationOfSteelsReports({ notify }) {
         columnDefs,
         rowData: filteredRowData,
         fileName: 'csl_fabrication_of_steels_report',
-      });
-      notify?.(COMMON_TOASTS.downloadStarted('csl_fabrication_of_steels_report.pdf'));
+      }).then((file) => notify?.(COMMON_TOASTS.excelExported(file, 'The report')))
+        .catch((err) => { console.error('PDF export failed:', err); notify?.(COMMON_TOASTS.exportFailed()); });
     }
   };
 

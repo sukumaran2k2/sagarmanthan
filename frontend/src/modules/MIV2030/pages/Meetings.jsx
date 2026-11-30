@@ -8,9 +8,9 @@ import Table from '../../../components/Table';
 import Loader from '../../../components/Loader';
 import ExportDropdown from '../../../components/ExportDropdown';
 import CopyButton from '../../../components/CopyButton';
-import { fetchMIVMeetingsData, fetchOrganisations, fetchMeetingLogsByOrg, createMeeting as apiCreateMeeting, deleteMeeting as apiDeleteMeeting } from '../api';
+import { fetchMIVMeetingsData, fetchOrganisations, fetchMeetingLogsByOrg, createMeeting as apiCreateMeeting, deleteMeeting as apiDeleteMeeting ,downloadMOMFile} from '../api';
 import { getCurrentUserId } from '../../../utils/authSession';
-
+import ConfirmModal from '../../../components/ConfirmModal';
 
 export default function MIVMeetings({ triggerNotification }) {
   const [meetingSummary, setMeetingSummary] = useState([]);
@@ -23,6 +23,9 @@ export default function MIVMeetings({ triggerNotification }) {
   // Dedicated Filter Panel Toggle State
   const [showFilterPanel, setShowFilterPanel] = useState(false);
   const activeFiltersCount = selectedOrgFilter ? 1 : 0;
+
+  const [deleteTarget, setDeleteTarget] = useState(null); // { id, label }
+  const [isDeleting, setIsDeleting] = useState(false);
 
   // Column visibility checklist
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -134,20 +137,29 @@ export default function MIVMeetings({ triggerNotification }) {
     }
   };
 
-  const handleDeleteMeeting = async (meetingId) => {
-    if (!window.confirm("Are you sure you want to delete this meeting record?")) return;
-    try {
-      await apiDeleteMeeting(meetingId);
-      triggerNotification?.("Meeting record deleted successfully.");
-      if (selectedOrgForLogs) {
-        handleOpenLogs(selectedOrgForLogs);
-      }
-      fetchMeetingSummary();
-    } catch (err) {
-      console.error("Error deleting meeting:", err);
-      triggerNotification?.("Failed to delete meeting.");
+const handleDeleteMeeting = (meetingId, label = '') => {
+  setDeleteTarget({ id: meetingId, label });
+};
+
+// Runs when "Delete" is clicked inside the popup
+const confirmDeleteMeeting = async () => {
+  if (!deleteTarget) return;
+  setIsDeleting(true);
+  try {
+    await apiDeleteMeeting(deleteTarget.id);
+    triggerNotification?.("Meeting record deleted successfully.");
+    if (selectedOrgForLogs) {
+      handleOpenLogs(selectedOrgForLogs);
     }
-  };
+    fetchMeetingSummary();
+    setDeleteTarget(null);
+  } catch (err) {
+    console.error("Error deleting meeting:", err);
+    triggerNotification?.("Failed to delete meeting.");
+  } finally {
+    setIsDeleting(false);
+  }
+};
 
   const formatDate = (val) => {
     if (!val) return '-';
@@ -314,7 +326,15 @@ export default function MIVMeetings({ triggerNotification }) {
           <div className="flex items-center h-full py-1">
             <a
               href="#"
-              onClick={(e) => { e.preventDefault(); openBackendFile(`/meeting/download/${id}`).catch((err) => console.error('Meeting document could not be opened:', err)); }}
+              onClick={async (e) => {
+              e.preventDefault();
+              try {
+                await openBackendFile(downloadMOMFile(id));
+              } catch (err) {
+                console.error('Meeting document could not be opened:', err);
+                triggerNotification?.('Could not download the document. Please try again.');
+              }
+            }}
               className="inline-flex items-center space-x-2 px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300 rounded-xl text-xs font-bold transition border border-blue-200 dark:border-blue-800 shadow-sm"
             >
               <Download className="h-3.5 w-3.5 text-blue-600 dark:text-blue-400" />
@@ -333,10 +353,11 @@ export default function MIVMeetings({ triggerNotification }) {
       headerClass: 'text-center',
       cellRenderer: (params) => {
         const id = params.data?.meeting_document_id || params.data?.id;
+        const label = formatDate(params.data?.date_of_meeting);
         return (
           <div className="flex items-center justify-center h-full">
             <button
-              onClick={() => handleDeleteMeeting(id)}
+              onClick={() => handleDeleteMeeting(id, label)}
               title="Delete Record"
               className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-slate-800 rounded-lg transition cursor-pointer"
             >
@@ -803,6 +824,19 @@ export default function MIVMeetings({ triggerNotification }) {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        title="Delete Meeting Record"
+        message={
+          deleteTarget?.label && deleteTarget.label !== '-'
+            ? `Delete the meeting record dated ${deleteTarget.label}? This cannot be undone.`
+            : 'Delete this meeting record? This cannot be undone.'
+        }
+        loading={isDeleting}
+        onConfirm={confirmDeleteMeeting}
+        onClose={() => setDeleteTarget(null)}
+      />
 
     </div>
   );

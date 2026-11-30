@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import * as XLSX from 'xlsx';
-import { ArrowLeft, ChevronDown, ChevronUp, Filter, RefreshCw, RotateCcw, Search, TrendingUp, X } from 'lucide-react';
+import { ArrowLeft, ChevronDown, Filter, RefreshCw, RotateCcw, Search, TrendingUp, X } from 'lucide-react';
 import CopyButton from '../../../../../components/CopyButton';
 import ExportDropdown from '../../../../../components/ExportDropdown';
 import { exportReportToPdf } from '../../../../../utils/exportReportPdf';
@@ -14,7 +15,7 @@ import { HR_TOASTS } from '../../../toastMessages';
 export function FilterField({ label, children }) {
   return (
     <div className="min-w-0">
-      <label className="mb-1.5 block text-[11.5px] font-extrabold" style={{ color: T.brand }}>
+      <label className="mb-1.5 block text-[11px] font-extrabold uppercase tracking-wide" style={{ color: T.brandSoft }}>
         {label}
       </label>
       {children}
@@ -59,9 +60,10 @@ const fileStamp = () => {
 };
 
 /**
- * One HR report in the Capex report layout: title card with search and actions, a collapsible
- * "Filter Report Parameters" panel, an optional note, optional summary cards, then the table.
- * `getTotals(rows)` receives the rows left after the search and returns the total row (or null).
+ * One HR report in the Capex report layout: title card with the Filters button, search and actions,
+ * the filter panel that button expands, an optional note, optional summary cards, then the table.
+ * `getTotals(rows)` receives the rows left after the search and the column filters, and returns
+ * the total row (or null).
  */
 export default function ReportLayout({
   report,
@@ -79,16 +81,32 @@ export default function ReportLayout({
   summary,
   notify,
   emptyMessage,
+  headerHeight,
 }) {
   const [search, setSearch] = useState('');
-  const [filtersOpen, setFiltersOpen] = useState(true);
+  // Closed until "Filters" is clicked. Switching Port Category opens another report and passes
+  // `filtersOpen` along, so the panel stays expanded.
+  const location = useLocation();
+  const [filtersOpen, setFiltersOpen] = useState(() => Boolean(location.state?.filtersOpen));
+  const filterPanelId = useId();
+  // Rows left by the table's column filters; null while no column filter is set.
+  const [columnRows, setColumnRows] = useState(null);
+  const [filterResetKey, setFilterResetKey] = useState(0);
 
   const shownRows = useMemo(() => searchRows(columns, rows, search), [columns, rows, search]);
-  const totals = useMemo(() => (getTotals ? getTotals(shownRows) : null), [getTotals, shownRows]);
+  const visibleRows = columnRows ?? shownRows;
+  const totals = useMemo(() => (getTotals ? getTotals(visibleRows) : null), [getTotals, visibleRows]);
   const title = report.heading || report.title;
   const fileName = `${report.coding} ${report.title} ${fileStamp()}`;
 
-  const matrix = () => exportMatrix(columns, shownRows, totals);
+  const matrix = () => exportMatrix(columns, visibleRows, totals);
+
+  const anyFilterActive = filtersActive || columnRows !== null;
+
+  const resetAllFilters = () => {
+    onResetFilters?.();
+    setFilterResetKey((k) => k + 1);
+  };
 
   const handleCopy = async () => {
     const { headers, body } = matrix();
@@ -160,6 +178,21 @@ export default function ReportLayout({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          {filters && (
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              aria-controls={filterPanelId}
+              onClick={() => setFiltersOpen((o) => !o)}
+              className="inline-flex h-9 items-center gap-2 rounded-[9px] bg-white px-4 text-xs font-extrabold transition dark:bg-slate-900 cursor-pointer"
+              style={{ border: `1px solid ${filtersOpen ? T.brand : T.line}`, color: T.brand }}
+            >
+              <Filter size={15} />
+              Filters
+              {anyFilterActive && <span role="img" aria-label="Filters active" className="h-2 w-2 rounded-full" style={{ background: T.brandSolid }} />}
+              <ChevronDown size={15} className={`transition-transform ${filtersOpen ? 'rotate-180' : ''}`} />
+            </button>
+          )}
           <div className="relative w-[240px]">
             <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2" style={{ color: T.brandSoft }} />
             <input
@@ -184,43 +217,21 @@ export default function ReportLayout({
         </div>
       </div>
 
-      {/* Filters */}
-      {filters && (
+      {filters && filtersOpen && (
         // No overflow-hidden here: it would clip the filter dropdown lists.
-        <div className="rounded-2xl" style={{ border: `1px solid ${T.border}`, background: T.surface }}>
-          <button
-            type="button"
-            onClick={() => setFiltersOpen((o) => !o)}
-            className={`flex w-full items-center justify-between px-[18px] py-3 text-xs font-extrabold transition cursor-pointer ${filtersOpen ? 'rounded-t-2xl' : 'rounded-2xl'}`}
-            style={{ background: T.accent, color: T.brand }}
-          >
-            <span className="flex items-center gap-2">
-              <Filter size={15} />
-              Filter Report Parameters
-              {filtersActive && (
-                <span className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white" style={{ background: T.brandSolid }}>
-                  Active
-                </span>
-              )}
-            </span>
-            {filtersOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-          </button>
-          {filtersOpen && (
-            <div className="space-y-3 rounded-b-2xl bg-white p-4 text-left dark:bg-slate-900" style={{ borderTop: `1px solid ${T.border}` }}>
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">{filters}</div>
-              {onResetFilters && (
-                <div className="flex justify-end pt-2" style={{ borderTop: `1px solid ${T.line}` }}>
-                  <button
-                    type="button"
-                    onClick={onResetFilters}
-                    className="flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[11.5px] font-extrabold cursor-pointer"
-                    style={{ background: T.pill, border: `1px solid ${T.inputBorder}`, color: T.brand }}
-                  >
-                    <RotateCcw size={12} />
-                    Reset Filters
-                  </button>
-                </div>
-              )}
+        <div id={filterPanelId} className="rounded-xl p-4 text-left" style={{ background: T.accent, border: `1px solid ${T.border}` }}>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">{filters}</div>
+          {anyFilterActive && (
+            <div className="mt-3 flex justify-end">
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-[11.5px] font-extrabold cursor-pointer"
+                style={{ background: T.surface, border: `1px solid ${T.inputBorder}`, color: T.brand }}
+              >
+                <RotateCcw size={12} />
+                Reset Filters
+              </button>
             </div>
           )}
         </div>
@@ -234,7 +245,17 @@ export default function ReportLayout({
 
       {summary}
 
-      <GroupedTable columns={columns} rows={shownRows} totals={totals} loading={loading} emptyMessage={emptyMessage} />
+      <GroupedTable
+        columns={columns}
+        rows={shownRows}
+        allRows={rows}
+        totals={totals}
+        loading={loading}
+        emptyMessage={emptyMessage}
+        headerHeight={headerHeight}
+        onColumnFilter={setColumnRows}
+        filterResetKey={filterResetKey}
+      />
     </div>
   );
 }

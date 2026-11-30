@@ -31,6 +31,49 @@ import { useOvodStore } from '../store/useOvodStore';
 import { useNotifier, COMMON_TOASTS, getErrorMessage } from '../../../utils/notify';
 import { OVOD_TOASTS } from '../toastMessages';
 import { isOrganisationUser } from '../../../utils/authSession';
+import { exportRowsToFile } from '../../../utils/exportGridReport';
+
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Format a timestamp as "DD MMM YYYY" (e.g. "15 Jul 2024").
+const formatUpdatedAt = (raw) => {
+  const t = parseUpdatedAt(raw);
+  if (t == null) return '—';
+  const d = new Date(t);
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${day} ${MONTH_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+};
+
+// Parse "Last Updated Date" values to a timestamp that can be sorted numerically.
+// Server data arrives in mixed shapes (ISO, DD/MM/YYYY, DD-MM-YYYY, native Date…),
+// so the column's default string comparator sorts by the wrong substring. Returning
+// a millis timestamp (or null for missing) lets the column sort correctly regardless
+// of how the date was formatted for display.
+const parseUpdatedAt = (raw) => {
+  if (raw == null || raw === '' || raw === '-') return null;
+  if (raw instanceof Date) {
+    const t = raw.getTime();
+    return Number.isNaN(t) ? null : t;
+  }
+  const s = String(raw).trim();
+  if (!s) return null;
+  // ISO prefix: 2024-07-15 or 2024-07-15T12:34:56Z
+  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (iso) {
+    const t = new Date(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3])).getTime();
+    return Number.isNaN(t) ? null : t;
+  }
+  // Day-first: DD/MM/YYYY or DD-MM-YYYY (also 2-digit year)
+  const dmy = s.match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})/);
+  if (dmy) {
+    const yr = dmy[3].length === 2 ? 2000 + Number(dmy[3]) : Number(dmy[3]);
+    const t = new Date(yr, Number(dmy[2]) - 1, Number(dmy[1])).getTime();
+    return Number.isNaN(t) ? null : t;
+  }
+  // Last resort: hand it to Date.parse
+  const t = Date.parse(s);
+  return Number.isNaN(t) ? null : t;
+};
 
 const COLUMN_LIST = [
   { key: 'sno', label: 'S.No' },
@@ -62,10 +105,14 @@ const getStatusGroup = (status) => {
   return null;
 };
 
-export default function DataList({ 
-  onAddNew, 
-  onEdit, 
-  triggerNotification 
+export default function DataList({
+  onAddNew,
+  onEdit,
+  triggerNotification,
+  // Default to false: a caller that forgets to pass these gets no write actions rather than all.
+  canAdd = false,
+  canEdit = false,
+  canRemove = false,
 }) {
   const gridRef = useRef(null);
   const colVisRef = useRef(null);
@@ -148,7 +195,11 @@ export default function DataList({
         intervention_b2: item['Intervention (B2)'] || item.intervention_b2 || '-',
         action_b3: item['Action (B3)'] || item.action_b3 || '-',
         current_status: item['Current Status'] || item.current_status || 'No Update',
-        updated_at: item['Last Updated Date'] ? String(item['Last Updated Date']).slice(0, 10) : '2026-08-31',
+        // Keep the server's raw date on the row so the column comparator can parse it
+        // without depending on the sliced display string. updated_at stays as the
+        // 10-char display value (empty if missing — the formatter shows a fallback).
+        updated_at_raw: item['Last Updated Date'] || null,
+        updated_at: item['Last Updated Date'] ? String(item['Last Updated Date']).slice(0, 10) : '',
         wing: item.Wing || item.wing || '',
         vibhas: item.Vibhas || item.vibhas || ''
       }));
@@ -316,7 +367,7 @@ export default function DataList({
       r.intervention_b2,
       r.action_b3,
       r.current_status,
-      r.updated_at
+      formatUpdatedAt(r.updated_at_raw ?? r.updated_at)
     ].join('\t'));
 
     const text = [headers.join('\t'), ...lines].join('\n');
@@ -342,13 +393,13 @@ export default function DataList({
       'Intervention (B2)': r.intervention_b2,
       'Action (B3)': r.action_b3,
       'Current Status': r.current_status,
-      'Last Updated Date': r.updated_at
+      'Last Updated Date': formatUpdatedAt(r.updated_at_raw ?? r.updated_at)
     }));
 
     const ws = XLSX.utils.json_to_sheet(exportRows);
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "DataList");
-    const fileName = `OVOD_DataList_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    const fileName = `Drishti_Portal_OVOD_DataList_${new Date().toISOString().slice(0, 10)}.xlsx`;
     XLSX.writeFile(wb, fileName);
     notify(COMMON_TOASTS.excelExported(fileName, 'The filtered list'));
   };
@@ -359,61 +410,14 @@ export default function DataList({
       notify(COMMON_TOASTS.nothingToExport());
       return;
     }
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) {
-      notify(COMMON_TOASTS.popupBlocked());
-      return;
-    }
-    notify(COMMON_TOASTS.pdfPreparing());
-    const title = 'OVOD - Strategic Action Items';
-
-    const headers = [
-      'S.No', 'Organisation', 'Goal (A1)', 'Intervention (A2)', 
-      'Goal (B1)', 'Intervention (B2)', 'Action (B3)', 'Status', 'Date'
-    ];
-
-    let headersHtml = headers.map(h => 
-      `<th style="border: 1px solid #cbd5e1; padding: 8px; text-align: left; background-color: #f8fafc; font-size: 11px; font-weight: bold; text-transform: uppercase;">${h}</th>`
-    ).join('');
-
-    let rowsHtml = filteredData.slice(0, 500).map((r, idx) => `
-      <tr>
-        <td style="border: 1px solid #e2e8f0; padding: 6px; font-size: 11px;">${idx + 1}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 6px; font-size: 11px;">${r.organisation_name || '-'}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 6px; font-size: 11px;">${r.goal_a1 || '-'}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 6px; font-size: 11px;">${r.intervention_a2 || '-'}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 6px; font-size: 11px;">${r.goal_b1 || '-'}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 6px; font-size: 11px;">${r.intervention_b2 || '-'}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 6px; font-size: 11px;">${r.action_b3 || '-'}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 6px; font-size: 11px;">${r.current_status || '-'}</td>
-        <td style="border: 1px solid #e2e8f0; padding: 6px; font-size: 11px;">${r.updated_at || '-'}</td>
-      </tr>
-    `).join('');
-
-    printWindow.document.write(`
-      <html>
-        <head>
-          <title>${title}</title>
-          <style>
-            body { font-family: 'Google Sans', system-ui, -apple-system, sans-serif; color: #1e293b; padding: 20px; }
-            h1 { font-size: 18px; margin-bottom: 5px; color: #0f417a; }
-            table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-          </style>
-        </head>
-        <body>
-          <h1>${title}</h1>
-          <p style="font-size: 11px; color: #64748b; margin-top: 0; margin-bottom: 20px;">Generated on: ${new Date().toLocaleDateString()}</p>
-          <table>
-            <thead><tr>${headersHtml}</tr></thead>
-            <tbody>${rowsHtml}</tbody>
-          </table>
-          <script>
-            window.onload = function() { window.print(); window.close(); };
-          </script>
-        </body>
-      </html>
-    `);
-    printWindow.document.close();
+    // PDF straight to a file (no print dialog or new tab): the columns on show
+    const file = exportRowsToFile('pdf', {
+      title: 'Drishti Portal (OVOD) - Strategic Action Items',
+      headers: ['S.No', 'Organisation', 'Goal (A1)', 'Intervention (A2)', 'Goal (B1)', 'Intervention (B2)', 'Action (B3)', 'Status', 'Date'],
+      rows: filteredData.slice(0, 500).map((r, idx) => [idx + 1, r.organisation_name || '-', r.goal_a1 || '-', r.intervention_a2 || '-', r.goal_b1 || '-', r.intervention_b2 || '-', r.action_b3 || '-', r.current_status || '-', formatUpdatedAt(r.updated_at_raw ?? r.updated_at)]),
+      fileName: 'Drishti_Portal_OVOD_Strategic_Action_Items',
+    });
+    notify(COMMON_TOASTS.excelExported(file));
   };
 
   // Handle Delete Confirmation
@@ -556,12 +560,29 @@ export default function DataList({
     {
       headerName: "Last Updated Date",
       field: "updated_at",
-      width: 135,
-      minWidth: 120,
+      width: 180,
+      minWidth: 160,
       headerClass: "text-center",
       cellClass: "font-mono text-slate-700 dark:text-slate-300 text-xs font-semibold text-center",
       hide: !colVisibility.date,
-      valueFormatter: (params) => params.value ? String(params.value).slice(0, 10) : '2026-08-31'
+      sortable: true,
+      // On initial render the grid sorts by this column, newest first, so the row
+      // most-recently updated is always on top and missing dates sit at the bottom.
+      sort: 'desc',
+      sortIndex: 0,
+      valueFormatter: (params) => formatUpdatedAt(params.data?.updated_at_raw ?? params.value),
+      // Date-aware comparator so ascending really means oldest→newest and descending
+      // newest→oldest, regardless of the string format the server returned. Missing
+      // dates are pushed to the end in BOTH directions so the first row is always
+      // the most-recent real update.
+      comparator: (valueA, valueB, nodeA, nodeB, isDescending) => {
+        const ta = parseUpdatedAt(nodeA?.data?.updated_at_raw ?? valueA);
+        const tb = parseUpdatedAt(nodeB?.data?.updated_at_raw ?? valueB);
+        if (ta == null && tb == null) return 0;
+        if (ta == null) return isDescending ? -1 : 1;
+        if (tb == null) return isDescending ? 1 : -1;
+        return ta - tb;
+      },
     },
     {
       headerName: "Action",
@@ -575,35 +596,41 @@ export default function DataList({
       hide: !colVisibility.actions,
       cellRenderer: (params) => {
         const row = params.data;
+        // Each action is shown only to a user who holds that right; a read-only user sees none.
+        if (!canEdit && !canRemove) return <span className="text-slate-400">—</span>;
         return (
           <div className="flex items-center justify-center space-x-1.5 w-full h-full py-1">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                if (onEdit) onEdit(row);
-              }}
-              className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-[#0f417a] dark:text-blue-400 transition cursor-pointer"
-              title="Edit B2/B3 Action"
-            >
-              <Edit className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                setDeleteTarget(row);
-              }}
-              className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/40 rounded text-red-600 dark:text-red-400 transition cursor-pointer"
-              title="Delete Action"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
+            {canEdit && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (onEdit) onEdit(row);
+                }}
+                className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded text-[#0f417a] dark:text-blue-400 transition cursor-pointer"
+                title="Edit B2/B3 Action"
+              >
+                <Edit className="h-4 w-4" />
+              </button>
+            )}
+            {canRemove && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setDeleteTarget(row);
+                }}
+                className="p-1.5 hover:bg-red-50 dark:hover:bg-red-950/40 rounded text-red-600 dark:text-red-400 transition cursor-pointer"
+                title="Delete Action"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
           </div>
         );
       }
     }
-  ], [colVisibility, onEdit]);
+  ], [colVisibility, onEdit, canEdit, canRemove]);
 
   return (
     <div className="space-y-6 animate-fade-in relative">
@@ -744,7 +771,7 @@ export default function DataList({
             />
 
             {/* Add B2/B3 Button */}
-            {onAddNew && (
+            {canAdd && onAddNew && (
               <button
                 onClick={onAddNew}
                 className="px-3.5 py-1.5 bg-[#0f417a] hover:bg-[#1a5ba3] text-white font-bold text-xs rounded-xl shadow-xs transition flex items-center gap-1.5 cursor-pointer"

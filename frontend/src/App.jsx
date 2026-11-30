@@ -19,7 +19,6 @@ const OVODView = lazy(() => import('./modules/OVOD/OVOD'));
 const CapexView = lazy(() => import('./modules/Capex/Capex'));
 const EOfficeView = lazy(() => import('./modules/EOffice/EOffice'));
 const AttendanceView = lazy(() => import('./modules/Attendance/Attendance'));
-const CPGRAMSView = lazy(() => import('./modules/CPGRAMS/CPGRAMS'));
 const CabinetNotes = lazy(() => import('./modules/CabinetNotesMOPSW/CabinetNotesMOPSW'));
 const CabinetNotesOther = lazy(() => import('./modules/CabinetNotesOther/CabinetNotesOther'));
 const ParliamentaryIssues = lazy(() => import('./modules/ParliamentaryIssues/ParliamentaryIssues'));
@@ -29,11 +28,13 @@ const ConsultantAppointmentView = lazy(() => import('./modules/ConsultantAppoint
 const ProfileView = lazy(() => import('./modules/Profile/Profile'));
 const AuditParaView = lazy(() => import('./modules/AuditPara/AuditPara'));
 const VIPReferenceView = lazy(() => import('./modules/VIPReference/VIPReference'));
+const ForeignVisitView = lazy(() => import('./modules/ForeignVisit/ForeignVisit'));
 const MediaOutreachView = lazy(() => import('./modules/MediaOutreach/MediaOutreach'));
 const BillsPreConstitutionsView = lazy(() => import('./modules/BillsPreConstitutions/BillsPreConstitutions'));
 const ActsAndRulesView = lazy(() => import('./modules/ActsAndRules/ActsAndRules'));
 const GEMProcurementView = lazy(() => import('./modules/GEMProcurement/GEMProcurement'));
 const KPIDGLLView = lazy(() => import('./modules/KPIDGLL/KPIDGLL'));
+const KPIDGSView = lazy(() => import('./modules/KPIDGS/KPIDGS'));
 const CSLView = lazy(() => import('./modules/CSL/CSL'));
 const IMUView = lazy(() => import('./modules/IMU/IMU'));
 const SCIView = lazy(() => import('./modules/SCI/SCI'));
@@ -42,6 +43,7 @@ const UserMatrix = lazy(() => import('./modules/UserManagement/UserMatrix'));
 const FormBuilderView = lazy(() => import('./modules/FormBuilder/FormBuilder'));
 const MasterManagement = lazy(() => import("./modules/MasterManagement/pages/masterManagement"));
 const ContactUs = lazy(() => import('./modules/Contact/Contact'));
+const CourtCasesView = lazy(() => import('./modules/CourtCases/CourtCases'));
 
 // Major Ports Components
 import { PortsDashboardView, PortsEntryAccessView, PortsInputFormView, PortsReportsView } from './modules/MajorPorts/MajorPorts';
@@ -407,23 +409,38 @@ export default function App() {
               />
             } />
 
-            <Route path="projects/project/lumpsum-iwai" element={
-              <Projects
-                projects={projects}
-                onAddProject={handleAddProject}
-                onAddSubProject={handleAddSubProject}
-                triggerNotification={triggerNotification}
-              />
-            } />
-            <Route path="projects/lumpsum-iwai" element={
-              <Projects
-                projects={projects}
-                onAddProject={handleAddProject}
-                onAddSubProject={handleAddSubProject}
-                triggerNotification={triggerNotification}
-              />
-            } />
+{/* LumpSum IWAI */}
+<Route
+  path="projects/project/lumpsum-iwai-list"
+  element={<Projects onGoHome={() => navigate('/')} triggerNotification={triggerNotification} />}
+/>
 
+<Route
+  path="projects/project/lumpsum-iwai-input-form"
+  element={<Projects onGoHome={() => navigate('/')} triggerNotification={triggerNotification} />}
+/>
+
+{/* <Route
+  path="projects/project/lumpsum-iwai-dashboard"
+  element={<Projects onGoHome={() => navigate('/')} triggerNotification={triggerNotification} />}
+/> */}
+
+{/* <Route
+  path="projects/project/lumpsum-iwai-reports"
+  element={<Projects onGoHome={() => navigate('/')} triggerNotification={triggerNotification} />}
+/> */}
+  
+
+<Route
+  path="projects/lumpsum-iwai/reports"
+  element={
+    <Projects
+      onGoHome={() => navigate('/')}
+      triggerNotification={triggerNotification}
+    />
+  }
+/>
+            {/* Canonical drop-request route. All other spellings redirect here. */}
             <Route path="projects/project/view-drop-request" element={
               <Projects
                 projects={projects}
@@ -432,30 +449,9 @@ export default function App() {
                 triggerNotification={triggerNotification}
               />
             } />
-            <Route path="projects/project/drop-requests" element={
-              <Projects
-                projects={projects}
-                onAddProject={handleAddProject}
-                onAddSubProject={handleAddSubProject}
-                triggerNotification={triggerNotification}
-              />
-            } />
-            <Route path="projects/view-drop-request" element={
-              <Projects
-                projects={projects}
-                onAddProject={handleAddProject}
-                onAddSubProject={handleAddSubProject}
-                triggerNotification={triggerNotification}
-              />
-            } />
-            <Route path="projects/drop-requests" element={
-              <Projects
-                projects={projects}
-                onAddProject={handleAddProject}
-                onAddSubProject={handleAddSubProject}
-                triggerNotification={triggerNotification}
-              />
-            } />
+            <Route path="projects/project/drop-requests" element={<Navigate to="/projects/project/view-drop-request" replace />} />
+            <Route path="projects/view-drop-request" element={<Navigate to="/projects/project/view-drop-request" replace />} />
+            <Route path="projects/drop-requests" element={<Navigate to="/projects/project/view-drop-request" replace />} />
 
             <Route path="projects/project/reports" element={
               <Projects
@@ -526,7 +522,8 @@ export default function App() {
             <Route path="kpi/major-ports" element={<Navigate to="/kpi/major-ports/major-ports-input-form" replace />} />
             <Route path="kpi/major-ports/*" element={<Navigate to="/kpi/major-ports/major-ports-input-form" replace />} />
 
-            {/* KPI - DGLL, CSL, IMU, SCI */}
+            {/* KPI - DGS, DGLL, CSL, IMU, SCI */}
+            <Route path="kpi/dgs/*" element={<KPIDGSView triggerNotification={triggerNotification} />} />
             <Route path="kpi/dgll/*" element={<KPIDGLLView triggerNotification={triggerNotification} />} />
             <Route path="kpi/csl/*" element={<CSLView triggerNotification={triggerNotification} />} />
             <Route path="kpi/imu/*" element={<IMUView triggerNotification={triggerNotification} />} />
@@ -546,16 +543,16 @@ export default function App() {
             {/* Finance - Capex */}
             <Route path="finance/capex/*" element={<CapexView triggerNotification={triggerNotification} />} />
 
-            {/* Finance - NMP (National Monetization Plan) */}
+            {/* Finance - NMP (National Monetisation Pipeline) */}
             <Route path="finance/nmp/*" element={<NMPView triggerNotification={triggerNotification} />} />
 
             {/* Governance Routes */}
             <Route path="governance/e-office/*" element={<EOfficeView triggerNotification={triggerNotification} />} />
             <Route path="governance/attendance/*" element={<AttendanceView triggerNotification={triggerNotification} />} />
-            <Route path="governance/cpgrams" element={<CPGRAMSView />} />
             <Route path="governance/cabinet-notes/*" element={<CabinetNotes triggerNotification={triggerNotification} />} />
             <Route path="governance/cabinet-notes-other-ministry/*" element={<CabinetNotesOther triggerNotification={triggerNotification} />} />
             <Route path="governance/vip-reference/*" element={<VIPReferenceView triggerNotification={triggerNotification} />} />
+            <Route path="governance/foreign-visit/*" element={<ForeignVisitView triggerNotification={triggerNotification} />} />
             <Route path="governance/media-outreach/*" element={<MediaOutreachView triggerNotification={triggerNotification} />} />
             <Route path="governance/parliamentary-issue/*" element={<ParliamentaryIssues triggerNotification={triggerNotification} />} />
             <Route path="governance/parliamentary-issues/*" element={<ParliamentaryIssues triggerNotification={triggerNotification} />} />
@@ -563,7 +560,7 @@ export default function App() {
             <Route path="governance/gem-procurements/*" element={<GEMProcurementView triggerNotification={triggerNotification} />} />
 
             {/* Legal Routes */}
-            <Route path="legal/courtcases" element={<ActsAndRulesView triggerNotification={triggerNotification} />} />
+            <Route path="legal/court-cases/*" element={<CourtCasesView triggerNotification={triggerNotification} />} />
             <Route path="legal/acts-rules/*" element={<BillsPreConstitutionsView triggerNotification={triggerNotification} />} />
             <Route path="legal/acts-and-rules" element={<ActsAndRulesView triggerNotification={triggerNotification} />} />
 

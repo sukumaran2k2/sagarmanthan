@@ -1,8 +1,9 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import { ChevronLeft, FileSpreadsheet, Download, Search, Loader2, RefreshCw, X, TrendingUp, Copy } from 'lucide-react';
 import TablePagination from './TablePagination';
 import { exportGridToExcel, exportGridToPdf } from '../utils/exportGridReport';
+import { createNotifier, COMMON_TOASTS, toastError } from '../utils/notify';
 
 export default function ReportTable({
   title,
@@ -42,6 +43,32 @@ export default function ReportTable({
     if (rowData && rowData.length > 0) return rowData;
     return [];
   }, [viewData, rawData, rowData]);
+
+  const [activePinnedBottom, setActivePinnedBottom] = useState(pinnedBottomRowData);
+
+  useEffect(() => {
+    setActivePinnedBottom(pinnedBottomRowData);
+  }, [pinnedBottomRowData]);
+
+  const recalcPinnedFromVisibleRows = useCallback(() => {
+    const api = gridRef.current?.api;
+    if (!api || !pinnedBottomRowData || pinnedBottomRowData.length === 0) return;
+    const visibleRows = [];
+    api.forEachNodeAfterFilterAndSort((node) => { if (node.data) visibleRows.push(node.data); });
+    if (visibleRows.length === 0) { setActivePinnedBottom(undefined); return; }
+    if (visibleRows.length === effectiveData.length) { setActivePinnedBottom(pinnedBottomRowData); return; }
+
+    const template = pinnedBottomRowData[0];
+    const newTotal = {};
+    for (const key of Object.keys(template)) {
+      if (typeof template[key] === 'number') {
+        newTotal[key] = visibleRows.reduce((acc, row) => acc + (Number(row[key]) || 0), 0);
+      } else {
+        newTotal[key] = template[key];
+      }
+    }
+    setActivePinnedBottom([newTotal]);
+  }, [pinnedBottomRowData, effectiveData.length]);
 
   const effectiveInputCols = useMemo(() => {
     if (columns && columns.length > 0) return columns;
@@ -126,6 +153,10 @@ export default function ReportTable({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  useEffect(() => {
+    if (gridRef.current?.api) recalcPinnedFromVisibleRows();
+  }, [quickFilter, recalcPinnedFromVisibleRows]);
+
   // Ensure full width auto-fit whenever columns, data, or drilldown view changes
   useEffect(() => {
     if (gridRef.current?.api) {
@@ -169,10 +200,15 @@ export default function ReportTable({
   };
 
   const handlePageSizeChange = (newSize) => {
+    // The select is controlled by pageSize, and pageSize also feeds the grid's
+    // paginationPageSize option, so the state update has to happen whether or not the grid
+    // api is ready yet.
+    setPageSize(newSize);
     if (gridRef.current?.api) {
-      gridRef.current.api.paginationSetPageSize(newSize);
+      // AG Grid dropped api.paginationSetPageSize() in v32; page size is now a managed grid
+      // option. Setting it here applies the new size before paging back to the first page.
+      gridRef.current.api.setGridOption('paginationPageSize', newSize);
       gridRef.current.api.paginationGoToFirstPage();
-      setPageSize(newSize);
     }
   };
 
@@ -217,7 +253,7 @@ export default function ReportTable({
     const fileName = type === 'Excel'
       ? exportGridToExcel(options)
       : exportGridToPdf({ ...options, brand: brandColor });
-    triggerNotification?.(`Report exported successfully! (${fileName})`);
+    createNotifier(triggerNotification)(COMMON_TOASTS.excelExported(fileName, 'The report'));
   };
 
   const handleExport = (type) => {
@@ -225,13 +261,13 @@ export default function ReportTable({
       handleReportExport(type);
     } catch (err) {
       console.error("Export error caught safely:", err);
-      triggerNotification?.('An error occurred during export.');
+      createNotifier(triggerNotification)(toastError('Export Failed', 'The report could not be exported. Please try again.'));
     }
   };
 
   const handleCopy = () => {
     if (!gridRef.current?.api) {
-      triggerNotification?.('Grid is not ready for copy yet.', 'warning');
+      createNotifier(triggerNotification)(COMMON_TOASTS.tableNotReady('copy'));
       return;
     }
     let tsv = '';
@@ -251,11 +287,11 @@ export default function ReportTable({
 
     navigator.clipboard.writeText(tsv)
       .then(() => {
-        triggerNotification?.('Report copied to clipboard!', 'success');
+        createNotifier(triggerNotification)(COMMON_TOASTS.copySuccess(effectiveData.length, 'from the report'));
       })
       .catch((err) => {
         console.error('Copy failed', err);
-        triggerNotification?.('Failed to copy report data.', 'error');
+        createNotifier(triggerNotification)(COMMON_TOASTS.copyFailed());
       });
   };
 
@@ -493,7 +529,7 @@ export default function ReportTable({
             rowData={effectiveData}
             // No "No Rows To Show" (also announced to screen readers) while loading (QC CSR-49)
             suppressNoRowsOverlay={loading}
-            pinnedBottomRowData={pinnedBottomRowData}
+            pinnedBottomRowData={activePinnedBottom}
             columnDefs={effectiveColumns}
             defaultColDef={defaultColDef}
             pagination={pagination}
@@ -506,6 +542,7 @@ export default function ReportTable({
             animateRows={true}
             headerHeight={autoHeaderHeight ? undefined : 46}
             autoHeaderHeight={autoHeaderHeight}
+            onFilterChanged={recalcPinnedFromVisibleRows}
             onGridReady={(params) => {
               if (gridRef.current) gridRef.current.api = params.api;
               params.api.sizeColumnsToFit();

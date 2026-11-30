@@ -1,12 +1,13 @@
-import { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react';
+import { useState, useEffect, useRef, useLayoutEffect, useMemo, useCallback } from 'react';
 import { RefreshCw, TrendingUp, BarChart3, Layers, Clock } from 'lucide-react';
 import * as am5 from '@amcharts/amcharts5';
 import * as am5xy from '@amcharts/amcharts5/xy';
 import am5themes_Animated from '@amcharts/amcharts5/themes/Animated';
 import { fetchVIPReferenceDashboard } from '../api';
 import ChartExportMenu from '../../../components/ChartExportMenu';
+import TableExportMenu from '../../../components/TableExportMenu';
 import { chartColors, useIsDark } from '../../../utils/amCharts';
-import { MoreVertical, FileSpreadsheet, Printer } from 'lucide-react';
+import { useNotifier, COMMON_TOASTS } from '../../../utils/notify';
 
 function KpiCard({ label, value, subtext, icon: Icon, valueColorClass, iconWrapClass, subtextColorClass }) {
   return (
@@ -54,7 +55,7 @@ function StageDistributionChart({ data, onRootReady }) {
     series.data.setAll(sorted);
     chart.appear(600, 100);
     return () => { root.dispose(); onRootReady?.(null); };
-  }, [data, dark]);
+  }, [data, dark, onRootReady]);
   return <div ref={divRef} style={{ width: '100%', height: '100%', overflow: 'hidden' }} />;
 }
 
@@ -87,7 +88,7 @@ function WingWiseChart({ data, onRootReady }) {
     series.data.setAll(sorted);
     chart.appear(600, 100);
     return () => { root.dispose(); onRootReady?.(null); };
-  }, [data, dark]);
+  }, [data, dark, onRootReady]);
   return <div ref={divRef} style={{ width: '100%', height: '100%', overflow: 'hidden' }} />;
 }
 
@@ -96,109 +97,36 @@ function PendingDays({ days }) {
   return <span className={`font-bold text-xs ${cls}`}>{days}</span>;
 }
 
-function TableExportMenu({ headers, data, fileName = 'export', title = 'Report' }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const menuRef = useRef(null);
-
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (menuRef.current && !menuRef.current.contains(event.target)) setIsOpen(false);
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const handleExcel = () => {
-    setIsOpen(false);
-    if (!data?.length) return;
-    let csv = '\uFEFF' + headers.map((h) => `"${String(h).replace(/"/g, '""')}"`).join(',') + '\r\n';
-    data.forEach((row) => {
-      csv += Object.values(row).map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',') + '\r\n';
-    });
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${fileName}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  const handlePrint = () => {
-    setIsOpen(false);
-    if (!data?.length) return;
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-    const headHtml = headers.map((h) => `<th style="border:1px solid #cbd5e1;padding:8px 10px;text-align:left;background:#6366f1;color:#fff;font-size:11px;font-weight:bold;text-transform:uppercase;">${h}</th>`).join('');
-    const rowsHtml = data.map((row, i) => {
-      const bg = i % 2 === 0 ? '#ffffff' : '#f8fafc';
-      const cells = Object.values(row).map((v) => `<td style="border:1px solid #e2e8f0;padding:6px 8px;font-size:11px;">${String(v ?? '')}</td>`).join('');
-      return `<tr style="background:${bg};">${cells}</tr>`;
-    }).join('');
-    printWindow.document.write(`
-      <!DOCTYPE html><html><head><title>${title}</title>
-      <style>body{font-family:-apple-system,sans-serif;color:#1e293b;padding:24px}h1{font-size:16px;color:#6366f1;margin-bottom:4px;font-weight:800;text-transform:uppercase}p{font-size:11px;color:#64748b;margin-top:0;margin-bottom:16px}table{width:100%;border-collapse:collapse;margin-top:12px}@media print{body{padding:0}}</style>
-      </head><body><h1>${title}</h1><p>Generated on: ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
-      <table><thead><tr>${headHtml}</tr></thead><tbody>${rowsHtml}</tbody></table>
-      <script>window.onload=function(){setTimeout(function(){window.print();},300);}</script>
-      </body></html>
-    `);
-    printWindow.document.close();
-  };
-
-  return (
-    <div className="relative inline-block" ref={menuRef}>
-      <button
-        type="button"
-        onClick={() => setIsOpen((v) => !v)}
-        title="Export options"
-        className="flex items-center justify-center w-8 h-8 rounded-lg bg-transparent border-none text-white/90 hover:bg-white/10 transition cursor-pointer"
-      >
-        <MoreVertical className="h-4 w-4" />
-      </button>
-      {isOpen && (
-        <div className="absolute right-0 top-full mt-1.5 w-52 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden">
-          <button
-            type="button"
-            onClick={handleExcel}
-            className="flex items-center gap-2.5 w-full px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer border-none bg-transparent text-left"
-          >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            <span>CSV (Excel)</span>
-          </button>
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="flex items-center gap-2.5 w-full px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer border-none bg-transparent text-left border-t border-slate-100 dark:border-slate-800"
-          >
-            <Printer className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-            <span>Print / PDF</span>
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default function VIPReferenceDashboard() {
+export default function VIPReferenceDashboard({ triggerNotification }) {
+  const notify = useNotifier(triggerNotification);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [distChartRoot, setDistChartRoot] = useState(null);
   const [wingChartRoot, setWingChartRoot] = useState(null);
 
+  // No setState in the body: loading already starts true, so the first run has nothing to set
+  // up front. Keeping it out means the effect does not trigger a second render on mount.
+  const runLoad = useCallback(() => {
+    let cancelled = false;
+    fetchVIPReferenceDashboard()
+      .then((res) => { if (!cancelled) setData(res.data); })
+      .catch(() => {
+        if (cancelled) return;
+        setError('Failed to load dashboard data.');
+        notify(COMMON_TOASTS.loadFailed('The VIP Reference dashboard'));
+      })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [notify]);
+
+  useEffect(() => runLoad(), [runLoad]);
+
   const load = () => {
     setLoading(true);
     setError(null);
-    fetchVIPReferenceDashboard()
-      .then((res) => setData(res.data))
-      .catch(() => setError('Failed to load dashboard data.'))
-      .finally(() => setLoading(false));
+    runLoad();
   };
-
-  useEffect(() => { load(); }, []);
 
   const { kpi, lastDataUpdate, heatMap = [], wingWise = [], longPending = [] } = data || {};
   const distData = useMemo(() => heatMap.filter((s) => s.stage_id !== 6), [heatMap]);
@@ -216,21 +144,22 @@ export default function VIPReferenceDashboard() {
     </div>
   );
 
-  const heatMapExportData = heatMap.map((row) => ({
-    Stage: row.stage_name,
-    Count: row.note_count,
-    'Avg days': row.note_count ? row.avg_days : '—',
-    'Max days': row.note_count ? row.max_days : '—',
-  }));
+  // The shared TableExportMenu takes rows as arrays, in the same order as its headers
+  const heatMapExportRows = heatMap.map((row) => [
+    row.stage_name,
+    row.note_count,
+    row.note_count ? row.avg_days : '—',
+    row.note_count ? row.max_days : '—',
+  ]);
 
-  const longPendingExportData = longPending.map((row, i) => ({
-    'S.No': i + 1,
-    Subject: row.subject,
-    Wing: row.wing_name,
-    'Current stage': row.current_stage,
-    'Last Updated': row.updated_date ? new Date(row.updated_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—',
-    Days: row.pending_days,
-  }));
+  const longPendingExportRows = longPending.map((row, i) => [
+    i + 1,
+    row.subject,
+    row.wing_name,
+    row.current_stage,
+    row.updated_date ? new Date(row.updated_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—',
+    row.pending_days,
+  ]);
 
   return (
     <div className="space-y-3 sm:space-y-4 md:space-y-5 bg-gradient-to-br from-indigo-50 via-white to-purple-50 dark:from-indigo-950/25 dark:via-slate-950 dark:to-purple-950/20 rounded-xl sm:rounded-2xl md:rounded-3xl p-3 sm:p-4 md:p-6">
@@ -289,14 +218,14 @@ export default function VIPReferenceDashboard() {
             </h3>
             <TableExportMenu
               headers={['Stage', 'Count', 'Avg days', 'Max days']}
-              data={heatMapExportData}
+              rows={heatMapExportRows}
               fileName="vip_reference_stage_heat_map"
               title="VIP Reference Stage-wise Heat Map"
             />
           </div>
-          <div className="overflow-hidden flex-1 p-2 sm:p-3">
+          <div className="flex-1 p-2 sm:p-3 overflow-auto">
             <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800">
-            <table className="w-full text-[10px] sm:text-[11px] border-collapse">
+            <table className="w-full min-w-[420px] text-[10px] sm:text-[11px] border-collapse">
               <thead>
                 <tr className="bg-[#4f46e5] text-white relative z-10">
                   {['Stage','Count','Avg days','Max days'].map((h) => (
@@ -359,7 +288,7 @@ export default function VIPReferenceDashboard() {
             </h3>
             <TableExportMenu
               headers={['S.No', 'Subject', 'Wing', 'Current stage', 'Last Updated', 'Days']}
-              data={longPendingExportData}
+              rows={longPendingExportRows}
               fileName="long_pending_vip_references"
               title="Long Pending VIP References (Top 10)"
             />
@@ -367,7 +296,7 @@ export default function VIPReferenceDashboard() {
           <div className="flex-1 p-3 overflow-hidden flex flex-col">
             <div className="overflow-auto flex-1">
             <div className="rounded-xl border border-slate-200 dark:border-slate-800">
-            <table className="w-full text-[11px] border-separate border-spacing-0 [&_thead_tr:first-child_th:first-child]:rounded-tl-xl [&_thead_tr:first-child_th:last-child]:rounded-tr-xl [&_tbody_tr:last-child_td:first-child]:rounded-bl-xl [&_tbody_tr:last-child_td:last-child]:rounded-br-xl">
+            <table className="w-full min-w-[640px] text-[11px] border-separate border-spacing-0 [&_thead_tr:first-child_th:first-child]:rounded-tl-xl [&_thead_tr:first-child_th:last-child]:rounded-tr-xl [&_tbody_tr:last-child_td:first-child]:rounded-bl-xl [&_tbody_tr:last-child_td:last-child]:rounded-br-xl">
               <thead className="sticky top-0 z-20">
                 <tr className="bg-[#4f46e5] text-white relative z-10">
                   {['S.No','Subject','Wing','Current stage','Last Updated','Days'].map((h) => (
