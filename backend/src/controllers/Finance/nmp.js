@@ -7,7 +7,7 @@ function actingUserId(req) {
 }
 
 function actingOrgId(req) {
-  const id = Number(req.user?.organisationId ?? req.user?.organisation_id ?? req.body?.organisation_id);
+  const id = Number(req.user?.organisationId ?? req.user?.organisation_id);
   return Number.isInteger(id) && id > 0 ? id : 0;
 }
 
@@ -52,8 +52,8 @@ const ALL_ACCESS_ROLE_IDS = [1, 2, 3, 4, 5, 8];
 // Looks up the logged-in user's role and organisation.
 // Token first, URL param only as a fallback. Returns null if not found.
 async function getUserRoleOrg(conn, req) {
-  const userId = actingUserId(req) || Number(req.params.userId);
-  if (!Number.isInteger(userId) || userId <= 0) return null;
+  const userId = actingUserId(req);          // token only
+  if (!userId) return null;
 
   const r = await conn.request()
     .input('userID', sql.Int, userId)
@@ -303,7 +303,128 @@ async function getFutureLandList(req, res) {
     res.status(500).json({ message: "Failed to fetch future land list." });
   }
 }
+const FORM_TABLES = {
+  'land-abstract': { table: 'tbl_land_abstract', idCol: 'land_abstract_id' },
+  'past-land':     { table: 'tbl_nmp_past',      idCol: 'nmp_past_id' },
+  'future-land':   { table: 'tbl_nmp',           idCol: 'nmp_id' },
+};
+const NUMERIC_FIELDS = [
+  'area_acres', 'upfront_premium', 'annual_base_lease_rental', 'lease_tenure',
+  'escalation_rate', 'frequency_of_escalation', 'npv_lease_rental',
+  'estimated_private_investment', 'total_monetization_value', 'lease_rental_received',
+];
+const LAND_ABSTRACT_FIELDS = [
+  'total_land_held', 'cat_A_acres', 'cat_B_acres', 'cat_C_acres', 'cat_D_acres', 'cat_E_acres',
+  'cat_F_acres', 'cat_G_acres', 'cat_H_acres', 'cat_I_acres', 'cat_J_acres', 'cat_K_acres',
+  'cat_L_acres', 'cat_M_acres', 'unlock_rationalisation_acres', 'unlock_reclamation_acres',
+  'unlock_salt_land_acres', 'unlock_state_govt_acres', 'unlock_marshy_acres',
+];
+const DATE_FIELDS = [
+  ...['nit', 'agreement', 'construction', 'allotment'].flatMap((p) =>
+    [`${p}_original`, `${p}_actual`, `${p}_revised`, `${p}_revised_2`, `${p}_revised_3`]),
+  'lease_expiration_date',
+];
+const MAX_LEN = { parcel_detail: 256, industry_name: 256, lessee_name: 100, remarks: 256,
+                  other_purpose: 256, other_sector: 256, other_agency: 256 };
 
+const SOR_REQUIRED = [
+  ['sor_from', 'Period of SoR From'],
+  ['sor_to', 'Period of SoR To'],
+  ['annual_base_lease_rental', 'Annual Base Lease Rental'],
+  ['escalation_rate', 'Escalation Rate'],
+  ['frequency_of_escalation', 'Frequency of Escalation'],
+  ['lease_tenure', 'Lease Tenure'],
+  ['npv', 'NPV of Lease Rentals'],
+];
+
+const isBlank = (v) => v === '' || v == null || String(v).trim() === '';
+const isBadNum = (v) => !isBlank(v) && (!Number.isFinite(Number(v)) || Number(v) < 0);
+
+function validateNmpBody(b) {
+  const errors = [];
+  const ft = b.form_type;
+  if (!FORM_TABLES[ft]) return ['form_type must be land-abstract, past-land or future-land.'];
+
+  // Land abstract: the form enforces no required fields, so only check numbers
+  if (ft === 'land-abstract') {
+    for (const k of LAND_ABSTRACT_FIELDS) if (isBadNum(b[k])) errors.push(`${k} must be a number >= 0.`);
+    return errors;
+  }
+
+  const isFuture = ft === 'future-land';
+  const need = (key, label) => { if (isBlank(b[key])) errors.push(`${label} is required.`); };
+
+  // ── Stage 1: Basic details (past and future) ──
+  need('parcel_detail', 'Parcel Detail');
+  need('area_acres', 'Area (Acres)');
+  need('industry_name', 'Industry/commercial activities');
+  need('purpose', 'Purpose');
+  need('sector', 'Sector');
+  need('lease_status', 'Lease Status');
+  need('mode_of_allotment', 'Mode of Allotment');
+  need('status', 'Land Allotment Status');
+  need('allotment_original', 'Date of Allotment of Land (Original Target Date)');
+  if (isBlank(b.year_of_allotment) && isBlank(b.target_yr_monetisation)) {
+    errors.push('Year of Allotment is required.');
+  }
+  if (Number(b.purpose) === 4) need('other_purpose', 'Other Purpose');
+  if (Number(b.sector) === 11) need('other_sector', 'Other Sector');
+
+  // ── Stage 2: Lessee details (lessee fields mandatory for past land only) ──
+  if (!isFuture) {
+    need('lessee_name', 'Lessee Name');
+    need('type_of_lessee', 'Type of Lessee');
+    need('lease_expiration_date', 'Date of Lease Expiration');
+  }
+  if (Number(b.type_of_lessee) === 5) need('other_agency', 'Other Lessee Type');
+
+  // ── Stage 3: Financials + SoR rows ──
+  need('upfront_premium', 'Upfront Premium [A]');
+  need('estimated_private_investment', 'Investment by Private Player [C]');
+
+  if (!Array.isArray(b.sor_rows) || b.sor_rows.length === 0) {
+    errors.push('Add at least one SoR row.');
+  } else {
+    b.sor_rows.forEach((r, i) => {
+      const missing = SOR_REQUIRED.filter(([k]) => isBlank(r?.[k])).map(([, l]) => l);
+      if (missing.length) errors.push(`SoR row ${i + 1}: ${missing.join(', ')} required.`);
+      for (const k of ['annual_base_lease_rental', 'escalation_rate', 'frequency_of_escalation', 'lease_tenure', 'npv']) {
+        if (isBadNum(r?.[k])) errors.push(`SoR row ${i + 1}: ${k} must be a number >= 0.`);
+      }
+      const f = dateOrNull(r?.sor_from), t = dateOrNull(r?.sor_to);
+      if (!isBlank(r?.sor_from) && !f) errors.push(`SoR row ${i + 1}: From date is invalid.`);
+      if (!isBlank(r?.sor_to) && !t) errors.push(`SoR row ${i + 1}: To date is invalid.`);
+      if (f && t && t < f) errors.push(`SoR row ${i + 1}: To date cannot be before From date.`);
+    });
+  }
+
+  // ── Safety checks the form doesn't need but the API does ──
+  for (const k of NUMERIC_FIELDS) if (isBadNum(b[k])) errors.push(`${k} must be a number >= 0.`);
+  for (const k of DATE_FIELDS) if (!isBlank(b[k]) && !dateOrNull(b[k])) errors.push(`${k} is not a valid date.`);
+  for (const [k, max] of Object.entries(MAX_LEN)) {
+    if (b[k] != null && String(b[k]).length > max) errors.push(`${k} exceeds ${max} characters.`);
+  }
+
+  return errors;
+}
+
+// Returns { row } if the caller may use this row, else { status }.
+async function getOwnedRow(conn, req, formType, id) {
+  const cfg = FORM_TABLES[formType] || FORM_TABLES['future-land'];
+  const user = await getUserRoleOrg(conn, req);
+  if (!user) return { status: 401 };
+
+  const r = await conn.request()
+    .input('id', sql.Int, id)
+    .query(`SELECT * FROM ${cfg.table} WHERE ${cfg.idCol} = @id`);
+  const row = r.recordset[0];
+  if (!row) return { status: 404 };
+
+  const allAccess = ALL_ACCESS_ROLE_IDS.includes(user.role_id);
+  if (!allAccess && row.organisation_id !== user.organisation_id) return { status: 404 };
+
+  return { row };
+}
 
 async function getNmpById(req, res) {
   try {
@@ -314,6 +435,8 @@ async function getNmpById(req, res) {
     if (!id) {
       return res.status(400).json({ message: "Invalid entry id." });
     }
+    const own = await getOwnedRow(conn, req, formType, id);
+   if (own.status) return res.status(own.status).json({ message: "NMP entry not found." });
 
     // ── Past land ────────────────────────────────────────────────────────────
     if (formType === 'past-land') {
@@ -501,6 +624,9 @@ async function createNmpEntry(req, res) {
     const userId = actingUserId(req);
     const orgId = actingOrgId(req);
     const b = req.body;
+    const errors = validateNmpBody(b);
+    if (errors.length) return res.status(400).json({ message: "Validation failed.", errors });
+    
     const formType = b.form_type;
     const conn = await pool;
     const request = conn.request();
@@ -763,8 +889,10 @@ async function replaceSorRows(conn, { uniqueId, orgId, userId, rows }) {
   await tx.begin();
   try {
     await new sql.Request(tx)
-      .input("uid", sql.NVarChar(100), uniqueId)
-      .query(`DELETE FROM tbl_lease_rental_details_past WHERE sub_unique_nmp_id = @uid`);
+  .input("uid", sql.NVarChar(100), uniqueId)
+  .input("org", sql.Int, orgId)
+  .query(`DELETE FROM tbl_lease_rental_details_past
+          WHERE sub_unique_nmp_id = @uid AND organisation_id = @org`);
 
     for (const r of rows || []) {
       await new sql.Request(tx)
@@ -796,19 +924,36 @@ async function replaceSorRows(conn, { uniqueId, orgId, userId, rows }) {
   }
 }
 // ── Update ───────────────────────────────────────────────────────────────────
-
+async function nextFutureUniqueId(conn, orgId) {
+  const prefix = 'FNMP' + String(orgId).padStart(2, '0');
+  const r = await conn.request()
+    .input('org', sql.Int, orgId)
+    .input('like', sql.NVarChar(100), `${prefix}%`)
+    .query(`SELECT unique_nmp_id FROM tbl_nmp WHERE organisation_id = @org AND unique_nmp_id LIKE @like`);
+  let max = 0;
+  for (const { unique_nmp_id } of r.recordset) {
+    const n = parseInt(String(unique_nmp_id).slice(prefix.length), 10);
+    if (!Number.isNaN(n) && n > max) max = n;
+  }
+  return prefix + String(max + 1).padStart(2, '0');
+}
 async function updateNmpEntry(req, res) {
   try {
     const userId = actingUserId(req);
     const b = req.body;
-    const formType = b.form_type;
+    const formType = FORM_TABLES[b.form_type] ? b.form_type : 'future-land';
     if (!b.id) return res.status(400).json({ message: "Missing entry id." });
+    const errors = validateNmpBody({ ...b, form_type: formType });
+    if (errors.length) return res.status(400).json({ message: "Validation failed.", errors });
 
     const conn = await pool;
+    const own = await getOwnedRow(conn, req, formType, Number(b.id));
+    if (own.status) return res.status(own.status).json({ message: "NMP entry not found." });
+    const existing = own.row;
     const request = conn.request();
 
     if (formType === 'land-abstract') {
-      request.input("land_abstract_id", b.id);
+      request.input("land_abstract_id", sql.Int, existing.land_abstract_id);
       request.input("total_land_by_pa", numOrZero(b.total_land_held));
       request.input("port_operation", numOrZero(b.cat_A_acres));
       request.input("connectivity", numOrZero(b.cat_B_acres));
@@ -851,178 +996,185 @@ async function updateNmpEntry(req, res) {
       `);
 
     } else if (formType === 'past-land') {
-  request.input("nmp_past_id", sql.Int, b.id);
-  request.input("parcel_details", sql.NVarChar(256), nullIfEmpty(b.parcel_detail));
-  request.input("area", sql.Decimal(18, 2), numOrZero(b.area_acres));
-  request.input("name_of_industry", sql.NVarChar(256), nullIfEmpty(b.industry_name));
-  request.input("lease_status", sql.Int, intOrNull(b.lease_status));
-  request.input("purpose", sql.Int, intOrNull(b.purpose));
-  request.input("sector", sql.Int, intOrNull(b.sector));
-  request.input("mode_of_allotment", sql.Int, intOrNull(b.mode_of_allotment));
-  request.input("status", sql.Int, intOrNull(b.status));
-  request.input("type_of_agency", sql.Int, intOrNull(b.type_of_lessee));
-  request.input("target_year", sql.NVarChar(100), nullIfEmpty(b.year_of_allotment));
-  request.input("upfront_premium", sql.Decimal(18, 2), numOrZero(b.upfront_premium));
-  request.input("npv_lease_rental", sql.Decimal(18, 2), numOrZero(b.npv_lease_rental));
-  request.input("extimated_private_investment", sql.Decimal(18, 2), numOrZero(b.estimated_private_investment));
-  request.input("total_monetization_value", sql.Decimal(18, 2), numOrZero(b.total_monetization_value));
-  request.input("lease_rental_received", sql.Decimal(18, 2), numOrZero(b.lease_rental_received));
-  request.input("agency_name", sql.NVarChar(100), nullIfEmpty(b.lessee_name));
-  request.input("target_nit_date", sql.Date, dateOrNull(b.nit_original));
-  request.input("actual_nit_date", sql.Date, dateOrNull(b.nit_actual));
-  request.input("nit_reversed_date", sql.Date, dateOrNull(b.nit_revised));
-  request.input("nit_reversed_date_1", sql.Date, dateOrNull(b.nit_revised_2));
-  request.input("nit_reversed_date_2", sql.Date, dateOrNull(b.nit_revised_3));
-  request.input("target_agreement_date", sql.Date, dateOrNull(b.agreement_original));
-  request.input("actual_agreement_date", sql.Date, dateOrNull(b.agreement_actual));
-  request.input("agreement_revised_date", sql.Date, dateOrNull(b.agreement_revised));
-  request.input("agreement_revised_date_1", sql.Date, dateOrNull(b.agreement_revised_2));
-  request.input("agreement_revised_date_2", sql.Date, dateOrNull(b.agreement_revised_3));
-  request.input("target_completion_date", sql.Date, dateOrNull(b.construction_original));
-  request.input("actual_completion_date", sql.Date, dateOrNull(b.construction_actual));
-  request.input("completion_revised_date", sql.Date, dateOrNull(b.construction_revised));
-  request.input("completion_revised_date_1", sql.Date, dateOrNull(b.construction_revised_2));
-  request.input("completion_revised_date_2", sql.Date, dateOrNull(b.construction_revised_3));
+      request.input("nmp_past_id", sql.Int, existing.nmp_past_id);
+      request.input("parcel_details", sql.NVarChar(256), nullIfEmpty(b.parcel_detail));
+      request.input("area", sql.Decimal(18, 2), numOrZero(b.area_acres));
+      request.input("name_of_industry", sql.NVarChar(256), nullIfEmpty(b.industry_name));
+      request.input("lease_status", sql.Int, intOrNull(b.lease_status));
+      request.input("purpose", sql.Int, intOrNull(b.purpose));
+      request.input("sector", sql.Int, intOrNull(b.sector));
+      request.input("mode_of_allotment", sql.Int, intOrNull(b.mode_of_allotment));
+      request.input("status", sql.Int, intOrNull(b.status));
+      request.input("type_of_agency", sql.Int, intOrNull(b.type_of_lessee));
+      request.input("target_year", sql.NVarChar(100), nullIfEmpty(b.year_of_allotment));
+      request.input("upfront_premium", sql.Decimal(18, 2), numOrZero(b.upfront_premium));
+      request.input("npv_lease_rental", sql.Decimal(18, 2), numOrZero(b.npv_lease_rental));
+      request.input("extimated_private_investment", sql.Decimal(18, 2), numOrZero(b.estimated_private_investment));
+      request.input("total_monetization_value", sql.Decimal(18, 2), numOrZero(b.total_monetization_value));
+      request.input("lease_rental_received", sql.Decimal(18, 2), numOrZero(b.lease_rental_received));
+      request.input("agency_name", sql.NVarChar(100), nullIfEmpty(b.lessee_name));
 
-request.input("allotment_target_date", sql.Date, dateOrNull(b.allotment_original));
-request.input("actual_allotment_date", sql.Date, dateOrNull(b.allotment_actual));
-request.input("allotment_revised_date", sql.Date, dateOrNull(b.allotment_revised));
-request.input("allotment_revised_date_1", sql.Date, dateOrNull(b.allotment_revised_2));
-request.input("allotment_revised_date_2", sql.Date, dateOrNull(b.allotment_revised_3))
+      request.input("target_nit_date", sql.Date, dateOrNull(b.nit_original));
+      request.input("actual_nit_date", sql.Date, dateOrNull(b.nit_actual));
+      request.input("nit_reversed_date", sql.Date, dateOrNull(b.nit_revised));
+      request.input("nit_reversed_date_1", sql.Date, dateOrNull(b.nit_revised_2));
+      request.input("nit_reversed_date_2", sql.Date, dateOrNull(b.nit_revised_3));
 
-  request.input("lease_expiration_date", sql.Date, dateOrNull(b.lease_expiration_date));
-  request.input("remarks", sql.NVarChar(256), nullIfEmpty(b.remarks));
-  request.input("other_purpose", sql.NVarChar(256), nullIfEmpty(b.other_purpose));
-  request.input("other_sector",  sql.NVarChar(256), nullIfEmpty(b.other_sector));
-  request.input("other_agency",  sql.NVarChar(256), nullIfEmpty(b.other_agency));
-  request.input("updated_by", sql.Int, userId);
+      request.input("target_agreement_date", sql.Date, dateOrNull(b.agreement_original));
+      request.input("actual_agreement_date", sql.Date, dateOrNull(b.agreement_actual));
+      request.input("agreement_revised_date", sql.Date, dateOrNull(b.agreement_revised));
+      request.input("agreement_revised_date_1", sql.Date, dateOrNull(b.agreement_revised_2));
+      request.input("agreement_revised_date_2", sql.Date, dateOrNull(b.agreement_revised_3));
 
-  await request.query(`
-    UPDATE tbl_nmp_past SET
-      parcel_details = @parcel_details, area = @area, lease_status = @lease_status,
-      purpose = @purpose, sector = @sector, name_of_industry = @name_of_industry,
-      mode_of_allotment = @mode_of_allotment, status = @status, target_year = @target_year,
-      upfront_premium = @upfront_premium, npv_lease_rental = @npv_lease_rental,
-      extimated_private_investment = @extimated_private_investment,
-      total_monetization_value = @total_monetization_value,
-      lease_rental_received = @lease_rental_received,
-      agency_name = @agency_name, type_of_agency = @type_of_agency,
-      target_nit_date = @target_nit_date, actual_nit_date = @actual_nit_date,
-      nit_reversed_date = @nit_reversed_date, nit_reversed_date_1 = @nit_reversed_date_1, nit_reversed_date_2 = @nit_reversed_date_2,
-      target_agreement_date = @target_agreement_date, actual_agreement_date = @actual_agreement_date,
-      agreement_revised_date = @agreement_revised_date, agreement_revised_date_1 = @agreement_revised_date_1, agreement_revised_date_2 = @agreement_revised_date_2,
-      target_completion_date = @target_completion_date, actual_completion_date = @actual_completion_date,
-      completion_revised_date = @completion_revised_date, completion_revised_date_1 = @completion_revised_date_1, completion_revised_date_2 = @completion_revised_date_2,
-      allotment_target_date = @allotment_target_date, actual_allotment_date = @actual_allotment_date, allotment_revised_date = @allotment_revised_date, allotment_revised_date_1 = @allotment_revised_date_1, allotment_revised_date_2 = @allotment_revised_date_2,
-      lease_expiration_date = @lease_expiration_date,
-      remarks = @remarks, other_purpose = @other_purpose, other_sector = @other_sector, other_agency = @other_agency, updated_date = GETDATE(), updated_by = @updated_by
-    WHERE nmp_past_id = @nmp_past_id
-  `);
+      request.input("target_completion_date", sql.Date, dateOrNull(b.construction_original));
+      request.input("actual_completion_date", sql.Date, dateOrNull(b.construction_actual));
+      request.input("completion_revised_date", sql.Date, dateOrNull(b.construction_revised));
+      request.input("completion_revised_date_1", sql.Date, dateOrNull(b.construction_revised_2));
+      request.input("completion_revised_date_2", sql.Date, dateOrNull(b.construction_revised_3));
 
-  await replaceSorRows(conn, {
-    uniqueId: b.unique_nmp_id,
-    orgId: Number(b.organisation_id) || actingOrgId(req),
-    userId,
-    rows: b.sor_rows,
-  });
+      request.input("allotment_target_date", sql.Date, dateOrNull(b.allotment_original));
+      request.input("actual_allotment_date", sql.Date, dateOrNull(b.allotment_actual));
+      request.input("allotment_revised_date", sql.Date, dateOrNull(b.allotment_revised));
+      request.input("allotment_revised_date_1", sql.Date, dateOrNull(b.allotment_revised_2));
+      request.input("allotment_revised_date_2", sql.Date, dateOrNull(b.allotment_revised_3));
 
-} else {
-  // future-land → tbl_nmp
-  request.input("nmp_id", sql.Int, b.id);
-  request.input("parcel_details", sql.NVarChar(256), nullIfEmpty(b.parcel_detail) || '');
-  request.input("area", sql.NVarChar(100), String(nullIfEmpty(b.area_acres) || '0'));
-  request.input("lease_status", sql.Int, intOrNull(b.lease_status));
-  request.input("purpose", sql.Int, intOrNull(b.purpose));
-  request.input("other_purpose", sql.NVarChar(256), nullIfEmpty(b.other_purpose));
-  request.input("sector", sql.Int, intOrNull(b.sector));
-  request.input("other_sector", sql.NVarChar(256), nullIfEmpty(b.other_sector));
-  request.input("name_of_industry", sql.NVarChar(256), nullIfEmpty(b.industry_name) || '');
-  request.input("mode_of_allotment", sql.Int, intOrNull(b.mode_of_allotment));
-  request.input("status", sql.Int, intOrNull(b.status));
-  request.input("target_year", sql.NVarChar(100), nullIfEmpty(b.target_yr_monetisation) || '');
-  request.input("upfront_premium", sql.Float, numOrZero(b.upfront_premium));
-  request.input("annual_rental", sql.Float, numOrZero(b.annual_base_lease_rental));
-  request.input("lease_tenure", sql.Float, numOrZero(b.lease_tenure));
-  request.input("escalation_rate", sql.Float, numOrZero(b.escalation_rate));
-  request.input("frequency_of_escalation", sql.Float, numOrZero(b.frequency_of_escalation));
-  request.input("npv_lease_rental", sql.Float, numOrZero(b.npv_lease_rental));
-  request.input("extimated_private_investment", sql.Float, numOrZero(b.estimated_private_investment));
-  request.input("total_monetization_value", sql.Float, numOrZero(b.total_monetization_value));
-  request.input("lease_rental_received", sql.Float, numOrZero(b.lease_rental_received));
-  request.input("agency_name", sql.NVarChar(100), nullIfEmpty(b.lessee_name) || '');
-  request.input("type_of_agency", sql.Int, intOrNull(b.type_of_lessee));
-  request.input("other_agency", sql.NVarChar(256), nullIfEmpty(b.other_agency));
+      request.input("lease_expiration_date", sql.Date, dateOrNull(b.lease_expiration_date));
+      request.input("remarks", sql.NVarChar(256), nullIfEmpty(b.remarks));
+      request.input("other_purpose", sql.NVarChar(256), nullIfEmpty(b.other_purpose));
+      request.input("other_sector", sql.NVarChar(256), nullIfEmpty(b.other_sector));
+      request.input("other_agency", sql.NVarChar(256), nullIfEmpty(b.other_agency));
+      request.input("updated_by", sql.Int, userId);
 
-    // Allotment
-  request.input("allotment_target_date", sql.Date, dateOrNull(b.allotment_original));
-  request.input("actual_allotment_date", sql.Date, dateOrNull(b.allotment_actual));
-  request.input("allotment_revised_date", sql.Date, dateOrNull(b.allotment_revised));
-  request.input("allotment_revised_date_1", sql.Date, dateOrNull(b.allotment_revised_2));
-  request.input("allotment_revised_date_2", sql.Date, dateOrNull(b.allotment_revised_3));
-  request.input("lease_expiration_date", sql.Date, dateOrNull(b.lease_expiration_date));
+      await request.query(`
+        UPDATE tbl_nmp_past SET
+          parcel_details = @parcel_details, area = @area, lease_status = @lease_status,
+          purpose = @purpose, sector = @sector, name_of_industry = @name_of_industry,
+          mode_of_allotment = @mode_of_allotment, status = @status, target_year = @target_year,
+          upfront_premium = @upfront_premium, npv_lease_rental = @npv_lease_rental,
+          extimated_private_investment = @extimated_private_investment,
+          total_monetization_value = @total_monetization_value,
+          lease_rental_received = @lease_rental_received,
+          agency_name = @agency_name, type_of_agency = @type_of_agency,
+          target_nit_date = @target_nit_date, actual_nit_date = @actual_nit_date,
+          nit_reversed_date = @nit_reversed_date, nit_reversed_date_1 = @nit_reversed_date_1, nit_reversed_date_2 = @nit_reversed_date_2,
+          target_agreement_date = @target_agreement_date, actual_agreement_date = @actual_agreement_date,
+          agreement_revised_date = @agreement_revised_date, agreement_revised_date_1 = @agreement_revised_date_1, agreement_revised_date_2 = @agreement_revised_date_2,
+          target_completion_date = @target_completion_date, actual_completion_date = @actual_completion_date,
+          completion_revised_date = @completion_revised_date, completion_revised_date_1 = @completion_revised_date_1, completion_revised_date_2 = @completion_revised_date_2,
+          allotment_target_date = @allotment_target_date, actual_allotment_date = @actual_allotment_date,
+          allotment_revised_date = @allotment_revised_date, allotment_revised_date_1 = @allotment_revised_date_1, allotment_revised_date_2 = @allotment_revised_date_2,
+          lease_expiration_date = @lease_expiration_date,
+          remarks = @remarks, other_purpose = @other_purpose, other_sector = @other_sector, other_agency = @other_agency,
+          updated_date = GETDATE(), updated_by = @updated_by
+        WHERE nmp_past_id = @nmp_past_id
+      `);
+      if (Array.isArray(b.sor_rows))
+      await replaceSorRows(conn, {
+        uniqueId: existing.unique_nmp_id,
+        orgId: existing.organisation_id,
+        userId,
+        rows: b.sor_rows,
+      });
 
-  // NIT
-  request.input("nit_target_date", sql.Date, dateOrNull(b.nit_original));
-  request.input("actual_nit_date", sql.Date, dateOrNull(b.nit_actual));
-  request.input("revised_nit_date", sql.Date, dateOrNull(b.nit_revised));
-  request.input("revised_nit_date_1", sql.Date, dateOrNull(b.nit_revised_2));
-  request.input("revised_nit_date_2", sql.Date, dateOrNull(b.nit_revised_3));
+    } else {
+      // future-land → tbl_nmp
+      request.input("nmp_id", sql.Int, existing.nmp_id);
+      request.input("parcel_details", sql.NVarChar(256), nullIfEmpty(b.parcel_detail) || '');
+      request.input("area", sql.NVarChar(100), String(nullIfEmpty(b.area_acres) || '0'));
+      request.input("lease_status", sql.Int, intOrNull(b.lease_status));
+      request.input("purpose", sql.Int, intOrNull(b.purpose));
+      request.input("other_purpose", sql.NVarChar(256), nullIfEmpty(b.other_purpose));
+      request.input("sector", sql.Int, intOrNull(b.sector));
+      request.input("other_sector", sql.NVarChar(256), nullIfEmpty(b.other_sector));
+      request.input("name_of_industry", sql.NVarChar(256), nullIfEmpty(b.industry_name) || '');
+      request.input("mode_of_allotment", sql.Int, intOrNull(b.mode_of_allotment));
+      request.input("status", sql.Int, intOrNull(b.status));
+      request.input("target_year", sql.NVarChar(100), nullIfEmpty(b.target_yr_monetisation) || '');
+      request.input("upfront_premium", sql.Float, numOrZero(b.upfront_premium));
+      request.input("annual_rental", sql.Float, numOrZero(b.annual_base_lease_rental));
+      request.input("lease_tenure", sql.Float, numOrZero(b.lease_tenure));
+      request.input("escalation_rate", sql.Float, numOrZero(b.escalation_rate));
+      request.input("frequency_of_escalation", sql.Float, numOrZero(b.frequency_of_escalation));
+      request.input("npv_lease_rental", sql.Float, numOrZero(b.npv_lease_rental));
+      request.input("extimated_private_investment", sql.Float, numOrZero(b.estimated_private_investment));
+      request.input("total_monetization_value", sql.Float, numOrZero(b.total_monetization_value));
+      request.input("lease_rental_received", sql.Float, numOrZero(b.lease_rental_received));
+      request.input("agency_name", sql.NVarChar(100), nullIfEmpty(b.lessee_name) || '');
+      request.input("type_of_agency", sql.Int, intOrNull(b.type_of_lessee));
+      request.input("other_agency", sql.NVarChar(256), nullIfEmpty(b.other_agency));
 
-  // Agreement
-  request.input("target_agreement_date", sql.Date, dateOrNull(b.agreement_original));
-  request.input("actual_agreement_date", sql.Date, dateOrNull(b.agreement_actual));
-  request.input("revised_agreement_date", sql.Date, dateOrNull(b.agreement_revised));
-  request.input("revised_agreement_date_1", sql.Date, dateOrNull(b.agreement_revised_2));
-  request.input("revised_agreement_date_2", sql.Date, dateOrNull(b.agreement_revised_3));
+      request.input("allotment_target_date", sql.Date, dateOrNull(b.allotment_original));
+      request.input("actual_allotment_date", sql.Date, dateOrNull(b.allotment_actual));
+      request.input("allotment_revised_date", sql.Date, dateOrNull(b.allotment_revised));
+      request.input("allotment_revised_date_1", sql.Date, dateOrNull(b.allotment_revised_2));
+      request.input("allotment_revised_date_2", sql.Date, dateOrNull(b.allotment_revised_3));
+      request.input("lease_expiration_date", sql.Date, dateOrNull(b.lease_expiration_date));
 
-  // Construction / completion
-  request.input("target_completion_date", sql.Date, dateOrNull(b.construction_original));
-  request.input("actual_completion_date", sql.Date, dateOrNull(b.construction_actual));
-  request.input("revised_completion_date", sql.Date, dateOrNull(b.construction_revised));
-  request.input("revised_completion_date_1", sql.Date, dateOrNull(b.construction_revised_2));
-  request.input("revised_completion_date_2", sql.Date, dateOrNull(b.construction_revised_3));
+      request.input("nit_target_date", sql.Date, dateOrNull(b.nit_original));
+      request.input("actual_nit_date", sql.Date, dateOrNull(b.nit_actual));
+      request.input("revised_nit_date", sql.Date, dateOrNull(b.nit_revised));
+      request.input("revised_nit_date_1", sql.Date, dateOrNull(b.nit_revised_2));
+      request.input("revised_nit_date_2", sql.Date, dateOrNull(b.nit_revised_3));
 
-  request.input("remarks", sql.NVarChar(256), nullIfEmpty(b.remarks) || '');
-  request.input("updated_by", sql.Int, userId);
+      request.input("target_agreement_date", sql.Date, dateOrNull(b.agreement_original));
+      request.input("actual_agreement_date", sql.Date, dateOrNull(b.agreement_actual));
+      request.input("revised_agreement_date", sql.Date, dateOrNull(b.agreement_revised));
+      request.input("revised_agreement_date_1", sql.Date, dateOrNull(b.agreement_revised_2));
+      request.input("revised_agreement_date_2", sql.Date, dateOrNull(b.agreement_revised_3));
 
-  await request.query(`
-    UPDATE tbl_nmp SET
-      parcel_details = @parcel_details, area = @area, lease_status = @lease_status,
-      purpose = @purpose, other_purpose = @other_purpose,
-      sector = @sector, other_sector = @other_sector,
-      name_of_industry = @name_of_industry, mode_of_allotment = @mode_of_allotment,
-      status = @status, target_year = @target_year,
-      upfront_premium = @upfront_premium, annual_rental = @annual_rental,
-      lease_tenure = @lease_tenure, escalation_rate = @escalation_rate,
-      frequency_of_escalation = @frequency_of_escalation,
-      npv_lease_rental = @npv_lease_rental,
-      extimated_private_investment = @extimated_private_investment,
-      total_monetization_value = @total_monetization_value,
-      lease_rental_received = @lease_rental_received,
-      agency_name = @agency_name, type_of_agency = @type_of_agency,
-      other_agency = @other_agency, 
-      nit_target_date = @nit_target_date, actual_nit_date = @actual_nit_date,
-      revised_nit_date = @revised_nit_date, revised_nit_date_1 = @revised_nit_date_1, revised_nit_date_2 = @revised_nit_date_2,
-      target_agreement_date = @target_agreement_date, actual_agreement_date = @actual_agreement_date,
-      revised_agreement_date = @revised_agreement_date, revised_agreement_date_1 = @revised_agreement_date_1, revised_agreement_date_2 = @revised_agreement_date_2,
-      target_completion_date = @target_completion_date, actual_completion_date = @actual_completion_date,
-      revised_completion_date = @revised_completion_date, revised_completion_date_1 = @revised_completion_date_1, revised_completion_date_2 = @revised_completion_date_2,
-      remarks = @remarks,      allotment_target_date = @allotment_target_date, actual_allotment_date = @actual_allotment_date,
-      allotment_revised_date = @allotment_revised_date, allotment_revised_date_1 = @allotment_revised_date_1,
-      allotment_revised_date_2 = @allotment_revised_date_2,
-      lease_expiration_date = @lease_expiration_date, updated_by = @updated_by,updated_date = GETDATE() 
-    WHERE nmp_id = @nmp_id
-  `);
-  const orgForSor = Number(b.organisation_id) || actingOrgId(req);
-let uid = b.unique_nmp_id;
-if (!uid) {   // old record without an ID
-  uid = await nextFutureUniqueId(conn, orgForSor);
-  await conn.request()
-    .input("id", sql.Int, b.id).input("uid", sql.NVarChar(100), uid)
-    .query(`UPDATE tbl_nmp SET unique_nmp_id = @uid WHERE nmp_id = @id AND unique_nmp_id IS NULL`);
-}
-await replaceSorRows(conn, { uniqueId: uid, orgId: orgForSor, userId, rows: b.sor_rows });
-}
+      request.input("target_completion_date", sql.Date, dateOrNull(b.construction_original));
+      request.input("actual_completion_date", sql.Date, dateOrNull(b.construction_actual));
+      request.input("revised_completion_date", sql.Date, dateOrNull(b.construction_revised));
+      request.input("revised_completion_date_1", sql.Date, dateOrNull(b.construction_revised_2));
+      request.input("revised_completion_date_2", sql.Date, dateOrNull(b.construction_revised_3));
+
+      request.input("remarks", sql.NVarChar(256), nullIfEmpty(b.remarks) || '');
+      request.input("updated_by", sql.Int, userId);
+
+      await request.query(`
+        UPDATE tbl_nmp SET
+          parcel_details = @parcel_details, area = @area, lease_status = @lease_status,
+          purpose = @purpose, other_purpose = @other_purpose,
+          sector = @sector, other_sector = @other_sector,
+          name_of_industry = @name_of_industry, mode_of_allotment = @mode_of_allotment,
+          status = @status, target_year = @target_year,
+          upfront_premium = @upfront_premium, annual_rental = @annual_rental,
+          lease_tenure = @lease_tenure, escalation_rate = @escalation_rate,
+          frequency_of_escalation = @frequency_of_escalation,
+          npv_lease_rental = @npv_lease_rental,
+          extimated_private_investment = @extimated_private_investment,
+          total_monetization_value = @total_monetization_value,
+          lease_rental_received = @lease_rental_received,
+          agency_name = @agency_name, type_of_agency = @type_of_agency,
+          other_agency = @other_agency,
+          nit_target_date = @nit_target_date, actual_nit_date = @actual_nit_date,
+          revised_nit_date = @revised_nit_date, revised_nit_date_1 = @revised_nit_date_1, revised_nit_date_2 = @revised_nit_date_2,
+          target_agreement_date = @target_agreement_date, actual_agreement_date = @actual_agreement_date,
+          revised_agreement_date = @revised_agreement_date, revised_agreement_date_1 = @revised_agreement_date_1, revised_agreement_date_2 = @revised_agreement_date_2,
+          target_completion_date = @target_completion_date, actual_completion_date = @actual_completion_date,
+          revised_completion_date = @revised_completion_date, revised_completion_date_1 = @revised_completion_date_1, revised_completion_date_2 = @revised_completion_date_2,
+          remarks = @remarks,
+          allotment_target_date = @allotment_target_date, actual_allotment_date = @actual_allotment_date,
+          allotment_revised_date = @allotment_revised_date, allotment_revised_date_1 = @allotment_revised_date_1,
+          allotment_revised_date_2 = @allotment_revised_date_2,
+          lease_expiration_date = @lease_expiration_date,
+          updated_by = @updated_by, updated_date = GETDATE()
+        WHERE nmp_id = @nmp_id
+      `);
+
+      const orgForSor = existing.organisation_id;
+      let uid = existing.unique_nmp_id;
+      if (!uid) {   // old record without an ID
+        uid = await nextFutureUniqueId(conn, orgForSor);
+        await conn.request()
+          .input("id", sql.Int, existing.nmp_id)
+          .input("uid", sql.NVarChar(100), uid)
+          .query(`UPDATE tbl_nmp SET unique_nmp_id = @uid WHERE nmp_id = @id AND unique_nmp_id IS NULL`);
+      }
+      if (Array.isArray(b.sor_rows)) {
+        await replaceSorRows(conn, { uniqueId: uid, orgId: orgForSor, userId, rows: b.sor_rows });
+      }
+    }
 
     res.status(200).json({ message: "NMP entry updated successfully." });
   } catch (err) {
@@ -1040,15 +1192,56 @@ async function deleteNmpEntry(req, res) {
     if (!nmpId) return res.status(400).json({ message: "Missing entry id." });
 
     const conn = await pool;
-    const request = conn.request();
-    request.input("id", nmpId);
 
-    if (formType === 'land-abstract') {
-      await request.query(`DELETE FROM tbl_land_abstract WHERE land_abstract_id = @id`);
-    } else if (formType === 'past-land') {
-      await request.query(`DELETE FROM tbl_nmp_past WHERE nmp_past_id = @id`);
-    } else {
-      await request.query(`DELETE FROM tbl_nmp WHERE nmp_id = @id`);
+    // whitelist table + id column (nothing from the client goes into SQL)
+    const cfg = {
+      'land-abstract': { table: 'tbl_land_abstract', idCol: 'land_abstract_id' },
+      'past-land':     { table: 'tbl_nmp_past',      idCol: 'nmp_past_id' },
+      'future-land':   { table: 'tbl_nmp',           idCol: 'nmp_id' },
+    }[formType] || { table: 'tbl_nmp', idCol: 'nmp_id' };
+
+    // caller's scope (from token)
+    const user = await getUserRoleOrg(conn, req);
+    if (!user) return res.status(401).json({ message: "User not found." });
+    const allAccess = ALL_ACCESS_ROLE_IDS.includes(user.role_id);
+
+    const tx = new sql.Transaction(conn);
+    await tx.begin();
+    try {
+      // 1. load the parent row first (gives us unique_nmp_id + organisation_id)
+      const cols = formType === 'land-abstract'
+        ? 'organisation_id'
+        : 'unique_nmp_id, organisation_id';
+      const found = await new sql.Request(tx)
+        .input("id", sql.Int, nmpId)
+        .query(`SELECT ${cols} FROM ${cfg.table} WHERE ${cfg.idCol} = @id`);
+      const row = found.recordset[0];
+
+      if (!row || (!allAccess && row.organisation_id !== user.organisation_id)) {
+        await tx.rollback();
+        return res.status(404).json({ message: "NMP entry not found." });
+      }
+
+      // 2. delete the child rows: parent.unique_nmp_id = child.sub_unique_nmp_id
+      if (formType !== 'land-abstract' && row.unique_nmp_id) {
+        await new sql.Request(tx)
+          .input("uid", sql.NVarChar(100), row.unique_nmp_id)
+          .input("org", sql.Int, row.organisation_id)
+          .query(`
+            DELETE FROM tbl_lease_rental_details_past
+            WHERE sub_unique_nmp_id = @uid AND organisation_id = @org
+          `);
+      }
+
+      // 3. delete the parent
+      await new sql.Request(tx)
+        .input("id", sql.Int, nmpId)
+        .query(`DELETE FROM ${cfg.table} WHERE ${cfg.idCol} = @id`);
+
+      await tx.commit();
+    } catch (e) {
+      await tx.rollback();
+      throw e;
     }
 
     res.status(200).json({ message: "NMP entry deleted successfully." });
