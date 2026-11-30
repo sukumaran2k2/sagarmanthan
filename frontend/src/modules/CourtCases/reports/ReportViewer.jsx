@@ -382,7 +382,7 @@ const exportExcel = () => {
               <div className="rpt-eyebrow">
                 <TrendingUp size={14} /> {report.code ? `Report No.: ${report.code}` : "Court Case Report"}
               </div>
-              <h3>{fullTitle}</h3>
+              {/* <h3>{fullTitle}</h3> */}
             </div>
 
             <div className="rpt-controls">

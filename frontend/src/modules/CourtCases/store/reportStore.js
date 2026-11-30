@@ -13,7 +13,11 @@ export const useReportStore = create((set) => ({
       const res = await fetchCourtCaseReport(userID);
       set({ data: res.data });
     } catch (err) {
-      set({ error: err.message || "Failed to load report" });
+      const denied = err?.response?.status === 403;
+      set({
+        data: null,
+        error: denied ? "You do not have permission to view Court Case reports." : err.message || "Failed to load report",
+      });
     } finally {
       set({ loading: false });
     }

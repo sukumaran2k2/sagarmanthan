@@ -98,6 +98,31 @@ export function hasModuleReadAccess(moduleCode) {
   return !!(match.read ?? match.canRead ?? match.can_read);
 }
 
+/**
+ * Create / Read / Update / Delete rights of the user on one module.
+ * Same rules as hasModuleReadAccess: Super Admin and modules the organisation does not have get nothing,
+ * View Only Admin gets read only.
+ */
+export function getModuleCrud(moduleCode) {
+  const none = { create: false, read: false, update: false, delete: false };
+  if (!hasModuleAccess(moduleCode)) return none;
+  if (isViewOnlyAdmin()) return { ...none, read: true };
+
+  const claims = getSessionClaims();
+  const list = Array.isArray(claims?.modulePermissions) ? claims.modulePermissions : [];
+  const aliases = moduleCodeAliases(moduleCode);
+  const match = list.find((p) =>
+    aliases.includes(String(p.moduleCode || p.module_code || '').toUpperCase())
+  );
+
+  return {
+    create: !!(match?.create ?? match?.canCreate ?? match?.can_create),
+    read: !!(match?.read ?? match?.canRead ?? match?.can_read),
+    update: !!(match?.update ?? match?.canUpdate ?? match?.can_update),
+    delete: !!(match?.delete ?? match?.canDelete ?? match?.can_delete),
+  };
+}
+
 export function isSuperAdminTab(tab) {
   return SUPERADMIN_TABS.has(normalizeTab(tab));
 }
