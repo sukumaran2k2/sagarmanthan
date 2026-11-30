@@ -17,13 +17,9 @@ const REPORTS_INDEX = [
   {
     code: 'K-2.2', label: 'DGS- Shipbuilding Financial Assistance Policy (SBFAP)', isGroup: true,
     children: [
-      { code: 'K-2.2.0', label: 'SBFAP - Overview (In Principle Approval Requests)', slug: 'sbfap-overview' },
-      { code: 'K-2.2.1', label: 'Shipbuilding Financial Assistance Policy (SBFAP) In-Principle Approval Requests- Approved', slug: 'sbfap-ip-approved' },
-      { code: 'K-2.2.2', label: 'Shipbuilding Financial Assistance Policy (SBFAP) In-Principle Approval Requests- In Process/Pending', slug: 'sbfap-ip-in-process' },
-      { code: 'K-2.2.3', label: 'Shipbuilding Financial Assistance Policy (SBFAP) In-Principle Approval Requests- Rejected', slug: 'sbfap-ip-rejected' },
-      { code: 'K-2.2.4', label: 'Shipbuilding Financial Assistance Policy (SBFAP) Fund Release Requests- Approved/Released', slug: 'sbfap-fr-approved' },
-      { code: 'K-2.2.5', label: 'Shipbuilding Financial Assistance Policy (SBFAP) Fund Release Requests- In Process/Pending', slug: 'sbfap-fr-in-process' },
-      { code: 'K-2.2.6', label: 'Shipbuilding Financial Assistance Policy (SBFAP) Fund Release Requests- Fund Release Requests-Rejected', slug: 'sbfap-fr-rejected' },
+      { code: 'K-2.2.1', label: 'SBFAP - In-Principal Approval Application', slug: 'sbfap-overview' },
+      { code: 'K-2.2.2', label: 'SBFAP - Financial Assistance Application', slug: 'sbfap-ip-approved' },
+,
     ],
   },
   {

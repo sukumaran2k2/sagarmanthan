@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import IndexCardGrid from '../components/IndexCardGrid';
 import INPUT_FORM_INDEX, { INPUT_FORM_LEAVES } from '../data/inputFormIndex';
 import GenericReportPage from '../components/GenericReportPage';
-import VesselSurveyDataList from '../components/VesselSurveyDataList';
+
 import * as api from '../api';
 import { useKPIDGSPermissions } from '../hooks/useKPIDGSPermissions';
 import { examMonthlyColumns, examOverallColumns } from '../components/examPerformanceColumns';
@@ -22,7 +22,7 @@ import {
 } from '../data/examListFilters';
 import { useNotifier, COMMON_TOASTS, getErrorMessage } from '../../../utils/notify';
 import { DGS_TOASTS } from '../toastMessages';
-import { monthName } from '../data/periodOptions';
+import { MONTHS, monthName } from '../data/periodOptions';
 
 
 const LIST_FETCH_BY_SLUG = {
@@ -134,6 +134,138 @@ const SBFAP_FILTER_CONFIG = {
   'sbfap-financial-assistance': { appKey: 'fund_application_no', appLabel: 'Fund Application No.' },
 };
 const EMPTY_SBFAP_FILTERS = {  shipyard: '' };
+
+// ---- K-2.8 Vessel and Port Survey: same rules as VesselSurveyDataList.jsx ----
+const SURVEY_HIDDEN_KEY = /(^id$|_id$|Id$|^created|^updated)/i;
+const SURVEY_MONTH_KEY = /(^|_)month$|Month$/;
+const SURVEY_CELL =
+  'text-center flex items-center justify-center border-r border-slate-100 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-200';
+const SURVEY_FILTERS = [
+  { id: 'year', label: 'Year', match: /(^|_)year$|Year$/i },
+  { id: 'month', label: 'Month', match: SURVEY_MONTH_KEY },
+  { id: 'mmd', label: 'MMD Name', match: /mmd/i },
+];
+
+// 1-12 -> month name; anything else passes through
+const surveyShow = (key, value) => {
+  if (!SURVEY_MONTH_KEY.test(key)) return value;
+  const m = MONTHS.find((x) => Number(x.value) === Number(value));
+  return m ? m.label : value;
+};
+const surveyHumanize = (key) =>
+  key.replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').replace(/\b\w/g, (c) => c.toUpperCase());
+const surveyToRows = (res) => {
+  const d = res?.data;
+  if (Array.isArray(d)) return d;
+  if (Array.isArray(d?.data)) return d.data;
+  if (Array.isArray(d?.rows)) return d.rows;
+  if (Array.isArray(d?.result)) return d.result;
+  return [];
+};
+
+function VesselSurveyList(props) {
+  const [filters, setFilters] = useState({});
+  const [showFilterPanel, setShowFilterPanel] = useState(false);
+  const [columns, setColumns] = useState(null);
+  const notify = useNotifier(props.triggerNotification);
+
+  // Columns from the first fetched row: no id, month shown as a name. Response passes on unchanged.
+  const fetchFn = useCallback(async () => {
+  const res = await props.fetchFn();
+  const keys = Object.keys(surveyToRows(res)[0] || {}).filter((k) => !SURVEY_HIDDEN_KEY.test(k));
+  setColumns([
+    {
+      headerName: 'S.No',
+      valueGetter: (p) => p.node.rowIndex + 1,
+      minWidth: 80,
+      maxWidth: 100,
+      sortable: false,
+      cellClass: 'text-center font-bold text-slate-500 flex items-center justify-center',
+    },
+    ...keys.map((k) => ({
+      field: k,
+      headerName: surveyHumanize(k),
+      flex: 1,
+      minWidth: 120,
+      cellClass: SURVEY_CELL,
+      valueFormatter: (p) => surveyShow(k, p.value),
+    })),
+  ]);
+  return res;
+}, [props.fetchFn]); // eslint-disable-line
+
+  const activeCount = Object.values(filters).filter(Boolean).length;
+
+  const filterRows = useCallback(
+    (rows) => rows.filter((r) => Object.entries(filters).every(([k, v]) => !v || String(r[k]) === v)),
+    [filters],
+  );
+
+  const handleReset = useCallback(() => {
+    setFilters({});
+    notify(COMMON_TOASTS.filtersReset());
+  }, [notify]);
+
+  const filterToolbar = (
+    <ExamFilterButton
+      activeCount={activeCount}
+      open={showFilterPanel}
+      onToggle={() => setShowFilterPanel((o) => !o)}
+      onReset={handleReset}
+    />
+  );
+
+  const renderFilterPanel = (allRows) => {
+    if (!showFilterPanel) return null;
+    const keys = Object.keys(allRows[0] || {}).filter((k) => !SURVEY_HIDDEN_KEY.test(k));
+    const fields = SURVEY_FILTERS.map((f) => {
+      const key = keys.find((k) => f.match.test(k));
+      if (!key) return null;
+      const vals = [...new Set(allRows.map((r) => r[key]).filter((v) => v != null && v !== ''))];
+      vals.sort((a, b) => {
+        if (f.id === 'year') return Number(b) - Number(a);
+        if (f.id === 'month') return Number(a) - Number(b);
+        return String(a).localeCompare(String(b), undefined, { numeric: true });
+      });
+      return {
+        key,
+        label: f.label,
+        options: vals.map((v) => ({ value: String(v), label: String(surveyShow(key, v)) })),
+      };
+    }).filter(Boolean);
+
+    return (
+      <div className="bg-slate-50 dark:bg-slate-950/60 p-4 rounded-xl border border-slate-200 dark:border-slate-800">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {fields.map((f) => (
+            <div key={f.key}>
+              <label className="module-form-label">{f.label}</label>
+              <select
+                value={filters[f.key] || ''}
+                onChange={(e) => setFilters((prev) => ({ ...prev, [f.key]: e.target.value }))}
+                className="module-form-select"
+              >
+                <option value="">All {f.label}s</option>
+                {f.options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <GenericReportPage
+      {...props}
+      fetchFn={fetchFn}
+      columns={columns}
+      filterRows={filterRows}
+      filterToolbar={filterToolbar}
+      renderFilterPanel={renderFilterPanel}
+    />
+  );
+}
 
 function SbfapStatusList({ slug, tabs, ...props }) {
   const [tab, setTab] = useState(tabs[0].kind);
@@ -480,15 +612,7 @@ const editSbfapFor = useCallback(
       renderRight={(slug, { flat } = {}) => {
         if (!slug) return null;
 
-        if (slug === 'vessel-port-survey') {
-          return (
-            <VesselSurveyDataList
-              notify={triggerNotification}
-              onEdit={(row) => navigate(`/kpi/dgs/input-forms/${slug}?id=${row.id}`)}
-              onDelete={(row) => api.deleteVesselSurvey(row.id)}
-            />
-          );
-        }
+      
 
         const leaf = INPUT_FORM_LEAVES.find((l) => l.slug === slug);
         const fetchFn = LIST_FETCH_BY_SLUG[slug];
@@ -526,6 +650,20 @@ const editSbfapFor = useCallback(
       };
         // Re-key on refreshTick so a successful delete triggers a refetch for the active list.
                 const key = `${slug}-${refreshTick}`;
+        if (slug === 'vessel-port-survey') {
+        return (
+          <VesselSurveyList
+            key={key}
+            {...pageProps}
+            exportTitle="DGS K-2.8 Vessel and Port Survey/Audits by MMDs - Data List"
+            exportFileName="DGS_K2_8_Vessel_Port_Survey"
+            {...(canEdit ? {
+              showEditAction: true,
+              onEditRow: (row) => navigate(`/kpi/dgs/input-forms/${slug}?id=${row.id}`),
+            } : {})}
+          />
+        );
+      }
 
         if (SBFAP_STATUS_TABS[slug]) {
           return <SbfapStatusList key={key} slug={slug} tabs={SBFAP_STATUS_TABS[slug]} {...pageProps} />;
