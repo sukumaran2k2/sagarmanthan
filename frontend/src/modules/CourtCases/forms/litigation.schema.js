@@ -14,15 +14,6 @@ const APPEAL = "Appeal/ Revision/ Review filed";
 export const COURT = { HC: "2", CONSUMER: "13", OTHERS: "14" };
 
 export const SUB_COURT_COURTS = ["2", "3", "4", "5", "6", "7", "12", "13"];
-// fallback only, used if the API returns nothing
-export const COURT_TYPES = [
-  { value: COURT.SC, label: "Supreme Court" },
-  { value: COURT.HC, label: "High Court" },
-  { value: COURT.DISTRICT, label: "District Court" },
-  { value: COURT.TRIBUNAL, label: "Tribunal" },
-  { value: COURT.CONSUMER, label: "Consumer Forum" },
-  { value: COURT.OTHERS, label: "Others" },
-];
 
 // the document picked for the current answer (a value left from the other answer is ignored)
 const pickedDoc = (v) =>

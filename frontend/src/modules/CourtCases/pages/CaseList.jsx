@@ -194,14 +194,26 @@ export default function CaseListTable({ useStore, formKey, label = "", showCaseI
       fileName: `${label || formKey} Cases ${tab}`,
     };
   };
-  const exportXlsx = () => { setMenu(null); exportExcel({ ...exportTable(), sheetName: "Cases" }); };
+  const exportXlsx = () => {
+    setMenu(null);
+    const table = exportTable();
+    try {
+      exportExcel({ ...table, sheetName: "Cases" });
+      notify("success", `${table.fileName}.xlsx downloaded.`, "Export Complete");
+    } catch (e) {
+      console.error("Excel export failed", e);
+      notify("error", "Could not export to Excel. Please try again.", "Export Failed");
+    }
+  };
   const exportPdfFile = async () => {
     setMenu(null);
+    const table = exportTable();
     try {
-      await exportPdf({ ...exportTable(), title: `${label || formKey} Cases (${tab})` });
+      await exportPdf({ ...table, title: `${label || formKey} Cases (${tab})` });
+      notify("success", `${table.fileName}.pdf downloaded.`, "Export Complete");
     } catch (e) {
       console.error("PDF export failed", e);
-      alert("PDF export failed.");
+      notify("error", "Could not export to PDF. Please try again.", "Export Failed");
     }
   };
 
@@ -216,7 +228,7 @@ export default function CaseListTable({ useStore, formKey, label = "", showCaseI
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      alert("Copy failed.");
+      notify("error", "Could not copy to clipboard.", "Copy Failed");
     }
   };
 

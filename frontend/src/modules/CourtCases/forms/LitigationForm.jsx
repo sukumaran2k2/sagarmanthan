@@ -240,7 +240,6 @@ async function loadCaseValues(id) {
     c = asRows(main)[0];
   }
   if (!c) throw new Error("Case not found");
-  console.log("[LitigationForm] main row:", c);
 
   const [parties, pcc, doc, hearing, interim, oms] = await Promise.all([
     safe("parties", () => api.get(partiesUrl(id))),
@@ -372,8 +371,6 @@ export default function LitigationForm({ triggerNotification }) {
       const rows = asRows(res);
       const courtCol = firstCol(rows, COURT_COLS);
       const subCol = firstCol(rows, SUB_COURT_COLS);
-      console.log("[caseType] rows:", rows.length, "| columns:", rows[0] ? Object.keys(rows[0]) : [],
-        "| court col:", courtCol, "sub col:", subCol, "| values:", courtType, subCourtType);
 
       let list = rows;
       if (courtCol && courtType) list = list.filter((r) => String(r[courtCol]) === String(courtType));
@@ -389,7 +386,6 @@ export default function LitigationForm({ triggerNotification }) {
     try {
       const res = await fetchSubCourtTypes(courtType);
       const rows = asRows(res);
-      console.log("[subCourtType] columns:", rows[0] ? Object.keys(rows[0]) : [], "| rows:", rows);
 
       const idCol = firstCol(rows, SUB_ID_COLS);
       const nameCol = firstCol(rows, SUB_NAME_COLS);
@@ -412,7 +408,6 @@ export default function LitigationForm({ triggerNotification }) {
     try {
       const res = await fetchConsumerForums(subCourtTypeId);
       const rows = asRows(res);
-      console.log("[consumerForum] columns:", rows[0] ? Object.keys(rows[0]) : [], "| rows:", rows);
 
       const idCol = firstCol(rows, FORUM_ID_COLS);
       const nameCol = firstCol(rows, FORUM_NAME_COLS);
