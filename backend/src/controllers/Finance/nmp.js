@@ -631,29 +631,28 @@ async function createNmpEntry(req, res) {
     const conn = await pool;
     const request = conn.request();
     // uses the module-level intOrNull defined below this function
-
     if (formType === 'land-abstract') {
-      request.input("organisation_id", orgId);
-      request.input("total_land_by_pa", numOrZero(b.total_land_held));
-      request.input("port_operation", numOrZero(b.cat_A_acres));
-      request.input("connectivity", numOrZero(b.cat_B_acres));
-      request.input("warehousing_storage", numOrZero(b.cat_C_acres));
-      request.input("oil_gas_energy", numOrZero(b.cat_D_acres));
-      request.input("manufacturing", numOrZero(b.cat_E_acres));
-      request.input("commercial", numOrZero(b.cat_F_acres));
-      request.input("residential", numOrZero(b.cat_G_acres));
-      request.input("logistics_parks_trade_zones", numOrZero(b.cat_H_acres));
-      request.input("other_uses", numOrZero(b.cat_J_acres));
-      request.input("salt_land_acquired", numOrZero(b.cat_I_acres));
-      request.input("vacant_land_encumbrance_free", numOrZero(b.cat_K_acres));
-      request.input("vacant_land_litigated_encumbered", numOrZero(b.cat_L_acres));
-      request.input("land_not_developable", numOrZero(b.cat_M_acres));
-      request.input("land_likely_freed_by_rationalisation", numOrZero(b.unlock_rationalisation_acres));
-      request.input("land_reclaimable_from_sea_backwater_identified", numOrZero(b.unlock_reclamation_acres));
-      request.input("salt_land_identified_for_acquisition", numOrZero(b.unlock_salt_land_acres));
-      request.input("additional_land_identified", numOrZero(b.unlock_state_govt_acres));
-      request.input("marshy_land_development_plan", numOrZero(b.unlock_marshy_acres));
-      request.input("created_by", userId);
+      request.input("organisation_id", sql.Int, orgId);
+      request.input("total_land_by_pa", sql.Decimal(18, 2), numOrZero(b.total_land_held));
+      request.input("port_operation", sql.Decimal(18, 2), numOrZero(b.cat_A_acres));
+      request.input("connectivity", sql.Decimal(18, 2), numOrZero(b.cat_B_acres));
+      request.input("warehousing_storage", sql.Decimal(18, 2), numOrZero(b.cat_C_acres));
+      request.input("oil_gas_energy", sql.Decimal(18, 2), numOrZero(b.cat_D_acres));
+      request.input("manufacturing", sql.Decimal(18, 2), numOrZero(b.cat_E_acres));
+      request.input("commercial", sql.Decimal(18, 2), numOrZero(b.cat_F_acres));
+      request.input("residential", sql.Decimal(18, 2), numOrZero(b.cat_G_acres));
+      request.input("logistics_parks_trade_zones", sql.Decimal(18, 2), numOrZero(b.cat_H_acres));
+      request.input("other_uses", sql.Decimal(18, 2), numOrZero(b.cat_J_acres));
+      request.input("salt_land_acquired", sql.Decimal(18, 2), numOrZero(b.cat_I_acres));
+      request.input("vacant_land_encumbrance_free", sql.Decimal(18, 2), numOrZero(b.cat_K_acres));
+      request.input("vacant_land_litigated_encumbered", sql.Decimal(18, 2), numOrZero(b.cat_L_acres));
+      request.input("land_not_developable", sql.Decimal(18, 2), numOrZero(b.cat_M_acres));
+      request.input("land_likely_freed_by_rationalisation", sql.Decimal(18, 2), numOrZero(b.unlock_rationalisation_acres));
+      request.input("land_reclaimable_from_sea_backwater_identified", sql.Decimal(18, 2), numOrZero(b.unlock_reclamation_acres));
+      request.input("salt_land_identified_for_acquisition", sql.Decimal(18, 2), numOrZero(b.unlock_salt_land_acres));
+      request.input("additional_land_identified", sql.Decimal(18, 2), numOrZero(b.unlock_state_govt_acres));
+      request.input("marshy_land_development_plan", sql.Decimal(18, 2), numOrZero(b.unlock_marshy_acres));
+      request.input("created_by", sql.Int, userId);
 
       const result = await request.query(`
         INSERT INTO tbl_land_abstract (
@@ -951,29 +950,28 @@ async function updateNmpEntry(req, res) {
     if (own.status) return res.status(own.status).json({ message: "NMP entry not found." });
     const existing = own.row;
     const request = conn.request();
-
     if (formType === 'land-abstract') {
       request.input("land_abstract_id", sql.Int, existing.land_abstract_id);
-      request.input("total_land_by_pa", numOrZero(b.total_land_held));
-      request.input("port_operation", numOrZero(b.cat_A_acres));
-      request.input("connectivity", numOrZero(b.cat_B_acres));
-      request.input("warehousing_storage", numOrZero(b.cat_C_acres));
-      request.input("oil_gas_energy", numOrZero(b.cat_D_acres));
-      request.input("manufacturing", numOrZero(b.cat_E_acres));
-      request.input("commercial", numOrZero(b.cat_F_acres));
-      request.input("residential", numOrZero(b.cat_G_acres));
-      request.input("logistics_parks_trade_zones", numOrZero(b.cat_H_acres));
-      request.input("other_uses", numOrZero(b.cat_J_acres));
-      request.input("salt_land_acquired", numOrZero(b.cat_I_acres));
-      request.input("vacant_land_encumbrance_free", numOrZero(b.cat_K_acres));
-      request.input("vacant_land_litigated_encumbered", numOrZero(b.cat_L_acres));
-      request.input("land_not_developable", numOrZero(b.cat_M_acres));
-      request.input("land_likely_freed_by_rationalisation", numOrZero(b.unlock_rationalisation_acres));
-      request.input("land_reclaimable_from_sea_backwater_identified", numOrZero(b.unlock_reclamation_acres));
-      request.input("salt_land_identified_for_acquisition", numOrZero(b.unlock_salt_land_acres));
-      request.input("additional_land_identified", numOrZero(b.unlock_state_govt_acres));
-      request.input("marshy_land_development_plan", numOrZero(b.unlock_marshy_acres));
-      request.input("updated_by", userId);
+      request.input("total_land_by_pa", sql.Decimal(18, 2), numOrZero(b.total_land_held));
+      request.input("port_operation", sql.Decimal(18, 2), numOrZero(b.cat_A_acres));
+      request.input("connectivity", sql.Decimal(18, 2), numOrZero(b.cat_B_acres));
+      request.input("warehousing_storage", sql.Decimal(18, 2), numOrZero(b.cat_C_acres));
+      request.input("oil_gas_energy", sql.Decimal(18, 2), numOrZero(b.cat_D_acres));
+      request.input("manufacturing", sql.Decimal(18, 2), numOrZero(b.cat_E_acres));
+      request.input("commercial", sql.Decimal(18, 2), numOrZero(b.cat_F_acres));
+      request.input("residential", sql.Decimal(18, 2), numOrZero(b.cat_G_acres));
+      request.input("logistics_parks_trade_zones", sql.Decimal(18, 2), numOrZero(b.cat_H_acres));
+      request.input("other_uses", sql.Decimal(18, 2), numOrZero(b.cat_J_acres));
+      request.input("salt_land_acquired", sql.Decimal(18, 2), numOrZero(b.cat_I_acres));
+      request.input("vacant_land_encumbrance_free", sql.Decimal(18, 2), numOrZero(b.cat_K_acres));
+      request.input("vacant_land_litigated_encumbered", sql.Decimal(18, 2), numOrZero(b.cat_L_acres));
+      request.input("land_not_developable", sql.Decimal(18, 2), numOrZero(b.cat_M_acres));
+      request.input("land_likely_freed_by_rationalisation", sql.Decimal(18, 2), numOrZero(b.unlock_rationalisation_acres));
+      request.input("land_reclaimable_from_sea_backwater_identified", sql.Decimal(18, 2), numOrZero(b.unlock_reclamation_acres));
+      request.input("salt_land_identified_for_acquisition", sql.Decimal(18, 2), numOrZero(b.unlock_salt_land_acres));
+      request.input("additional_land_identified", sql.Decimal(18, 2), numOrZero(b.unlock_state_govt_acres));
+      request.input("marshy_land_development_plan", sql.Decimal(18, 2), numOrZero(b.unlock_marshy_acres));
+      request.input("updated_by", sql.Int, userId);
 
       await request.query(`
         UPDATE tbl_land_abstract SET
