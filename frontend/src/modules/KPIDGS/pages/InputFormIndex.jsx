@@ -43,7 +43,7 @@ const FORM_BY_SLUG = {
   'port-state-inspection-mmd-wise': PortStateInspectionMmdWise,
   'port-state-inspection-vessel-wise': PortStateInspectionVesselWise,
   'sbfap-inprincipal-approval':InPrincipalApprovalForm,
-    'sbfap-financial-assistance': FinancialAssistanceApplicationForm,
+  'sbfap-financial-assistance': FinancialAssistanceApplicationForm,
   
 };
 
