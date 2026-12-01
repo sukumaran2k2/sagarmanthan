@@ -3105,7 +3105,7 @@ router.post('/ai/report-copilot', reportCopilotTab.chatReportCopilot);
 
 // ── NMP (National Monetization Plan) ─────────────────────────────────────────
 import nmpTab from "./controllers/Finance/nmp.js";
-router.get("/nmp/dashboard", auth, nmpTab.getNmpDashboard);
+router.get("/nmp/dashboard", auth,requireModulePermission("NMP", "read"), nmpTab.getNmpDashboard);
 // The list endpoints carry :userId so they match what the frontend sends
 // (/nmp/land-abstract/<userId>); the controller reads the user from the token
 // first and uses this param only as a fallback. Declared before "/nmp/:id" so
