@@ -707,10 +707,7 @@ function LandAbstractForm({ formData, onChange }) {
 // ══════════════════════════════════════════════════════════════════════════════
 // ██  PAST LAND FORM (stage-aware)
 // ══════════════════════════════════════════════════════════════════════════════
-const DISCOUNT_RATE = 0.12;
-
-// NPV = ALR × (1 + Escalation Rate / 100)^((Tenure - 1) / Frequency)
-//       ÷ (1 + 12% × ALR)^Tenure
+const DISCOUNT_RATE = 0.12; // fixed 12%
 
 const calcNpv = (r) => {
   const alr = parseFloat(r.annual_base_lease_rental);
@@ -718,21 +715,24 @@ const calcNpv = (r) => {
   const freq = parseFloat(r.frequency_of_escalation);
   const tenure = parseFloat(r.lease_tenure);
 
-  if ([alr, esc, freq, tenure].some(Number.isNaN) ||
-      freq <= 0 || tenure <= 0) {
+  if ([alr, esc, freq, tenure].some(Number.isNaN) || freq <= 0 || tenure <= 0) {
     return '';
   }
 
-  const numerator =
-    Math.pow(alr * (1 + esc / 100), (tenure - 1) / freq);
+  const years = Math.floor(tenure);
+  let npv = 0;
 
-  const denominator =
-    Math.pow(1 + DISCOUNT_RATE * alr, tenure);
-
-  const npv = numerator / denominator;
+  for (let t = 1; t <= years; t++) {
+    const power = Math.round((t - 1) / freq); // 
+    const rental = alr * Math.pow(1 + esc / 100, power);
+    npv += rental / Math.pow(1 + DISCOUNT_RATE, t); // 1.12^1 ... 1.12^30
+  }
 
   return Number.isFinite(npv) ? npv.toFixed(2) : '';
 };
+const WHOLE_FIELDS = ['frequency_of_escalation', 'lease_tenure'];
+const toWhole = (v) => String(v ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, ''); // digits only, no leading zeros
+
 function PastLandForm({ formData, onChange, stage = 1, isFuture = false }) {
   const defaultRow = { sor_from: '', sor_to: '', annual_base_lease_rental: '', escalation_rate: '', frequency_of_escalation: '', lease_tenure: '', npv: '' };
 
@@ -765,10 +765,11 @@ function PastLandForm({ formData, onChange, stage = 1, isFuture = false }) {
     onChange('npv_lease_rental', totalNpv > 0 ? totalNpv.toFixed(2) : '');
   }, [sorRows, totalNpv]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const updateRow = (idx, field, val) =>
+const updateRow = (idx, field, val) =>
   setSorRows(prev => prev.map((r, i) => {
     if (i !== idx) return r;
-    const next = { ...r, [field]: val };
+    const clean = WHOLE_FIELDS.includes(field) ? toWhole(val) : val;
+    const next = { ...r, [field]: clean };
     return { ...next, npv: calcNpv(next) };
   }));
   const addRow = () => setSorRows(prev => [...prev, { ...defaultRow }]);
@@ -912,8 +913,18 @@ function PastLandForm({ formData, onChange, stage = 1, isFuture = false }) {
                     
                     <td className="px-3 py-2"><input type="number" step="any" value={row.annual_base_lease_rental || ''} onChange={e => updateRow(idx, 'annual_base_lease_rental', e.target.value)} className={`${inputCls} w-28`} /></td>
                     <td className="px-3 py-2"><input type="number" step="any" value={row.escalation_rate || ''} onChange={e => updateRow(idx, 'escalation_rate', e.target.value)} className={`${inputCls} w-24`} /></td>
-                    <td className="px-3 py-2"><input type="number" step="any" value={row.frequency_of_escalation || ''} onChange={e => updateRow(idx, 'frequency_of_escalation', e.target.value)} className={`${inputCls} w-24`} /></td>
-                    <td className="px-3 py-2"><input type="number" step="any" value={row.lease_tenure || ''} onChange={e => updateRow(idx, 'lease_tenure', e.target.value)} className={`${inputCls} w-24`} /></td>
+                      <td className="px-3 py-2">
+                        <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3}
+                          value={row.frequency_of_escalation || ''}
+                          onChange={e => updateRow(idx, 'frequency_of_escalation', e.target.value)}
+                          className={`${inputCls} w-24`} />
+                      </td>
+                      <td className="px-3 py-2">
+                        <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3}
+                          value={row.lease_tenure || ''}
+                          onChange={e => updateRow(idx, 'lease_tenure', e.target.value)}
+                          className={`${inputCls} w-24`} />
+                      </td>
                     <td className="px-3 py-2"><div className={`${autoCls} w-28`}>{row.npv}</div></td>
                     <td className="px-3 py-2 text-center">{sorRows.length > 1 && <button type="button" onClick={() => removeRow(idx)} className="text-rose-500 hover:text-rose-700 font-extrabold text-base cursor-pointer leading-none">×</button>}</td>
                   </tr>
