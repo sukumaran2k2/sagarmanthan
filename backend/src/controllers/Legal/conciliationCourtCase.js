@@ -10,12 +10,10 @@ async function getLastConciliationNumber(req,res){
     request.input("organisationID", organisationID);
     try {
         const result = await request.query(`SELECT TOP 1 case_id FROM tbl_conciliation_cases WHERE organisation_id = @organisationID ORDER BY id DESC`);
-        // console.log(result)
         res.json(result.recordset);
         
     }
     catch (err) {
-        // console.log(err);
         return res.status(500).json({message: 'Internal Server Error'})
     }
 }
@@ -66,7 +64,6 @@ async function addConciliatorsData(req,res) {
         await touchCourtCase(caseID);
         res.status(201).json({ message: "conciliators Data added successfully." });
     } catch (err) {
-        // console.log(err);
         return res.status(500).json({ err: "Failed to add conciliators Data" });
     }
 }
@@ -112,7 +109,6 @@ async function addConciliationFirstParty(req, res) {
         await touchCourtCase(caseID);
         return res.status(201).json({ message: "first Parties Data added successfully." });
     } catch (err) {
-        // console.log(err);
         return res.status(500).json({ err: "Failed to add first parties" });
     }
 }
@@ -154,7 +150,6 @@ async function addSecondPartyData(req,res) {
         await touchCourtCase(caseID);
         return res.status(201).json({ message: "secondParties Data added successfully." });
     } catch (err) {
-        // console.log(err);
         return res.status(500).json({err: "failed to add second parties"});
     }
 }
@@ -199,7 +194,6 @@ async function addConciliationPrevConnCases(req, res) {
         await touchCourtCase(caseID);
         return res.status(201).json({ message: "Previous connected cases added successfully." });
     } catch (err) {
-        // console.log(err);
         return res.status(500).json({err: "failed to add details Previous connected cases" });
     }
 }
@@ -283,7 +277,6 @@ async function createConciliationCourtCase(req, res) {
         return res.status(201).json({ result });
         }
     } catch (error) {
-        console.log("Database error:", error);
         return res.status(500).json({ message: 'Failed to create or update conciliation court case' });
     }
 }
@@ -486,7 +479,6 @@ async function addConciliationFirstPartyAndSecondParty(req,res) {
         return res.status(201).json({ message: "Inserted successfully" });
 
     } catch (error) {
-        console.log("error", error);
         return res.status(500).json({ message: 'Internal Server Error' });
     }
 }

@@ -42,12 +42,10 @@ async function getLastLitigationCaseNumber(req,res){
     request.input("organisationID", organisationID);
     try {
         const result = await request.query(`SELECT TOP 1 case_id FROM tbl_litigation_cases WHERE organisation_id = @organisationID ORDER BY id DESC`);
-        //console.log("result",result.recordset)
         res.json(result.recordset);
         
     }
     catch (err) {
-        // console.log("error",err)
         return res.status(500).json({message: 'Internal Server Error'})
     }
 }
@@ -56,7 +54,6 @@ async function createLitigationCourtCase(req,res) {
     const {caseID,caseName,courtType,state,district,courtComplex,nameOfCourt,subCourt,highCourtBench,consumerForum,caseType,caseNumber,year,cnrNumber,filedOnDate,domain,subDomain,description,
         deptDivision,prevConnCaseOrNot,counterClaimAmountOrNot,
         claimAmountValue,counterClaimAmountValue,organisationID, userID, organisationName} = req.body;
-        console.log(caseName,"casename")
 
     const conn = await pool;
     const request = conn.request();
@@ -170,7 +167,6 @@ async function createLitigationCourtCase(req,res) {
         return res.status(201).json({result});
         }
     } catch (error) { 
-        console.log("error",error)
         return res.status(500).json({ message: 'Internal Server Error'});
     }    
 }
@@ -218,7 +214,6 @@ async function addMinistryDetailsOfCounsel(req, res) {
         await touchCourtCase(caseID);
         return res.status(201).json({ message: "Details of Counsel added successfully." });
     } catch (err) {
-        // console.log("error",err)
         return res.status(500).json({ error: "Internal server error" });
     }
 }
@@ -262,7 +257,6 @@ async function addCourtCaseOMDetails(req,res){
         await touchCourtCase(caseID);
         return res.status(201).json({ message: "court Case OM Details Data  added successfully" });
     } catch (err) {
-        // console.log("err",err)
         return res.status(500).json({error: "Internal server error" });
     }
 
@@ -487,264 +481,6 @@ async function getSubTableCourtCasesData(req,res){
 
 
 // --------------------------------------------------------- Report --------------------------------------------------------
-
-
-async function getLitigationDomainReport(req, res) {
-  try {
-    const conn = await pool;
-    const request = conn.request();
-    const userID = req.params.userID;
-
-    request.input('userID', userID);
-
-    const userResult = await request.query(`
-      SELECT role_id, organisation_id
-      FROM tbl_user
-      WHERE user_id = @userID
-    `);
-
-    if (!userResult.recordset.length) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-
-    const { role_id, organisation_id } = userResult.recordset[0];
-
-    const wide = await isWideRole(role_id);
-
-    let visiblePorts = MAJOR_PORTS;
-    let orgFilter = '';
-
-    if (!wide) {
-      request.input('organisation_id', organisation_id);
-
-      const orgRow = await request.query(`
-        SELECT organisation_name
-        FROM mmt_organisation
-        WHERE organisation_id = @organisation_id
-      `);
-
-      const myName = orgRow.recordset[0]?.organisation_name;
-
-      visiblePorts = MAJOR_PORTS.filter(
-        (o) => o.name === myName
-      );
-
-      if (!visiblePorts.length) {
-        return res.status(403).json({
-          error: 'This report is not available for your organisation.'
-        });
-      }
-
-      orgFilter = `
-        AND tbl_litigation_cases.organisation_id = @organisation_id
-      `;
-    }
-
-    // 3. Generate organisation-wise count columns (parameterized)
-    const countCols = buildOrgCountCols(MAJOR_PORTS, 'mp_');
-    const nameList = bindOrgParams(request, MAJOR_PORTS, 'mp_');
-
-    // 4. Fetch domain-wise active litigation cases
-    const result = await request.query(`
-      SELECT
-        mmt_domain.domain_id AS [Domain ID],
-        mmt_domain.domain_name AS [Domain Name],
-
-        ${countCols},
-
-        SUM(
-          CASE
-            WHEN tbl_litigation_cases.organisation_name IN (${nameList})
-            THEN 1 ELSE 0
-          END
-        ) AS [Total]
-
-      FROM mmt_domain
-
-      LEFT JOIN tbl_litigation_cases
-        ON mmt_domain.domain_id = tbl_litigation_cases.domain
-        AND (
-          tbl_litigation_cases.stage_id IS NULL
-          OR tbl_litigation_cases.stage_id <> 7
-        )
-        ${orgFilter}
-
-      GROUP BY
-        mmt_domain.domain_id,
-        mmt_domain.domain_name
-
-      UNION ALL
-
-      SELECT
-        NULL AS [Domain ID],
-        'NULL' AS [Domain Name],
-
-        ${countCols},
-
-        SUM(
-          CASE
-            WHEN tbl_litigation_cases.organisation_name IN (${nameList})
-            THEN 1 ELSE 0
-          END
-        ) AS [Total]
-
-      FROM tbl_litigation_cases
-
-      WHERE tbl_litigation_cases.domain IS NULL
-        AND (
-          tbl_litigation_cases.stage_id IS NULL
-          OR tbl_litigation_cases.stage_id <> 7
-        )
-        ${orgFilter}
-
-      GROUP BY
-        tbl_litigation_cases.domain;
-    `);
-
-    const rowData = result.recordset;
-
-    if (!rowData.length) {
-      return res.status(404).json({
-        error: 'No data available for this.'
-      });
-    }
-
-    // 5. Generate columns based on user permissions
-    const columnDefs = [
-      {
-        headerName: 'Domain ID',
-        field: 'Domain ID',
-        width: 100,
-        hide: true
-      },
-      {
-        headerName: 'Domain Name',
-        field: 'Domain Name',
-        width: 350
-      },
-      {
-        headerName: 'Number of Active Cases',
-        headerClass: 'headercenter',
-        cellStyle: { textAlign: 'center' },
-        children: [
-          ...visiblePorts.map((o) => ({
-            headerName: o.name,
-            field: o.key
-          })),
-          {
-            headerName: 'Total',
-            field: 'Total'
-          }
-        ]
-      }
-    ];
-
-    return res.json({
-      columnDefs,
-      rowData
-    });
-
-  } catch (err) {
-    console.error('getLitigationDomainReport error:', err);
-
-    return res.status(500).json({
-      error: 'Internal server error'
-    });
-  }
-}
-
-async function getLitigationSubDomainReport(req, res) {
-  try {
-    const conn = await pool;
-    const request = conn.request();
-    const userID = req.params.userID;
-
-    request.input('userID', userID);
-    const userResult = await request.query(
-      `SELECT role_id, organisation_id FROM tbl_user WHERE user_id = @userID`
-    );
-    if (!userResult.recordset.length) {
-      return res.status(404).json({ error: 'User not found' });
-    }
-    const { role_id, organisation_id } = userResult.recordset[0];
-
-    // 2. admin sees all ports; a port user sees only their own port
-    const wide = await isWideRole(role_id);
-    let visiblePorts = MAJOR_PORTS;
-    let orgFilter = '';
-
-    if (!wide) {
-      request.input('organisation_id', organisation_id);
-      const orgRow = await request.query(
-        `SELECT organisation_name FROM mmt_organisation WHERE organisation_id = @organisation_id`
-      );
-      const myName = orgRow.recordset[0]?.organisation_name;
-      visiblePorts = MAJOR_PORTS.filter((o) => o.name === myName);
-
-      // a non-port organisation (or unknown org) has no data in this report
-      if (!visiblePorts.length) {
-        return res.status(403).json({ error: 'This report is not available for your organisation.' });
-      }
-      orgFilter = 'AND tbl_litigation_cases.organisation_id = @organisation_id';
-    }
-
-    // 3. build the SQL (parameterized org names)
-    const countCols = buildOrgCountCols(MAJOR_PORTS, 'mp_');
-    const nameList = bindOrgParams(request, MAJOR_PORTS, 'mp_');
-
-    const result = await request.query(`
-      SELECT
-        mmt_sub_domain.sub_domain_id AS [Sub Domain ID],
-        mmt_sub_domain.sub_domain_name AS [Sub Domain Name],
-        ${countCols},
-        SUM(CASE WHEN tbl_litigation_cases.organisation_name IN (${nameList}) THEN 1 ELSE 0 END) AS [Total]
-      FROM mmt_sub_domain
-      LEFT JOIN tbl_litigation_cases
-        ON mmt_sub_domain.sub_domain_id = tbl_litigation_cases.sub_domain
-        AND (tbl_litigation_cases.stage_id IS NULL OR tbl_litigation_cases.stage_id <> 7)
-        ${orgFilter}
-      GROUP BY mmt_sub_domain.sub_domain_id, mmt_sub_domain.sub_domain_name
-
-      UNION ALL
-
-      SELECT
-        NULL AS [Sub Domain ID],
-        'NULL' AS [Sub Domain Name],
-        ${countCols},
-        SUM(CASE WHEN tbl_litigation_cases.organisation_name IN (${nameList}) THEN 1 ELSE 0 END) AS [Total]
-      FROM tbl_litigation_cases
-      WHERE tbl_litigation_cases.sub_domain IS NULL
-        AND (tbl_litigation_cases.stage_id IS NULL OR tbl_litigation_cases.stage_id <> 7)
-        ${orgFilter}
-      GROUP BY tbl_litigation_cases.sub_domain;
-    `);
-
-    const rowData = result.recordset;
-    if (rowData.length === 0) {
-      return res.status(404).json({ error: 'No data available for this.' });
-    }
-
-    // 4. columns: admin gets all 13 ports, a port user gets only theirs
-    const columnDefs = [
-      { headerName: 'Sub Domain ID', field: 'Sub Domain ID', width: 100, hide: true },
-      { headerName: 'Sub Domain Name', field: 'Sub Domain Name', width: 350 },
-      {
-        headerName: 'Number of Active Cases',
-        headerClass: 'headercenter',
-        cellStyle: { textAlign: 'center' },
-        children: [
-          ...visiblePorts.map((o) => ({ headerName: o.name, field: o.key })),
-          { headerName: 'Total', field: 'Total' },
-        ],
-      },
-    ];
-
-    res.json({ columnDefs, rowData });
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Internal server error' });
-  }
-}
 
 const MAJOR_PORTS = [
   { key: 'ChPA',     name: 'Chennai Port Authority' },
@@ -1319,7 +1055,6 @@ async function addLitigationPetitionerAndRespondent(req, res) {
         return res.status(201).json({ message: "Inserted successfully" });
 
     } catch (error) {
-        console.log("error", error);
         return res.status(500).json({ message: 'Internal Server Error' });
     }
 }
@@ -1956,7 +1691,7 @@ async function checkCaseNumberExists(req, res) {
 export default {submitCaseStatus,getSubTableCourtCasesData,getLastLitigationCaseNumber,
     createLitigationCourtCase,addMinistryDetailsOfCounsel,
     createMinistryIntervention,addCourtCaseOMDetails,
-     getLitigationDomainReport, getLitigationSubDomainReport, getLitigationDomainAndSubDomainReport,
+    getLitigationDomainAndSubDomainReport,
     getLitigationPendencyPortWiseReport, getLitigationPendencyDomainWiseReport,  getAllLitigationData,addLitigationPetitionerAndRespondent,getLitigationPetitionerAndRespondent,
     getLitigationDomainAndSubDomainByOtherOrgReport,getLitigatonPendencyOtherOrgWiseReport,
 getLitigatonPendencyDomainWiseOtherOrgReport,checkCaseNumberExists
