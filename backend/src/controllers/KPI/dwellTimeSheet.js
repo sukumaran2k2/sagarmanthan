@@ -26,12 +26,6 @@ export const DWELL_VALUE_COLUMNS = [
 ];
 export const DWELL_VALUE_KEYS = DWELL_VALUE_COLUMNS.map((c) => c.key);
 
-/** Overall must lie between import and export; these are the triples it is checked on. */
-const OVERALL_CHECKS = [
-    { label: "Monthly", importKey: "monthly_import", exportKey: "monthly_export", overallKey: "monthly_overall" },
-    { label: "YTD", importKey: "ytd_import", exportKey: "ytd_export", overallKey: "ytd_overall" },
-];
-
 export const DWELL_MAX_HOURS = 10000;
 export const DWELL_MAX_FILE_BYTES = 2 * 1024 * 1024;
 export const OVERALL_ROW_KEY = "overall";
@@ -42,8 +36,6 @@ export const TOTAL_SMPA_ROW_LABEL = "SMPA Overall";
 // (Kolkata, Haldia) and the "SMPA Overall" row, so it has no row of its own.
 export const SMPA_GROUP_ORG_ID = 4;
 
-// Rounding of the overall figure in the sheet may put it a hair outside import..export
-const OVERALL_TOLERANCE = 0.01;
 // Only the first rows are parsed: the sheet has ~20, so anything far beyond is not this format
 const MAX_SHEET_ROWS = 200;
 const MAX_ERRORS = 50;
@@ -97,21 +89,6 @@ export function parseHours(raw) {
     return { value: Math.round(n * 100) / 100 };
 }
 
-/** Messages for overall figures that are not between import and export. */
-export function checkOverall(values) {
-    const problems = [];
-    for (const { label, importKey, exportKey, overallKey } of OVERALL_CHECKS) {
-        const [imp, exp, overall] = [values[importKey], values[exportKey], values[overallKey]];
-        if (imp === null || exp === null || overall === null) continue;
-        const low = Math.min(imp, exp) - OVERALL_TOLERANCE;
-        const high = Math.max(imp, exp) + OVERALL_TOLERANCE;
-        if (overall < low || overall > high) {
-            problems.push(`${label} Overall (${overall}) must be between ${label} Import (${imp}) and ${label} Export (${exp})`);
-        }
-    }
-    return problems;
-}
-
 /** Parses the six values of one row; returns { values, errors: [{ column, message }] }. */
 export function parseRowValues(rawValues) {
     const values = {};
@@ -121,7 +98,6 @@ export function parseRowValues(rawValues) {
         if (result.error) errors.push({ column: label, message: `${label} ${result.error}` });
         values[key] = result.value ?? null;
     }
-    if (!errors.length) checkOverall(values).forEach((message) => errors.push({ column: null, message }));
     return { values, errors };
 }
 

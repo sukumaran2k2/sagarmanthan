@@ -218,6 +218,7 @@ async function getDwellPeriods(req, res) {
 
     const fiscalYear = req.query.fiscalYear ? normaliseFiscalYear(req.query.fiscalYear) : null;
     if (req.query.fiscalYear && !fiscalYear) return sendError(res, 400, "Financial year must look like 2025-2026.");
+    const month = parseMonth(req.query.month);
     const { page, limit, search } = parseListQuery(req.query);
 
     try {
@@ -227,6 +228,10 @@ async function getDwellPeriods(req, res) {
         if (fiscalYear) {
             request.input("fyFilter", sql.NVarChar(20), fiscalYear);
             parts.push("d.fiscal_year = @fyFilter");
+        }
+        if (month) {
+            request.input("monthFilter", sql.Int, month);
+            parts.push("d.month = @monthFilter");
         }
         if (search) {
             request.input("search", sql.NVarChar(200), `%${search}%`);
@@ -246,6 +251,8 @@ async function getDwellPeriods(req, res) {
                        MAX(CASE WHEN d.is_overall = 1 THEN d.monthly_import END) AS monthly_import,
                        MAX(CASE WHEN d.is_overall = 1 THEN d.monthly_export END) AS monthly_export,
                        MAX(CASE WHEN d.is_overall = 1 THEN d.monthly_overall END) AS monthly_overall,
+                       MAX(CASE WHEN d.is_overall = 1 THEN d.ytd_import END) AS ytd_import,
+                       MAX(CASE WHEN d.is_overall = 1 THEN d.ytd_export END) AS ytd_export,
                        MAX(CASE WHEN d.is_overall = 1 THEN d.ytd_overall END) AS ytd_overall,
                        MAX(COALESCE(d.updated_date, d.created_date)) AS last_updated
                 FROM tbl_kpi_time_performance_dwell d

@@ -39,14 +39,11 @@ export const DWELL_UPLOAD_RULES = [
   'Every major port, the "SMPA Overall" row and the "All Major Ports (Overall)" row must be present exactly once. Keep the port names as in the template; extra spaces, capital letters and dash styles are ignored.',
   `Values are hours: numbers from 0 to ${DWELL_MAX_HOURS.toLocaleString('en-IN')}. More than 2 decimals are rounded.`,
   'Use "-" or leave the cell blank when a port has no data. It is saved as "no data", not as 0.',
-  'Overall must lie between Import and Export, for both the month and the YTD.',
   'Months that have not started cannot be uploaded. Uploading a month again replaces it after you confirm.',
   'All rows are checked before anything is saved: if any check fails, nothing is saved.',
 ];
 
 const NO_DATA_TOKENS = new Set(['', '-', 'na', 'n/a', 'nil', 'none']);
-// Rounding of the overall figure may put it a hair outside import..export (same as the server)
-const OVERALL_TOLERANCE = 0.01;
 
 /** One typed value (hours): { value } (null = no data) or { error }. Same rules as the upload. */
 export function parseDwellHours(raw) {
@@ -61,8 +58,7 @@ export function parseDwellHours(raw) {
 
 /**
  * Checks one row of typed values ({ monthly_import: '12.5', ... }).
- * Returns { values, cellErrors: { key: message } }; an Overall outside Import..Export is
- * reported on the Overall cell.
+ * Returns { values, cellErrors: { key: message } }.
  */
 export function checkDwellRow(rawValues) {
   const values = {};
@@ -72,18 +68,6 @@ export function checkDwellRow(rawValues) {
     if (result.error) cellErrors[c.key] = `${c.fullLabel} ${result.error}`;
     values[c.key] = result.value ?? null;
   });
-  if (!Object.keys(cellErrors).length) {
-    DWELL_VALUE_GROUPS.forEach((g) => {
-      const [imp, exp, overall] = g.columns.map((c) => values[c.key]);
-      if (imp === null || exp === null || overall === null) return;
-      const low = Math.min(imp, exp) - OVERALL_TOLERANCE;
-      const high = Math.max(imp, exp) + OVERALL_TOLERANCE;
-      if (overall < low || overall > high) {
-        const name = g.columns[0].fullLabel.split(' ')[0];
-        cellErrors[g.columns[2].key] = `${name} Overall (${overall}) must be between ${name} Import (${imp}) and ${name} Export (${exp})`;
-      }
-    });
-  }
   return { values, cellErrors };
 }
 

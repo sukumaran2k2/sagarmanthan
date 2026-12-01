@@ -7,7 +7,7 @@ import { deleteDwellTimePeriod, downloadDwellTimePeriodExcel, fetchDwellTimePeri
 import { usePortPerformanceStore } from '../../store/usePortPerformanceStore';
 import { useNotifier, COMMON_TOASTS, getErrorMessage } from '../../../../utils/notify';
 import { PORT_PERFORMANCE_TOASTS } from '../../toastMessages';
-import { buildFinancialYearOptions } from '../Traffic/trafficConstants';
+import { FY_MONTHS, buildFinancialYearOptions } from '../Traffic/trafficConstants';
 import { describePeriod, exportNumber, formatDate, formatQuantity, monthLabel } from '../Traffic/trafficFormat';
 import { copyRowsToClipboard, downloadExcel, downloadPdf } from '../Traffic/trafficExport';
 import { useDebouncedSearch, usePagedList } from '../Traffic/usePagedList';
@@ -17,6 +17,7 @@ import DwellUploadCard from './components/DwellUploadCard';
 import DwellEditModal from './components/DwellEditModal';
 
 const FY_OPTIONS = buildFinancialYearOptions().map((fy) => ({ value: fy, label: fy }));
+const MONTH_OPTIONS = FY_MONTHS.map((m) => ({ value: String(m.value), label: m.label }));
 
 const cellText = (column) => (params) => {
   const text = column.numeric
@@ -36,6 +37,8 @@ const GROUPS = [
       { field: 'monthly_import', label: 'Monthly Import', minWidth: 130, numeric: true },
       { field: 'monthly_export', label: 'Monthly Export', minWidth: 130, numeric: true },
       { field: 'monthly_overall', label: 'Monthly Overall', minWidth: 130, numeric: true },
+      { field: 'ytd_import', label: 'YTD Import', minWidth: 120, numeric: true },
+      { field: 'ytd_export', label: 'YTD Export', minWidth: 120, numeric: true },
       { field: 'ytd_overall', label: 'YTD Overall', minWidth: 120, numeric: true },
     ].map((c) => ({ ...c, exportValue: (r) => exportNumber(r[c.field]) })),
   },
@@ -63,16 +66,17 @@ export default function DwellTimeUploads({ canUpload, canEdit, canDelete, trigge
   const [editing, setEditing] = useState(null);
   const [downloadingKey, setDownloadingKey] = useState(null);
 
-  const { searchTerm, debouncedSearch, fiscalYear, showFilterPanel, currentPage, pageSize } = list;
+  const { searchTerm, debouncedSearch, fiscalYear, month, showFilterPanel, currentPage, pageSize } = list;
 
   useDebouncedSearch(searchTerm, actions.setDebouncedSearch);
 
   const params = useMemo(() => {
     const query = { page: currentPage, limit: pageSize };
     if (fiscalYear) query.fiscalYear = fiscalYear;
+    if (month) query.month = month;
     if (debouncedSearch) query.search = debouncedSearch;
     return query;
-  }, [currentPage, pageSize, fiscalYear, debouncedSearch]);
+  }, [currentPage, pageSize, fiscalYear, month, debouncedSearch]);
 
   const handleLoadError = useCallback(() => notify(COMMON_TOASTS.loadFailed('Dwell time uploads')), [notify]);
   const { rows, total, totalPages, loading, refreshing, reload } = usePagedList({
@@ -256,7 +260,7 @@ export default function DwellTimeUploads({ canUpload, canEdit, canDelete, trigge
         <ListToolbar
           showFilterPanel={showFilterPanel}
           onToggleFilters={() => actions.setShowFilterPanel((prev) => !prev)}
-          activeFiltersCount={fiscalYear ? 1 : 0}
+          activeFiltersCount={(fiscalYear ? 1 : 0) + (month ? 1 : 0)}
           onResetFilters={() => {
             actions.resetFilters();
             notify(COMMON_TOASTS.filtersReset());
@@ -281,6 +285,13 @@ export default function DwellTimeUploads({ canUpload, canEdit, canDelete, trigge
               onChange={(value) => actions.setFilters({ fiscalYear: value })}
               options={FY_OPTIONS}
               allLabel="All Years"
+            />
+            <FilterSelect
+              label="Month"
+              value={month}
+              onChange={(value) => actions.setFilters({ month: value })}
+              options={MONTH_OPTIONS}
+              allLabel="All Months"
             />
           </div>
         )}

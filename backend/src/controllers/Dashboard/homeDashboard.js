@@ -658,7 +658,10 @@ const ORGANISATION_ROWS = [
     label: "National Monetisation Pipeline",
     moduleCode: "NMP",
     type: "date",
-    emptyStatus: "NOT_APPLICABLE",
+    // NMP applies to Major Ports only: a major port with nothing entered is No data entered,
+    // and the row is not shown for other organisations
+    emptyStatus: "NO_DATA",
+    onlyGroups: ["MAJOR_PORTS"],
     load: loadNmp,
   },
   {
@@ -674,11 +677,11 @@ const ORGANISATION_ROWS = [
 async function loadOrganisationColumns({ ministryView, organisationId }) {
   if (!ministryView) {
     const rows = await runQuery(
-      `SELECT organisation_id, organisation_name, organisation_code, organisation_label
+      `SELECT organisation_id, organisation_name, organisation_code, organisation_label, hr_cluster_id
        FROM mmt_organisation WHERE organisation_id = @organisationId`,
       (r) => r.input("organisationId", sql.Int, organisationId)
     );
-    return rows.map((o) => toOrganisationColumn(o, "OWN"));
+    return rows.map((o) => toOrganisationColumn(o, organisationGroup(o)));
   }
   const rows = await runQuery(`
     SELECT organisation_id, organisation_name, organisation_code, organisation_label, hr_cluster_id
@@ -688,10 +691,10 @@ async function loadOrganisationColumns({ ministryView, organisationId }) {
       AND (hr_cluster_id = ${MAJOR_PORT_CLUSTER_ID} OR organisation_id IN (${OTHER_ORGANISATION_IDS.join(",")}))
     ORDER BY organisation_name
   `);
-  return rows.map((o) =>
-    toOrganisationColumn(o, o.hr_cluster_id === MAJOR_PORT_CLUSTER_ID ? "MAJOR_PORTS" : "OTHER_ORGANISATIONS")
-  );
+  return rows.map((o) => toOrganisationColumn(o, organisationGroup(o)));
 }
+
+const organisationGroup = (o) => (o.hr_cluster_id === MAJOR_PORT_CLUSTER_ID ? "MAJOR_PORTS" : "OTHER_ORGANISATIONS");
 
 function toOrganisationColumn(o, group) {
   return {
@@ -702,12 +705,15 @@ function toOrganisationColumn(o, group) {
   };
 }
 
+/** Rows with onlyGroups (NMP: Major Ports) apply only to organisations in those groups. */
+const rowAppliesTo = (row, org) => !row.onlyGroups || row.onlyGroups.includes(org.group);
+
 function toOrganisationCells(row, organisations, loaded) {
   const { valueByOrg, assignedOrgs } = loaded;
   const cells = {};
   for (const org of organisations) {
     const value = valueByOrg.get(org.id);
-    if (row.notApplicableTo?.includes(org.id)) cells[org.id] = { status: "NOT_APPLICABLE" };
+    if (row.notApplicableTo?.includes(org.id) || !rowAppliesTo(row, org)) cells[org.id] = { status: "NOT_APPLICABLE" };
     else if (assignedOrgs && !assignedOrgs.has(org.id)) cells[org.id] = { status: "NONE_ACTIVE" };
     else if (value) cells[org.id] = row.toCell ? row.toCell(org.id, value) : { value };
     else cells[org.id] = { status: row.emptyStatus };
@@ -726,9 +732,12 @@ function organisationHasModule(user, moduleCode) {
 
 async function loadOrganisationSection(user, view) {
   const organisations = await loadOrganisationColumns(view);
+  // An organisation user sees only rows that apply to their organisation (NMP: major ports only)
   const rowsForUser = view.ministryView
     ? ORGANISATION_ROWS
-    : ORGANISATION_ROWS.filter((row) => organisationHasModule(user, row.moduleCode));
+    : ORGANISATION_ROWS.filter(
+        (row) => organisationHasModule(user, row.moduleCode) && organisations.every((o) => rowAppliesTo(row, o))
+      );
 
   const settled = await Promise.allSettled(
     rowsForUser.map(async (row) => {
@@ -742,6 +751,8 @@ async function loadOrganisationSection(user, view) {
 
   const rows = rowsForUser.map((row, i) => {
     const base = { key: row.key, label: row.label, moduleCode: row.moduleCode, type: row.type };
+    // Tells the Ministry tables which organisation group shows the row
+    if (row.onlyGroups) base.groups = row.onlyGroups;
     const result = settled[i];
     if (result.status === "rejected") {
       console.error(`Home dashboard: organisation row ${row.key} failed:`, result.reason?.message);

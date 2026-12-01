@@ -3,6 +3,7 @@ import { ORGANISATION_GROUPS, ORGANISATION_ROW_CONFIG } from '../config/dashboar
 import ModuleName from './ModuleName';
 import StatusMatrix from './StatusMatrix';
 import { StatusPill } from './StatusCell';
+import { numberRows, rowsForGroup } from '../utils/dataEntryStatus';
 
 /** Ministry view: one table per organisation group, switched with tabs. */
 function OrganisationMatrix({ section, asOn, onNavigate, startNumber }) {
@@ -42,7 +43,7 @@ function OrganisationMatrix({ section, asOn, onNavigate, startNumber }) {
       </div>
       <StatusMatrix
         columns={group.columns}
-        rows={section.rows}
+        rows={rowsForGroup(section.rows, group.key)}
         rowConfig={ORGANISATION_ROW_CONFIG}
         asOn={asOn}
         onNavigate={onNavigate}
@@ -58,6 +59,7 @@ function OrganisationMatrix({ section, asOn, onNavigate, startNumber }) {
 function OwnOrganisationList({ section, asOn, onNavigate, startNumber }) {
   const org = section.columns[0];
   if (!org) return null;
+  const numbers = numberRows(section.rows, ORGANISATION_ROW_CONFIG, startNumber);
   return (
     <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
       {section.rows.map((row, index) => {
@@ -68,7 +70,9 @@ function OwnOrganisationList({ section, asOn, onNavigate, startNumber }) {
             className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800/40"
           >
             <div className="flex min-w-0 items-baseline gap-2">
-              <span className="text-[11px] font-medium tabular-nums text-slate-400">{startNumber + index}.</span>
+              {numbers[index] !== null && (
+                <span className="text-[11px] font-medium tabular-nums text-slate-400">{numbers[index]}.</span>
+              )}
               <ModuleName
                 label={row.label}
                 moduleCode={row.moduleCode}
