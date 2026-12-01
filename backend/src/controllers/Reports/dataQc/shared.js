@@ -158,7 +158,8 @@ export const PROJECT_DROP_REQUEST_APPLY = `
 
 export const ACTIVE_PROJECT_FILTER = `
   ISNULL(sp.sub_status, p.status) != 0
-  AND (dropReq.drop_status IS NULL OR dropReq.drop_status = 'Rejected')
+  -- Approved drops already have status 0; an approved request on a re-activated project (status 1) stays active.
+  AND ISNULL(dropReq.drop_status, '') <> 'Waiting for Approval'
   AND ISNULL(sp.sub_current_project_stage_id, p.current_project_stage_id) != 99
 `;
 
