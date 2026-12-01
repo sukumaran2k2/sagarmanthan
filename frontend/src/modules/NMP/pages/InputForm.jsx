@@ -705,195 +705,9 @@ function LandAbstractForm({ formData, onChange }) {
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
-// ██  PARCEL FORM (stage-aware) — Future Monetisation Plan
-// ══════════════════════════════════════════════════════════════════════════════
-
-function ParcelForm({ formType, formData, onChange, stage }) {
-  const isFuture = formType === 'future-land';
-
-  const totalValue = useMemo(() => {
-    const a = parseFloat(formData.upfront_premium) || 0;
-    const b = parseFloat(formData.npv_lease_rental) || 0;
-    const c = parseFloat(formData.estimated_private_investment) || 0;
-    if (!a && !b && !c) return null;
-    return (a + b + c).toFixed(2);
-  }, [formData.upfront_premium, formData.npv_lease_rental, formData.estimated_private_investment]);
-
-  return (
-    <div>
-      {/* ── Stage 1: Basic Details ── */}
-    {stage === 1 && (
-  <Section number={1} title="Basic Details" id="section-1">
-    {/* Row 1 */}
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-      <div>
-        <FLabel label="Parcel Detail" required />
-        <input type="text" value={formData.parcel_detail || ''} onChange={(e) => onChange('parcel_detail', e.target.value)} className={inputCls} />
-      </div>
-      <div>
-        <FLabel label="Area (Acres)" required />
-        <input type="number" step="any" value={formData.area_acres || ''} onChange={(e) => onChange('area_acres', e.target.value)} className={inputCls} />
-      </div>
-      <SelectField label="Lease Status" required name="lease_status_id" options={FUTURE_LEASE_STATUS_OPTIONS} formData={formData} onChange={onChange} />
-    </div>
-
-    {/* Row 2 */}
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-      <div className="space-y-3">
-        <SelectField label="Purpose" required name="purpose_id" options={NMP_PURPOSE_OPTIONS} formData={formData} onChange={onChange} />
-        {formData.purpose_id === 4 && (
-          <OtherField label="Other Purpose" name="other_purpose" formData={formData} onChange={onChange} />
-        )}
-      </div>
-      <div className="space-y-3">
-        <SelectField label="Sector" required name="sector_id" options={NMP_SECTOR_OPTIONS} formData={formData} onChange={onChange} />
-        {formData.sector_id === 11 && (
-          <OtherField label="Other Sector" name="other_sector" formData={formData} onChange={onChange} />
-        )}
-      </div>
-      <div>
-        <FLabel label="Name of Specific Industry/Commercial Activities" required />
-        <input type="text" value={formData.industry_name || ''} onChange={(e) => onChange('industry_name', e.target.value)} className={inputCls} />
-      </div>
-    </div>
-
-    {/* Row 3 */}
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-      <SelectField label="Mode of Allotment" required name="mode_of_allotment_id" options={NMP_MODE_OPTIONS} formData={formData} onChange={onChange} />
-      <SelectField label="Status" required name="status_id" options={NMP_STATUS_OPTIONS} formData={formData} onChange={onChange} />
-      <div>
-        <FLabel label={isFuture ? 'Target Yr of Monetisation' : 'Year of Allotment (FY)'} required />
-        <select value={formData[isFuture ? 'target_yr_monetisation' : 'year_of_allotment'] || ''} onChange={(e) => onChange(isFuture ? 'target_yr_monetisation' : 'year_of_allotment', e.target.value)} className={inputCls}>
-          <option value="">--Select Year--</option>
-          {FY_OPTIONS.map((y) => <option key={y} value={y}>{y}</option>)}
-        </select>
-      </div>
-    </div>
-  </Section>
-)}
-
-      {/* ── Stage 2: Financial Details ── */}
-      {stage === 2 && (
-        <Section number={2} title="Financial Details" id="section-2">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-              <FLabel label="Upfront Premium [A] (INR Cr)" required />
-              <input type="number" step="any" value={formData.upfront_premium || ''} onChange={(e) => onChange('upfront_premium', e.target.value)} className={inputCls} />
-            </div>
-             <div>
-              <FLabel label="Annual Base Lease Rental (INR Cr)" required />
-              <input type="number" step="any" value={formData.annual_base_lease_rental || ''} onChange={(e) => onChange('annual_base_lease_rental', e.target.value)} className={inputCls} />
-            </div>
-            
-            <div>
-              <FLabel label="Lease Tenure (Years)" required />
-              <input type="number" step="any" value={formData.lease_tenure || ''} onChange={(e) => onChange('lease_tenure', e.target.value)} className={inputCls} />
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <FLabel label="Escalation Rate (% YoY)" required />
-              <input type="number" step="any" value={formData.escalation_rate || ''} onChange={(e) => onChange('escalation_rate', e.target.value)} className={inputCls} />
-            </div>
-            <div>
-              <FLabel label="Frequency of Escalation (Years)" required />
-              <input type="number" step="any" value={formData.frequency_of_escalation || ''} onChange={(e) => onChange('frequency_of_escalation', e.target.value)} className={inputCls} />
-            </div>
-            <div>
-              <FLabel label="NPV of Lease Rentals @12% [B] (INR Cr)" required />
-              <input type="number" step="any" value={formData.npv_lease_rental || ''} onChange={(e) => onChange('npv_lease_rental', e.target.value)} className={inputCls} />
-            </div>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <FLabel label="Estimated Private Investment [C] (INR Cr)" required />
-              <input type="number" step="any" value={formData.estimated_private_investment || ''} onChange={(e) => onChange('estimated_private_investment', e.target.value)} className={inputCls} />
-            </div>
-            <div>
-              <FLabel label="Total Monetization Value [A+B+C] (INR Cr)" required auto />
-              <div className={autoCls}>{totalValue ?? '—'}</div>
-            </div>
-            <div>
-              <FLabel label="Lease rental received in FY2025-26 (INR Cr)" required />
-              <input type="number" step="any" value={formData.lease_rental_received || ''} onChange={(e) => onChange('lease_rental_received', e.target.value)} className={inputCls} />
-            </div>
-          </div>
-        </Section>
-      )}
-
-      {/* ── Stage 3: Lessee & Milestones ── */}
-      {stage === 3 && (
-        <>
-          <Section number={3} title="Lessee & Milestone Details" id="section-3">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <FLabel label="Agency/Lessee Name"  />
-                <input type="text" value={formData.lessee_name || ''} onChange={(e) => onChange('lessee_name', e.target.value)} className={inputCls} />
-              </div>
-              <SelectField label="Type of Agency/Lessee"  name="type_of_lessee_id" options={NMP_LESSEE_TYPE_OPTIONS} formData={formData} onChange={onChange} />
-            </div>
-            {formData.type_of_lessee_id === 5 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
-              <div />
-              <OtherField label="Other Agency/Lessee" name="other_agency" formData={formData} onChange={onChange} />
-            </div>
-          )}
-          </Section>
-
-          <MilestoneRow title="NIT Date" keyPrefix="nit" formData={formData} onChange={onChange} />
-          <div className="mb-5" />
-
-          <MilestoneRow title="Agreement Date" keyPrefix="agreement" formData={formData} onChange={onChange} />
-          <div className="mb-5" />
-          <div className="px-5 py-0 mb-5">
-            <div className="mt-4 max-w-xs">
-              <SelectField label="Agreement Signed" required name="agreement_signed_id" options={AGREEMENT_SIGNED_OPTIONS} formData={formData} onChange={onChange} />
-            </div>
-          </div>
-
-          <MilestoneRow title="Completion of construction" keyPrefix="construction" formData={formData} onChange={onChange} />
-        </>
-      )}
-
-      {/* ── Stage 4: Remarks & Review ── */}
-      {stage === 4 && (
-        <Section number={4} title="Remarks & Review" id="section-4">
-          <div>
-            <FLabel label="Remarks" />
-            <textarea rows={4} value={formData.remarks || ''} onChange={(e) => onChange('remarks', e.target.value)} className="w-full px-3 py-2.5 text-xs border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:ring-2 focus:ring-blue-500 outline-none transition resize-y" />
-          </div>
-
-          <div className="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg px-4 py-3 text-green-700 dark:text-green-400 font-bold text-xs">
-            All stages completed. Review the summary below and submit.
-          </div>
-
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-            <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-3 border border-slate-200 dark:border-slate-700">
-              <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">Upfront Premium [A]</div>
-              <div className="text-lg font-extrabold text-slate-800 dark:text-slate-100">{formData.upfront_premium || '—'} <span className="text-xs font-normal text-slate-400">₹ Cr</span></div>
-            </div>
-            <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-3 border border-slate-200 dark:border-slate-700">
-              <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">NPV of Lease Rentals [B]</div>
-              <div className="text-lg font-extrabold text-teal-700 dark:text-teal-400">{formData.npv_lease_rental || '—'} <span className="text-xs font-normal text-slate-400">₹ Cr</span></div>
-            </div>
-            <div className="bg-slate-50 dark:bg-slate-800 rounded-lg p-3 border border-slate-200 dark:border-slate-700">
-              <div className="text-[10px] text-slate-400 uppercase font-bold mb-1">Total [A+B+C]</div>
-              <div className="text-lg font-extrabold text-slate-800 dark:text-slate-100">{totalValue ?? '—'} <span className="text-xs font-normal text-slate-400">₹ Cr</span></div>
-            </div>
-          </div>
-        </Section>
-      )}
-    </div>
-  );
-}
-
-// ══════════════════════════════════════════════════════════════════════════════
 // ██  PAST LAND FORM (stage-aware)
 // ══════════════════════════════════════════════════════════════════════════════
-const DISCOUNT_RATE = 0.12;
-
-// NPV = ALR × (1 + Escalation Rate / 100)^((Tenure - 1) / Frequency)
-//       ÷ (1 + 12% × ALR)^Tenure
+const DISCOUNT_RATE = 0.12; // fixed 12%
 
 const calcNpv = (r) => {
   const alr = parseFloat(r.annual_base_lease_rental);
@@ -901,21 +715,24 @@ const calcNpv = (r) => {
   const freq = parseFloat(r.frequency_of_escalation);
   const tenure = parseFloat(r.lease_tenure);
 
-  if ([alr, esc, freq, tenure].some(Number.isNaN) ||
-      freq <= 0 || tenure <= 0) {
+  if ([alr, esc, freq, tenure].some(Number.isNaN) || freq <= 0 || tenure <= 0) {
     return '';
   }
 
-  const numerator =
-    Math.pow(alr * (1 + esc / 100), (tenure - 1) / freq);
+  const years = Math.floor(tenure);
+  let npv = 0;
 
-  const denominator =
-    Math.pow(1 + DISCOUNT_RATE * alr, tenure);
-
-  const npv = numerator / denominator;
+  for (let t = 1; t <= years; t++) {
+    const power = Math.round((t - 1) / freq); // 
+    const rental = alr * Math.pow(1 + esc / 100, power);
+    npv += rental / Math.pow(1 + DISCOUNT_RATE, t); // 1.12^1 ... 1.12^30
+  }
 
   return Number.isFinite(npv) ? npv.toFixed(2) : '';
 };
+const WHOLE_FIELDS = ['frequency_of_escalation', 'lease_tenure'];
+const toWhole = (v) => String(v ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, ''); // digits only, no leading zeros
+
 function PastLandForm({ formData, onChange, stage = 1, isFuture = false }) {
   const defaultRow = { sor_from: '', sor_to: '', annual_base_lease_rental: '', escalation_rate: '', frequency_of_escalation: '', lease_tenure: '', npv: '' };
 
@@ -948,10 +765,11 @@ function PastLandForm({ formData, onChange, stage = 1, isFuture = false }) {
     onChange('npv_lease_rental', totalNpv > 0 ? totalNpv.toFixed(2) : '');
   }, [sorRows, totalNpv]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const updateRow = (idx, field, val) =>
+const updateRow = (idx, field, val) =>
   setSorRows(prev => prev.map((r, i) => {
     if (i !== idx) return r;
-    const next = { ...r, [field]: val };
+    const clean = WHOLE_FIELDS.includes(field) ? toWhole(val) : val;
+    const next = { ...r, [field]: clean };
     return { ...next, npv: calcNpv(next) };
   }));
   const addRow = () => setSorRows(prev => [...prev, { ...defaultRow }]);
@@ -1095,8 +913,18 @@ function PastLandForm({ formData, onChange, stage = 1, isFuture = false }) {
                     
                     <td className="px-3 py-2"><input type="number" step="any" value={row.annual_base_lease_rental || ''} onChange={e => updateRow(idx, 'annual_base_lease_rental', e.target.value)} className={`${inputCls} w-28`} /></td>
                     <td className="px-3 py-2"><input type="number" step="any" value={row.escalation_rate || ''} onChange={e => updateRow(idx, 'escalation_rate', e.target.value)} className={`${inputCls} w-24`} /></td>
-                    <td className="px-3 py-2"><input type="number" step="any" value={row.frequency_of_escalation || ''} onChange={e => updateRow(idx, 'frequency_of_escalation', e.target.value)} className={`${inputCls} w-24`} /></td>
-                    <td className="px-3 py-2"><input type="number" step="any" value={row.lease_tenure || ''} onChange={e => updateRow(idx, 'lease_tenure', e.target.value)} className={`${inputCls} w-24`} /></td>
+                      <td className="px-3 py-2">
+                        <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3}
+                          value={row.frequency_of_escalation || ''}
+                          onChange={e => updateRow(idx, 'frequency_of_escalation', e.target.value)}
+                          className={`${inputCls} w-24`} />
+                      </td>
+                      <td className="px-3 py-2">
+                        <input type="text" inputMode="numeric" pattern="[0-9]*" maxLength={3}
+                          value={row.lease_tenure || ''}
+                          onChange={e => updateRow(idx, 'lease_tenure', e.target.value)}
+                          className={`${inputCls} w-24`} />
+                      </td>
                     <td className="px-3 py-2"><div className={`${autoCls} w-28`}>{row.npv}</div></td>
                     <td className="px-3 py-2 text-center">{sorRows.length > 1 && <button type="button" onClick={() => removeRow(idx)} className="text-rose-500 hover:text-rose-700 font-extrabold text-base cursor-pointer leading-none">×</button>}</td>
                   </tr>

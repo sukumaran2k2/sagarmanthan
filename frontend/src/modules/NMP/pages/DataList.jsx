@@ -551,8 +551,6 @@ autoTable(doc, {
   margin: { left: margin, right: margin, bottom: 20 },
 });
 
-doc.save(`${exportBaseName}.pdf`);
-
     doc.save(`${exportBaseName}.pdf`);
     triggerNotification?.(`Downloaded ${exportBaseName}.pdf`, 'success');
   } catch (err) {
