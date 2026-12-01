@@ -83,7 +83,6 @@ export default function ShipbuildingReport({
       .then((res) => {
         if (cancelled) return;
         const data = res?.data;
-        console.log(`${code} API response:`, data);
         const list = Array.isArray(data?.rowData) ? data.rowData
           : Array.isArray(data) ? data
           : Array.isArray(data?.data) ? data.data : [];
@@ -92,7 +91,6 @@ export default function ShipbuildingReport({
       })
       .catch((err) => {
         if (cancelled) return;
-        console.error(`Error loading report ${code}:`, err);
         notify(COMMON_TOASTS.loadFailed(title));
         setRows([]);
         setServerCols([]);

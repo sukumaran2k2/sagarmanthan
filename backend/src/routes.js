@@ -1463,30 +1463,29 @@ router.get("/Financial-Fin-Year-Chart-Data", financialParameterTab.getFinancialF
 
 // -------------------------------------------KPI 2.1 -----------------------------------------------------
 router.post("/add-kpi2-1-1", auth, requireModulePermission("KPI_DGS", "create"),  dgsTabList.createDgsKpi2_1_1Data);
-// router.get("/previousCumulative-2-1-data/:year/:month", dgsTabList.getPreviousCumulativeData);
 router.get("/previousCumulative-2-1-data/:year/:month", auth, requireModulePermission("KPI_DGS", "read"),  dgsTabList.getPreviousCumulativeData);
-// router.get("/kpi2-1-list", dgsTabList.getKpi2_1_List);
 router.get("/kpi2-1-list", auth, requireModulePermission("KPI_DGS", "read"),  dgsTabList.getKpi2_1_List);
-// router.get("/getedit-2-1-data/:year/:month", dgsTabList.getUpdateMmd_2_1Data);
 router.get("/getedit-2-1-data/:year/:month", auth, requireModulePermission("KPI_DGS", "read"),  dgsTabList.getUpdateMmd_2_1Data);
 router.put("/edit-2-1-data", auth, requireModulePermission("KPI_DGS", "update"),  dgsTabList.editDgsKpi2_1Data);
-// router.put("/edit-2-1-data", dgsTabList.editDgsKpi2_1Data);
 
-router.get("/kpi2-2-list", KpiDGS_2_2_Tab.getKpi2_2_List);
-router.get("/checkData-2-2-data/:applicationNumber", KpiDGS_2_2_Tab.checkData_2_2);
-router.post("/add-2-2-1-data", KpiDGS_2_2_Tab.addDgsKpi2_2_1Data);
-router.put("/edit-2-2-1-data", KpiDGS_2_2_Tab.editDgsKpi2_2_1Data);
+// DGS K-2.2 In-Principle Approval & Financial Assistance
+const dgs22Read = requireModulePermission("KPI_DGS", "read");
+const dgs22FormLookup = requireAnyModulePermission("KPI_DGS", ["create", "update", "read"]);
+router.get("/kpi2-2-list", auth, dgs22Read, KpiDGS_2_2_Tab.getKpi2_2_List);
+router.get("/checkData-2-2-data/:applicationNumber", auth, dgs22FormLookup, KpiDGS_2_2_Tab.checkData_2_2);
+router.post("/add-2-2-1-data", auth, requireModulePermission("KPI_DGS", "create"), KpiDGS_2_2_Tab.addDgsKpi2_2_1Data);
+router.put("/edit-2-2-1-data", auth, requireModulePermission("KPI_DGS", "update"), KpiDGS_2_2_Tab.editDgsKpi2_2_1Data);
 
-router.get("/kpi2-2-template", KpiDGS_2_2_Tab.downloadSampleDocument);
-router.get("/getedit-2-2-data/:uniqueAppId", KpiDGS_2_2_Tab.getUpdateMmd_2_2Data);
-router.get("/kpi2-2-fa-list", KpiDGS_2_2_Tab.getKpi2_2_FA_List);
-router.get("/checkData-2-2-fa-data/:fundApplicationNumber", KpiDGS_2_2_Tab.checkData_2_2_Fa);
-router.post("/add-2-2-fa-data", KpiDGS_2_2_Tab.addDgsKpi2_2_Fa_Data);
-router.put("/edit-2-2-fa-data", KpiDGS_2_2_Tab.editDgsKpi2_2_Fa_Data);
+router.get("/kpi2-2-template", auth, dgs22Read, KpiDGS_2_2_Tab.downloadSampleDocument);
+router.get("/getedit-2-2-data/:uniqueAppId", auth, dgs22FormLookup, KpiDGS_2_2_Tab.getUpdateMmd_2_2Data);
+router.get("/kpi2-2-fa-list", auth, dgs22Read, KpiDGS_2_2_Tab.getKpi2_2_FA_List);
+router.get("/checkData-2-2-fa-data/:fundApplicationNumber", auth, dgs22FormLookup, KpiDGS_2_2_Tab.checkData_2_2_Fa);
+router.post("/add-2-2-fa-data", auth, requireModulePermission("KPI_DGS", "create"), KpiDGS_2_2_Tab.addDgsKpi2_2_Fa_Data);
+router.put("/edit-2-2-fa-data", auth, requireModulePermission("KPI_DGS", "update"), KpiDGS_2_2_Tab.editDgsKpi2_2_Fa_Data);
 
-router.get("/getedit-2-2-fa/:fundAppId", KpiDGS_2_2_Tab.getUpdateMmd_2_2Fa_Data);
+router.get("/getedit-2-2-fa/:fundAppId", auth, dgs22FormLookup, KpiDGS_2_2_Tab.getUpdateMmd_2_2Fa_Data);
 
-router.get("/kpi2-2-fa-template", KpiDGS_2_2_Tab.downloadFASampleDocument);
+router.get("/kpi2-2-fa-template", auth, dgs22Read, KpiDGS_2_2_Tab.downloadFASampleDocument);
 
 // DGS K-2.3 Exam Performance: KPI_DGS rights on every route (login is checked for all routes above).
 // The input-form lookups (grid, duplicate check, saved entry) also serve users who can only add or edit.
@@ -1494,71 +1493,83 @@ const dgs23Read = requireModulePermission("KPI_DGS", "read");
 const dgs23FormLookup = requireAnyModulePermission("KPI_DGS", ["create", "update", "read"]);
 
 // 2.3.2 (the save adds new rows and updates saved ones; the handler checks create / update for each)
-router.get("/get_addkpi2_3_masterdata/:year/:month/:type", dgs23FormLookup, KpiDGS_2_3_Tab.getAddKpi2_3_Masterdata);
-router.get("/get_editkpi2_3_masterdata/:year/:month/:typeId", dgs23FormLookup, KpiDGS_2_3_Tab.getEditKpi2_3_Masterdata);
+router.get("/get_addkpi2_3_masterdata/:year/:month/:type", auth, dgs23FormLookup, KpiDGS_2_3_Tab.getAddKpi2_3_Masterdata);
+router.get("/get_editkpi2_3_masterdata/:year/:month/:typeId", auth, dgs23FormLookup, KpiDGS_2_3_Tab.getEditKpi2_3_Masterdata);
 
-router.get("/checkData-2-3-2-data/:year/:month/:onType", dgs23FormLookup, KpiDGS_2_3_Tab.checkData_2_3_2);
-router.post('/add-kpi2-3-2', requireAnyModulePermission("KPI_DGS", ["create", "update"]), validateKpiBody, KpiDGS_2_3_Tab.createDgsKpi2_3_2Data);
-router.get("/kpi2-3-2-list", dgs23Read, KpiDGS_2_3_Tab.getKpi2_3_2_List);
+router.get("/checkData-2-3-2-data/:year/:month/:onType", auth, dgs23FormLookup, KpiDGS_2_3_Tab.checkData_2_3_2);
+router.post('/add-kpi2-3-2', auth, requireAnyModulePermission("KPI_DGS", ["create", "update"]), validateKpiBody, KpiDGS_2_3_Tab.createDgsKpi2_3_2Data);
+router.get("/kpi2-3-2-list", auth, dgs23Read, KpiDGS_2_3_Tab.getKpi2_3_2_List);
 
 // 2.3.1
-router.get("/checkData-2-3-1-data/:year/:month", dgs23FormLookup, KpiDGS_2_3_Tab.checkData_2_3_1);
-router.post('/add-kpi2-3-1', requireModulePermission("KPI_DGS", "create"), validateKpiBody, KpiDGS_2_3_Tab.createDgsKpi2_3_1Data);
-router.get("/kpi2-3-1-list", dgs23Read, KpiDGS_2_3_Tab.getKpi2_3_1_List);
-router.get("/getedit-2-3-1-data/:year/:month", dgs23FormLookup, KpiDGS_2_3_Tab.getUpdateMmd_2_3_1Data);
-router.put("/edit-2-3-1-data", requireModulePermission("KPI_DGS", "update"), validateKpiBody, KpiDGS_2_3_Tab.editDgsKpi2_3_1Data);
+router.get("/checkData-2-3-1-data/:year/:month", auth, dgs23FormLookup, KpiDGS_2_3_Tab.checkData_2_3_1);
+router.post('/add-kpi2-3-1', auth, requireModulePermission("KPI_DGS", "create"), validateKpiBody, KpiDGS_2_3_Tab.createDgsKpi2_3_1Data);
+router.get("/kpi2-3-1-list", auth, dgs23Read, KpiDGS_2_3_Tab.getKpi2_3_1_List);
+router.get("/getedit-2-3-1-data/:year/:month", auth, dgs23FormLookup, KpiDGS_2_3_Tab.getUpdateMmd_2_3_1Data);
+router.put("/edit-2-3-1-data", auth, requireModulePermission("KPI_DGS", "update"), validateKpiBody, KpiDGS_2_3_Tab.editDgsKpi2_3_1Data);
 
+// DGS K-2.6 Flag State Inspection
+const dgs26Read = requireModulePermission("KPI_DGS", "read");
+const dgs26FormLookup = requireAnyModulePermission("KPI_DGS", ["create", "update", "read"]);
 //2.6.1
-router.get("/checkData-2-6-1-data/:year/:month/:mmdName", dgsTab.checkData_2_6_1);
-router.post('/add-kpi2-6-1', dgsTab.createDgsKpi2_6_1Data);
-router.get("/kpi2-6-1-list", dgsTabList.getKpi2_6_1_List);
-router.get("/getedit-2-6-1-data/:year/:month/:mmdId", dgsTabList.getUpdateMmd_2_6_1Data);
-router.put("/edit-2-6-1-data", dgsTabList.editDgsKpi2_6_1Data);
-router.delete("/delete-2-6-1-data/:year/:month/:mmdId", dgsTabList.deleteDgsKpi2_6_1Data);
+router.get("/checkData-2-6-1-data/:year/:month/:mmdName", auth, dgs26FormLookup, dgsTab.checkData_2_6_1);
+router.post('/add-kpi2-6-1', auth, requireModulePermission("KPI_DGS", "create"), dgsTab.createDgsKpi2_6_1Data);
+router.get("/kpi2-6-1-list", auth, dgs26Read, dgsTabList.getKpi2_6_1_List);
+router.get("/getedit-2-6-1-data/:year/:month/:mmdId", auth, dgs26FormLookup, dgsTabList.getUpdateMmd_2_6_1Data);
+router.put("/edit-2-6-1-data", auth, requireModulePermission("KPI_DGS", "update"), dgsTabList.editDgsKpi2_6_1Data);
+router.delete("/delete-2-6-1-data/:year/:month/:mmdId", auth, requireModulePermission("KPI_DGS", "delete"), dgsTabList.deleteDgsKpi2_6_1Data);
 
 //2.6.2
-router.get("/checkData-2-6-2-data/:year/:month", dgsTab.checkData_2_6_2);
-router.post('/add-kpi2-6-2-data', dgsTab.createDgsKpi2_6_2Data);
-router.get("/kpi2-6-2-list", dgsTabList.getKpi2_6_2_List);
-router.get("/getedit-2-6-2-data/:year/:month", dgsTabList.getUpdate_2_6_2Data);
-router.put("/edit-2-6-2-data", dgsTabList.editDgsKpi2_6_2Data);
-router.delete("/delete-2-6-2-data/:year/:month", dgsTabList.deleteDgsKpi2_6_2Data);
+router.get("/checkData-2-6-2-data/:year/:month", auth, dgs26FormLookup, dgsTab.checkData_2_6_2);
+router.post('/add-kpi2-6-2-data', auth, requireModulePermission("KPI_DGS", "create"), dgsTab.createDgsKpi2_6_2Data);
+router.get("/kpi2-6-2-list", auth, dgs26Read, dgsTabList.getKpi2_6_2_List);
+router.get("/getedit-2-6-2-data/:year/:month", auth, dgs26FormLookup, dgsTabList.getUpdate_2_6_2Data);
+router.put("/edit-2-6-2-data", auth, requireModulePermission("KPI_DGS", "update"), dgsTabList.editDgsKpi2_6_2Data);
+router.delete("/delete-2-6-2-data/:year/:month", auth, requireModulePermission("KPI_DGS", "delete"), dgsTabList.deleteDgsKpi2_6_2Data);
+// DGS K-2.7 Port State Inspection
+const dgs27Read = requireModulePermission("KPI_DGS", "read");
+const dgs27FormLookup = requireAnyModulePermission("KPI_DGS", ["create", "update", "read"]);
 //2.7.1
-router.get("/checkData-2-7-1-data/:year/:month/:mmdName", dgsTab.checkData_2_7_1);
-router.post('/add-kpi2-7-1', dgsTab.createDgsKpi2_7_1Data);
-router.get("/kpi2-7-1-list", dgsTabList.getKpi2_7_1_List);
-router.get("/getedit-2-7-1-data/:year/:month/:mmdId", dgsTabList.getUpdateMmd_2_7_1Data);
-router.put("/edit-2-7-1-data", dgsTabList.editDgsKpi2_7_1Data);
-router.delete("/delete-2-7-1-data/:year/:month/:mmdId", dgsTabList.deleteMmd_2_7_1Data);
+router.get("/checkData-2-7-1-data/:year/:month/:mmdName", auth, dgs27FormLookup, dgsTab.checkData_2_7_1);
+router.post('/add-kpi2-7-1', auth, requireModulePermission("KPI_DGS", "create"), dgsTab.createDgsKpi2_7_1Data);
+router.get("/kpi2-7-1-list", auth, dgs27Read, dgsTabList.getKpi2_7_1_List);
+router.get("/getedit-2-7-1-data/:year/:month/:mmdId", auth, dgs27FormLookup, dgsTabList.getUpdateMmd_2_7_1Data);
+router.put("/edit-2-7-1-data", auth, requireModulePermission("KPI_DGS", "update"), dgsTabList.editDgsKpi2_7_1Data);
+router.delete("/delete-2-7-1-data/:year/:month/:mmdId", auth, requireModulePermission("KPI_DGS", "delete"), dgsTabList.deleteMmd_2_7_1Data);
 
 // 2.7.2
-router.get("/checkData-2-7-2-data/:year/:month", dgsTab.checkData_2_7_2);
-router.post('/add-kpi2-7-2-data', dgsTab.createDgsKpi2_7_2Data);
-router.get("/kpi2-7-2-list", dgsTabList.getKpi2_7_2_List);
-router.get("/getedit-2-7-2-data/:year/:month", dgsTabList.getUpdate_2_7_2Data);
-router.put("/edit-2-7-2-data", dgsTabList.editDgsKpi2_7_2Data);
-router.delete("/delete-2-7-2-data/:year/:month", dgsTabList.deleteDgsKpi2_7_2Data);
+router.get("/checkData-2-7-2-data/:year/:month", auth, dgs27FormLookup, dgsTab.checkData_2_7_2);
+router.post('/add-kpi2-7-2-data', auth, requireModulePermission("KPI_DGS", "create"), dgsTab.createDgsKpi2_7_2Data);
+router.get("/kpi2-7-2-list", auth, dgs27Read, dgsTabList.getKpi2_7_2_List);
+router.get("/getedit-2-7-2-data/:year/:month", auth, dgs27FormLookup, dgsTabList.getUpdate_2_7_2Data);
+router.put("/edit-2-7-2-data", auth, requireModulePermission("KPI_DGS", "update"), dgsTabList.editDgsKpi2_7_2Data);
+router.delete("/delete-2-7-2-data/:year/:month", auth, requireModulePermission("KPI_DGS", "delete"), dgsTabList.deleteDgsKpi2_7_2Data);
 
-router.get("/get-2-8-1-report", KpiDGS_2_8_Tab.getKpi2_8_1_report);
-router.get("/get-2-8-2-report", KpiDGS_2_8_Tab.getKpi2_8_2_report);
-router.get("/get-2-8-3-report", KpiDGS_2_8_Tab.getKpi2_8_3_report);
+// DGS K-2.8 Vessel Survey reports
+const dgs28Read = requireModulePermission("KPI_DGS", "read");
+router.get("/get-2-8-1-report", auth, dgs28Read, KpiDGS_2_8_Tab.getKpi2_8_1_report);
+router.get("/get-2-8-2-report", auth, dgs28Read, KpiDGS_2_8_Tab.getKpi2_8_2_report);
+router.get("/get-2-8-3-report", auth, dgs28Read, KpiDGS_2_8_Tab.getKpi2_8_3_report);
 
-router.get("/get-2-9-1-report", KpiDGS_2_9_Tab.getKpi2_9_1_report);
-router.get("/get-2-9-2-report", KpiDGS_2_9_Tab.getKpi2_9_2_report);
-router.get("/get-2-9-3-report", KpiDGS_2_9_Tab.getKpi2_9_3_report);
+// DGS K-2.9 MTI reports & inputs
+const dgs29Read = requireModulePermission("KPI_DGS", "read");
+const dgs29Save = requireModulePermission("KPI_DGS", "create");
+const dgs29Update = requireModulePermission("KPI_DGS", "update");
+router.get("/get-2-9-1-report", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_1_report);
+router.get("/get-2-9-2-report", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_2_report);
+router.get("/get-2-9-3-report", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_3_report);
 
-router.get("/get-2-9-1-capacity-utilisation", KpiDGS_2_9_Tab.getKpi2_9_1_capacity_utilisation);
-router.post("/add-2-9-1-capacity-utilisation", KpiDGS_2_9_Tab.addKpi2_9_1_capacity_utilisation);
-router.get("/get-2-9-4-placement-record", KpiDGS_2_9_Tab.getKpi2_9_4_placement_record);
-router.get("/get-capacity-utilisation-list", KpiDGS_2_9_Tab.getCapacityUtilisationList);
-router.get("/get-capacity-utilisation-details/:year/:month", KpiDGS_2_9_Tab.getCapacityUtilisationDetails);
-router.post("/update-capacity-utilisation", KpiDGS_2_9_Tab.updateCapacityUtilisation);
+router.get("/get-2-9-1-capacity-utilisation", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_1_capacity_utilisation);
+router.post("/add-2-9-1-capacity-utilisation", auth, dgs29Save, KpiDGS_2_9_Tab.addKpi2_9_1_capacity_utilisation);
+router.get("/get-2-9-4-placement-record", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_4_placement_record);
+router.get("/get-capacity-utilisation-list", auth, dgs29Read, KpiDGS_2_9_Tab.getCapacityUtilisationList);
+router.get("/get-capacity-utilisation-details/:year/:month", auth, dgs29Read, KpiDGS_2_9_Tab.getCapacityUtilisationDetails);
+router.post("/update-capacity-utilisation", auth, dgs29Update, KpiDGS_2_9_Tab.updateCapacityUtilisation);
 
-router.post("/add-2-9-4-placement-record", KpiDGS_2_9_Tab.addKpi2_9_4_placement_record);
-router.get("/get-placement-record-list", KpiDGS_2_9_Tab.getPlacementRecordList);
-router.get("/get-placement-record-details/:year/:month", KpiDGS_2_9_Tab.getPlacementRecordDetails);
-router.post("/edit-2-9-4-placement-record", KpiDGS_2_9_Tab.editKpi2_9_4_placement_record);
-router.get("/get-2-9-1-4-report", KpiDGS_2_9_Tab.getKpi2_9_1_4_report);
+router.post("/add-2-9-4-placement-record", auth, dgs29Save, KpiDGS_2_9_Tab.addKpi2_9_4_placement_record);
+router.get("/get-placement-record-list", auth, dgs29Read, KpiDGS_2_9_Tab.getPlacementRecordList);
+router.get("/get-placement-record-details/:year/:month", auth, dgs29Read, KpiDGS_2_9_Tab.getPlacementRecordDetails);
+router.post("/edit-2-9-4-placement-record", auth, dgs29Update, KpiDGS_2_9_Tab.editKpi2_9_4_placement_record);
+router.get("/get-2-9-1-4-report", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_1_4_report);
 
 
 
@@ -1794,15 +1805,16 @@ router.get('/get-kpi-majorports-16-1-report', financialReportTab.getKPIMajorPort
 //KPI 17.1- 17.3
 router.get('/get-kpi-majorports-17-1-report', financialReportTab.getKPIMajorPorts_17_1);
 
-// kpi 5.1 
-router.get('/get-kpi-majorpots-5-1-resports',kpiDgsPortPerformanceTab.getObsd_5_1_1_Report);
-router.get('/get-kpi-majorpots-5-2-resports',kpiDgsPortPerformanceTab.getObsd_5_2_1_Report);
-router.get('/get-kpi-majorpots-5-3-resports',kpiDgsPortPerformanceTab.getObsd_5_3_1_Report);
+// kpi 5.1
+const dgsPortRead = requireModulePermission("KPI_DGS", "read");
+router.get('/get-kpi-majorports-5-1-reports', auth, dgsPortRead, kpiDgsPortPerformanceTab.getObsd_5_1_1_Report);
+router.get('/get-kpi-majorports-5-2-reports', auth, dgsPortRead, kpiDgsPortPerformanceTab.getObsd_5_2_1_Report);
+router.get('/get-kpi-majorports-5-3-reports', auth, dgsPortRead, kpiDgsPortPerformanceTab.getObsd_5_3_1_Report);
 
 // KPI 20.1 - 20.31
-router.get('/get-kpi-majorports-20-1-reports',kpiDgsPortPerformanceTab.getEffectiveObsd_20_1_1_Report);
-router.get('/get-kpi-majorports-20-2-reports',kpiDgsPortPerformanceTab.getEffectiveObsd_20_2_1_Report);
-router.get('/get-kpi-majorports-20-3-reports',kpiDgsPortPerformanceTab.getEffectiveObsd_20_3_1_Report);
+router.get('/get-kpi-majorports-20-1-reports', auth, dgsPortRead, kpiDgsPortPerformanceTab.getEffectiveObsd_20_1_1_Report);
+router.get('/get-kpi-majorports-20-2-reports', auth, dgsPortRead, kpiDgsPortPerformanceTab.getEffectiveObsd_20_2_1_Report);
+router.get('/get-kpi-majorports-20-3-reports', auth, dgsPortRead, kpiDgsPortPerformanceTab.getEffectiveObsd_20_3_1_Report);
 
 // // KPI DGS report 1.0
 // router.get('/kpi-dgs-1-1-report', kpiDgs1_0Tab.getKpiDgs1_1);
@@ -1814,83 +1826,87 @@ router.get('/kpi-dgs-flagging-tonnange-yearly-report', auth, requireModulePermis
 
 
 
-router.get('/kpi-dgs-1-3-1-report', kpiDgsPortPerformanceTab.getDwellTimeImportCycle_k_1_3_1_Report);
-router.get('/kpi-dgs-1-3-2-report',kpiDgsPortPerformanceTab.getDwellTimeCalMonthWise_k_1_3_2_Report);
-router.get('/kpi-dgs-1-3-3-report',kpiDgsPortPerformanceTab.getDwellTimeCalYearWise_k_1_3_3_Report);
+// K-1.3 Dwell Time reports
+router.get('/kpi-dgs-1-3-1-report', auth, dgsPortRead, kpiDgsPortPerformanceTab.getDwellTimeImportCycle_k_1_3_1_Report);
+router.get('/kpi-dgs-1-3-2-report', auth, dgsPortRead, kpiDgsPortPerformanceTab.getDwellTimeCalMonthWise_k_1_3_2_Report);
+router.get('/kpi-dgs-1-3-3-report', auth, dgsPortRead, kpiDgsPortPerformanceTab.getDwellTimeCalYearWise_k_1_3_3_Report);
 
-router.get('/get-kpi-dgs-k-1-4-1-report', kpiDgsPortPerformanceTab.getPortPerformance_k_1_4_1_Report);
-router.get('/get-kpi-dgs-k-1-4-2-report', kpiDgsPortPerformanceTab.getPortPerformance_k_1_4_2_Report);
-router.get('/get-kpi-dgs-k-1-4-3-report', kpiDgsPortPerformanceTab.getPortPerformance_k_1_4_3_Report);
+// K-1.4 Port Performance reports
+router.get('/get-kpi-dgs-k-1-4-1-report', auth, dgsPortRead, kpiDgsPortPerformanceTab.getPortPerformance_k_1_4_1_Report);
+router.get('/get-kpi-dgs-k-1-4-2-report', auth, dgsPortRead, kpiDgsPortPerformanceTab.getPortPerformance_k_1_4_2_Report);
+router.get('/get-kpi-dgs-k-1-4-3-report', auth, dgsPortRead, kpiDgsPortPerformanceTab.getPortPerformance_k_1_4_3_Report);
 
 // KPI DGS report 2.0
-router.get('/kpi-dgs-2-0-report', kpiDgs2_0Tab.getKpiDgs2_0);
-router.get('/kpi-dgs-2-1-report', kpiDgs2_0Tab.getKpiDgs2_1);
-router.post('/submit-shipyard-data', kpiDgs2_0Tab.submitShipyard);
-router.post('/update-shipyard-data', kpiDgs2_0Tab.updateShipyard);
-router.post('/update-shipyard-status', kpiDgs2_0Tab.updateShipyardStatus);
+const dgsReportRead = requireModulePermission("KPI_DGS", "read");
+const dgsSave = requireModulePermission("KPI_DGS", "create");
+const dgsUpdate = requireModulePermission("KPI_DGS", "update");
+router.get('/kpi-dgs-2-0-report', auth, dgsReportRead, kpiDgs2_0Tab.getKpiDgs2_0);
+router.get('/kpi-dgs-2-1-report', auth, dgsReportRead, kpiDgs2_0Tab.getKpiDgs2_1);
+router.post('/submit-shipyard-data', auth, dgsSave, kpiDgs2_0Tab.submitShipyard);
+router.post('/update-shipyard-data', auth, dgsUpdate, kpiDgs2_0Tab.updateShipyard);
+router.post('/update-shipyard-status', auth, dgsUpdate, kpiDgs2_0Tab.updateShipyardStatus);
 
 // K-2.1.1 and K-2.1.2 — Flagging of Vessels (Addition / Deletion) MMD-wise reports
-router.get('/kpi-dgs-flagging-addition-report', kpiDgsFlaggingReports.getFlaggingAdditionReport);
-router.get('/kpi-dgs-flagging-deletion-report', kpiDgsFlaggingReports.getFlaggingDeletionReport);
-router.get('/kpi-dgs-2-2-report', kpiDgs2_0Tab.getKpiDgs2_2);
-router.get('/kpi-dgs-2-3-report', kpiDgs2_0Tab.getKpiDgs2_3);
-router.get('/kpi-dgs-2-4-report', kpiDgs2_0Tab.getKpiDgs2_4);
-router.get('/kpi-dgs-2-5-report', kpiDgs2_0Tab.getKpiDgs2_5);
-router.get('/kpi-dgs-2-6-report', kpiDgs2_0Tab.getKpiDgs2_6);
+router.get('/kpi-dgs-flagging-addition-report', auth, dgsReportRead, kpiDgsFlaggingReports.getFlaggingAdditionReport);
+router.get('/kpi-dgs-flagging-deletion-report', auth, dgsReportRead, kpiDgsFlaggingReports.getFlaggingDeletionReport);
+router.get('/kpi-dgs-2-2-report', auth, dgsReportRead, kpiDgs2_0Tab.getKpiDgs2_2);
+router.get('/kpi-dgs-2-3-report', auth, dgsReportRead, kpiDgs2_0Tab.getKpiDgs2_3);
+router.get('/kpi-dgs-2-4-report', auth, dgsReportRead, kpiDgs2_0Tab.getKpiDgs2_4);
+router.get('/kpi-dgs-2-5-report', auth, dgsReportRead, kpiDgs2_0Tab.getKpiDgs2_5);
+router.get('/kpi-dgs-2-6-report', auth, dgsReportRead, kpiDgs2_0Tab.getKpiDgs2_6);
 
 // K-2.3 reports need KPI_DGS read, like the K-2.3 lists above
-router.get('/kpi-dgs-2-3-1-report', dgs23Read, kpiDgs3_0Tab.getReportKpiDgs2_3_1);
-router.get('/kpi-dgs-2-3-2-report', dgs23Read, kpiDgs3_0Tab.getReportKpiDgs2_3_2);
-router.get('/kpi-dgs-2-3-3-report', dgs23Read, kpiDgs3_0Tab.getReportKpiDgs2_3_3);
+router.get('/kpi-dgs-2-3-1-report', auth, dgs23Read, kpiDgs3_0Tab.getReportKpiDgs2_3_1);
+router.get('/kpi-dgs-2-3-2-report', auth, dgs23Read, kpiDgs3_0Tab.getReportKpiDgs2_3_2);
+router.get('/kpi-dgs-2-3-3-report', auth, dgs23Read, kpiDgs3_0Tab.getReportKpiDgs2_3_3);
 
-// KPI DGS report 6
-//kpi report 2_6_1 Report
-router.get('/kpi-dgs-2-6-1-report', kpiDgs6_0Tab.getReportKpiDgs6_1);
-router.get('/kpi-dgs-2-6-2-report', kpiDgs6_0Tab.getReportKpiDgs6_2);
-router.get('/kpi-dgs-2-6-3-report', kpiDgs6_0Tab.getReportKpiDgs6_3);
-router.get('/kpi-dgs-2-6-4-report', kpiDgs6_0Tab.getReportKpiDgs6_4);
-router.get('/kpi-dgs-2-6-5-report', kpiDgs6_0Tab.getReportKpiDgs6_5);
-router.get('/kpi-dgs-2-6-6-report', kpiDgs6_0Tab.getReportKpiDgs6_6);
-router.get('/kpi-dgs-2-6-7-report', kpiDgs6_0Tab.getReportKpiDgs6_7);
-router.get('/kpi-dgs-2-6-8-report', kpiDgs6_0Tab.getReportKpiDgs6_8);
+// KPI DGS report 6 — K-2.6 detailed reports
+router.get('/kpi-dgs-2-6-1-report', auth, dgsReportRead, kpiDgs6_0Tab.getReportKpiDgs6_1);
+router.get('/kpi-dgs-2-6-2-report', auth, dgsReportRead, kpiDgs6_0Tab.getReportKpiDgs6_2);
+router.get('/kpi-dgs-2-6-3-report', auth, dgsReportRead, kpiDgs6_0Tab.getReportKpiDgs6_3);
+router.get('/kpi-dgs-2-6-4-report', auth, dgsReportRead, kpiDgs6_0Tab.getReportKpiDgs6_4);
+router.get('/kpi-dgs-2-6-5-report', auth, dgsReportRead, kpiDgs6_0Tab.getReportKpiDgs6_5);
+router.get('/kpi-dgs-2-6-6-report', auth, dgsReportRead, kpiDgs6_0Tab.getReportKpiDgs6_6);
+router.get('/kpi-dgs-2-6-7-report', auth, dgsReportRead, kpiDgs6_0Tab.getReportKpiDgs6_7);
+router.get('/kpi-dgs-2-6-8-report', auth, dgsReportRead, kpiDgs6_0Tab.getReportKpiDgs6_8);
 
-// KPI DGS report 7
-router.get('/kpi-dgs-2-7-1-report', kpiDgs7_0Tab.getReportKpiDgs7_1);
-router.get('/kpi-dgs-2-7-2-report', kpiDgs7_0Tab.getReportKpiDgs7_2);
-router.get('/kpi-dgs-2-7-3-report', kpiDgs7_0Tab.getReportKpiDgs7_3);
-router.get('/kpi-dgs-2-7-4-report', kpiDgs7_0Tab.getReportKpiDgs7_4);
-router.get('/kpi-dgs-2-7-5-report', kpiDgs7_0Tab.getReportKpiDgs7_5);
-router.get('/kpi-dgs-2-7-6-report', kpiDgs7_0Tab.getReportKpiDgs7_6);
-router.get('/kpi-dgs-2-7-7-report', kpiDgs7_0Tab.getReportKpiDgs7_7);
+// KPI DGS report 7 — K-2.7 detailed reports
+router.get('/kpi-dgs-2-7-1-report', auth, dgsReportRead, kpiDgs7_0Tab.getReportKpiDgs7_1);
+router.get('/kpi-dgs-2-7-2-report', auth, dgsReportRead, kpiDgs7_0Tab.getReportKpiDgs7_2);
+router.get('/kpi-dgs-2-7-3-report', auth, dgsReportRead, kpiDgs7_0Tab.getReportKpiDgs7_3);
+router.get('/kpi-dgs-2-7-4-report', auth, dgsReportRead, kpiDgs7_0Tab.getReportKpiDgs7_4);
+router.get('/kpi-dgs-2-7-5-report', auth, dgsReportRead, kpiDgs7_0Tab.getReportKpiDgs7_5);
+router.get('/kpi-dgs-2-7-6-report', auth, dgsReportRead, kpiDgs7_0Tab.getReportKpiDgs7_6);
+router.get('/kpi-dgs-2-7-7-report', auth, dgsReportRead, kpiDgs7_0Tab.getReportKpiDgs7_7);
 
-// mmd master
-router.get('/get-mmd-data', MMDTab.getMmdData);
-router.post('/submit-mmd-data', MMDTab.submitMmdData);
-router.get('/get-mmd-list', MMDTab.getMmdList);
-router.post('/update-mmd-data', MMDTab.updateMmdData);
-router.post('/update-mmd-status', MMDTab.updateMmdStatus);
+// mmd master (DGS administrative data)
+router.get('/get-mmd-data', auth, dgsReportRead, MMDTab.getMmdData);
+router.post('/submit-mmd-data', auth, dgsSave, MMDTab.submitMmdData);
+router.get('/get-mmd-list', auth, dgsReportRead, MMDTab.getMmdList);
+router.post('/update-mmd-data', auth, dgsUpdate, MMDTab.updateMmdData);
+router.post('/update-mmd-status', auth, dgsUpdate, MMDTab.updateMmdStatus);
 
-//vessel survey
-router.post('/submit-vessel-survey-data', VesselSurveyTab.submitVesselSurveyData);
-router.get('/get-vessel-survey-data', VesselSurveyTab.getVesselSurveyData);
-router.get('/get-vessel-survey-data/:id', VesselSurveyTab.getVesselSurveyDataById);
-router.put('/update-vessel-survey-data', VesselSurveyTab.updateVesselSurveyData);
-router.delete("/delete-2-8-data/:id", VesselSurveyTab.deleteDgsKpi2_8_Data);
+//vessel survey — K-2.8 input
+router.post('/submit-vessel-survey-data', auth, requireModulePermission("KPI_DGS", "create"), VesselSurveyTab.submitVesselSurveyData);
+router.get('/get-vessel-survey-data', auth, dgs28Read, VesselSurveyTab.getVesselSurveyData);
+router.get('/get-vessel-survey-data/:id', auth, dgs28Read, VesselSurveyTab.getVesselSurveyDataById);
+router.put('/update-vessel-survey-data', auth, requireModulePermission("KPI_DGS", "update"), VesselSurveyTab.updateVesselSurveyData);
+router.delete("/delete-2-8-data/:id", auth, requireModulePermission("KPI_DGS", "delete"), VesselSurveyTab.deleteDgsKpi2_8_Data);
 
-//MTI Master
-router.post('/submit-mti-master-data', MTIMasterTab.submitMTIMasterData);
-router.get('/get-mti-master-data', MTIMasterTab.getMTIMasterData);
-router.get('/get-mti-master-data-by-id/:mtiId', MTIMasterTab.getMTIMasterDataById);
-router.put('/update-mti-master-data', MTIMasterTab.updateMTIMasterData);
+//MTI Master (DGS administrative data)
+router.post('/submit-mti-master-data', auth, dgsSave, MTIMasterTab.submitMTIMasterData);
+router.get('/get-mti-master-data', auth, dgsReportRead, MTIMasterTab.getMTIMasterData);
+router.get('/get-mti-master-data-by-id/:mtiId', auth, dgsReportRead, MTIMasterTab.getMTIMasterDataById);
+router.put('/update-mti-master-data', auth, dgsUpdate, MTIMasterTab.updateMTIMasterData);
 
-//MTI course master
-router.post('/submit-course-master-data', CourseMasterTab.submitCourseMasterData);
-router.get('/get-course-master-data', CourseMasterTab.getCourseMasterData);
-router.get('/get-course-master-data-by-id/:id', CourseMasterTab.getCourseMasterDataById);
-router.put('/update-course-master-data', CourseMasterTab.updateCourseMasterData);
+//MTI course master (DGS administrative data)
+router.post('/submit-course-master-data', auth, dgsSave, CourseMasterTab.submitCourseMasterData);
+router.get('/get-course-master-data', auth, dgsReportRead, CourseMasterTab.getCourseMasterData);
+router.get('/get-course-master-data-by-id/:id', auth, dgsReportRead, CourseMasterTab.getCourseMasterDataById);
+router.put('/update-course-master-data', auth, dgsUpdate, CourseMasterTab.updateCourseMasterData);
 
 //MTI course master - Intake Capacity
-router.get('/get-course-type/:mtiId/:courseId', CourseMasterTab.getCourseTypeData);
+router.get('/get-course-type/:mtiId/:courseId', auth, dgsReportRead, CourseMasterTab.getCourseTypeData);
 
 
 // Traffic Delete Button
@@ -2846,16 +2862,16 @@ router.get('/get-dropped-mous-report/:userId', auth, requireModulePermission("GM
 // vessels (K-2.5.4); the year-wise routes (K-2.5.2) come first so "year-wise" isn't read as a sheet.
 const dgs25Read = requireModulePermission("KPI_DGS", "read");
 const dgs25FormLookup = requireAnyModulePermission("KPI_DGS", ["create", "update", "read"]);
-router.get('/kpi-dgs-2-5/year-wise/list', dgs25Read, marineTab.listYearWise);
-router.get('/kpi-dgs-2-5/year-wise/entry', dgs25FormLookup, marineTab.getYearWiseEntry);
-router.post('/kpi-dgs-2-5/year-wise', requireModulePermission("KPI_DGS", "create"), validateKpiBody, marineTab.saveYearWise);
-router.put('/kpi-dgs-2-5/year-wise', requireModulePermission("KPI_DGS", "update"), validateKpiBody, marineTab.saveYearWise);
-router.get('/kpi-dgs-2-5/report/year-wise', dgs25Read, marineTab.yearWiseReport);
-router.get('/kpi-dgs-2-5/report/:sheet', dgs25Read, marineTab.sheetReport);
-router.get('/kpi-dgs-2-5/:sheet/list', dgs25Read, marineTab.listSheet);
-router.get('/kpi-dgs-2-5/:sheet/form', dgs25FormLookup, marineTab.getSheetForm);
-router.post('/kpi-dgs-2-5/:sheet', requireModulePermission("KPI_DGS", "create"), marineTab.saveSheet);
-router.put('/kpi-dgs-2-5/:sheet', requireModulePermission("KPI_DGS", "update"), marineTab.saveSheet);
+router.get('/kpi-dgs-2-5/year-wise/list', auth, dgs25Read, marineTab.listYearWise);
+router.get('/kpi-dgs-2-5/year-wise/entry', auth, dgs25FormLookup, marineTab.getYearWiseEntry);
+router.post('/kpi-dgs-2-5/year-wise', auth, requireModulePermission("KPI_DGS", "create"), validateKpiBody, marineTab.saveYearWise);
+router.put('/kpi-dgs-2-5/year-wise', auth, requireModulePermission("KPI_DGS", "update"), validateKpiBody, marineTab.saveYearWise);
+router.get('/kpi-dgs-2-5/report/year-wise', auth, dgs25Read, marineTab.yearWiseReport);
+router.get('/kpi-dgs-2-5/report/:sheet', auth, dgs25Read, marineTab.sheetReport);
+router.get('/kpi-dgs-2-5/:sheet/list', auth, dgs25Read, marineTab.listSheet);
+router.get('/kpi-dgs-2-5/:sheet/form', auth, dgs25FormLookup, marineTab.getSheetForm);
+router.post('/kpi-dgs-2-5/:sheet', auth, requireModulePermission("KPI_DGS", "create"), marineTab.saveSheet);
+router.put('/kpi-dgs-2-5/:sheet', auth, requireModulePermission("KPI_DGS", "update"), marineTab.saveSheet);
 
 
 //court case
@@ -2942,14 +2958,14 @@ router.get("/get-conciliation-first-party-and-second-party/:caseID", courtRead, 
 // checked for all routes above). The input-form lookups also serve users who can only add or edit.
 const dgs24Read = requireModulePermission("KPI_DGS", "read");
 const dgs24FormLookup = requireAnyModulePermission("KPI_DGS", ["create", "update", "read"]);
-router.get('/checkData-entry-exit/:year/:month/:grade', dgs24FormLookup, entryExitTab.checkEntryExitData);
-router.post('/add-entry-exit-data', requireModulePermission("KPI_DGS", "create"), validateKpiBody, entryExitTab.addEntryExitData);
-router.get('/get-entry-exit-data', dgs24Read, entryExitTab.getEntryExitData);
-router.get('/get-entry-exit-data-by-id/:Id', dgs24FormLookup, entryExitTab.getEntryExitDataByID);
-router.put('/update-entry-exit-data-by-id', requireModulePermission("KPI_DGS", "update"), validateKpiBody, entryExitTab.updateEntryExitData);
-router.get('/get-abstract-entry-exit-report', dgs24Read, entryExitTab.getAbstractEntryExitReport);
-router.get('/get-monthly-entry-exit-report', dgs24Read, entryExitTab.getMonthlyEntryExitReport);
-router.get('/get-yearly-entry-exit-report', dgs24Read, entryExitTab.getYearlyEntryExitReport);
+router.get('/checkData-entry-exit/:year/:month/:grade', auth, dgs24FormLookup, entryExitTab.checkEntryExitData);
+router.post('/add-entry-exit-data', auth, requireModulePermission("KPI_DGS", "create"), validateKpiBody, entryExitTab.addEntryExitData);
+router.get('/get-entry-exit-data', auth, dgs24Read, entryExitTab.getEntryExitData);
+router.get('/get-entry-exit-data-by-id/:Id', auth, dgs24FormLookup, entryExitTab.getEntryExitDataByID);
+router.put('/update-entry-exit-data-by-id', auth, requireModulePermission("KPI_DGS", "update"), validateKpiBody, entryExitTab.updateEntryExitData);
+router.get('/get-abstract-entry-exit-report', auth, dgs24Read, entryExitTab.getAbstractEntryExitReport);
+router.get('/get-monthly-entry-exit-report', auth, dgs24Read, entryExitTab.getMonthlyEntryExitReport);
+router.get('/get-yearly-entry-exit-report', auth, dgs24Read, entryExitTab.getYearlyEntryExitReport);
 
 
 // rbac

@@ -82,9 +82,6 @@ export function createKpi2_2_Fa(payload) {
   return api.post('/add-2-2-fa-data', payload);
 }
 
-// export function getUpdateMmd_2_2Fa_Data(payload) {
-//   return api.get('/getedit-2-2-fa', payload);
-// }
 export function updateKpi2_2_Fa(payload) {
   return api.put('/edit-2-2-fa-data', payload);
 }

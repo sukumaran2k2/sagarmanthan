@@ -84,7 +84,6 @@ export default function EntryExitCandidates({ triggerNotification }) {
       })
       .catch((err) => {
         if (cancelled) return;
-        console.error('Error loading K-2.4 entry:', err);
         notify(COMMON_TOASTS.loadFailed(`${SECTION} entry`));
       })
       .finally(() => {
@@ -107,7 +106,6 @@ export default function EntryExitCandidates({ triggerNotification }) {
       })
       .catch((err) => {
         if (latestCheckRef.current !== checkKey) return;
-        console.error('Error checking K-2.4 entry:', err);
         // A failed check should not lock the form
         setCheck({ key: checkKey, exists: false });
       });
@@ -176,7 +174,6 @@ export default function EntryExitCandidates({ triggerNotification }) {
       }
       navigate(canView ? `/kpi/dgs/data-list/${SLUG}` : '/kpi/dgs/input-forms', { replace: isEdit });
     } catch (err) {
-      console.error('Error saving K-2.4:', err);
       // 409: someone saved this grade's month after the form's check
       if (!isEdit && err?.response?.status === 409) notify(DGS_TOASTS.duplicate('year, month and grade'));
       else notify(DGS_TOASTS.saveFailed(isEdit, getErrorMessage(err)));

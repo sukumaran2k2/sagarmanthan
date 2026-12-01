@@ -52,7 +52,6 @@ export default function VesselPortSurvey({ triggerNotification }) {
         setMmds(list.filter((m) => m.status === 1 || m.status === true));
       })
       .catch((err) => {
-        console.error('Error loading MMD list:', err);
         notify(COMMON_TOASTS.loadFailed('MMD list'));
       });
   }, [notify]);
@@ -65,7 +64,6 @@ export default function VesselPortSurvey({ triggerNotification }) {
         const list = Array.isArray(res.data) ? res.data : [];
         const row = list.find((r) => String(r.id) === String(editId));
         if (!row) { notify(COMMON_TOASTS.loadFailed('Vessel survey record')); return; }
-        console.log('editing row:', row); // check the keys below match
         setEditRow(row);
         setForm((prev) => ({
           ...prev,
@@ -119,7 +117,6 @@ export default function VesselPortSurvey({ triggerNotification }) {
                     : DGS_TOASTS.added('Vessel Survey'));
       navigate(editId ? '/kpi/dgs/data-list/vessel-port-survey' : '/kpi/dgs/input-forms');
     } catch (err) {
-      console.error('Error saving:', err);
       if (err?.response?.status === 400) notify(DGS_TOASTS.duplicate('year/month/MMD combination'));
       else notify(DGS_TOASTS.saveFailed(false, getErrorMessage(err)));
     } finally {

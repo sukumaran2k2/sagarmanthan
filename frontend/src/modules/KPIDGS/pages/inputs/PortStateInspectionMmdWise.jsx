@@ -51,7 +51,6 @@ export default function PortStateInspectionMmdWise({ triggerNotification }) {
         setMmds(list.filter((m) => m.status === 1 || m.status === true));
       })
       .catch((err) => {
-        console.error('Error loading MMD list:', err);
         notify(COMMON_TOASTS.loadFailed('MMD list'));
       });
   }, [notify]);
@@ -122,7 +121,6 @@ export default function PortStateInspectionMmdWise({ triggerNotification }) {
       notify(DGS_TOASTS.added('Port State Inspection - MMD Wise'));
       navigate('/kpi/dgs/input-forms');
     } catch (err) {
-      console.error('Error saving K-2.7.1:', err);
       if (err?.response?.status === 400) {
         notify(DGS_TOASTS.duplicate('year/month/MMD combination'));
       } else {

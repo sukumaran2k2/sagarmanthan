@@ -137,7 +137,6 @@ export default function FinancialAssistanceApplicationForm({ triggerNotification
         setShipyards(list.filter((s) => s.status === undefined || Number(s.status) === 1));
       })
       .catch((err) => {
-        console.error('Error loading shipyards:', err);
         notify(COMMON_TOASTS.loadFailed('Shipyard list'));
       });
   }, [notify]);
@@ -147,18 +146,15 @@ export default function FinancialAssistanceApplicationForm({ triggerNotification
     if (!isEdit) return undefined;
     let cancelled = false;
     setLoadingRecord(true);
-    console.log('FA item:', item, 'fundAppId:', fundAppId); // remove once confirmed
     getUpdateMmd_2_2Fa_Data(fundAppId)
       .then((res) => {
         if (cancelled) return;
         const record = unwrap(res);
-        console.log('edit-2-2-fa record:', record); // remove once confirmed
         const loaded = fromRow(record || item);
         setForm(loaded);
         setStatusLocked(loaded.status === APPROVED);
       })
       .catch((err) => {
-        console.error('Error loading FA application:', err);
         if (cancelled) return;
         notify(COMMON_TOASTS.loadFailed('Fund application'));
         const loaded = fromRow(item);
@@ -204,7 +200,6 @@ export default function FinancialAssistanceApplicationForm({ triggerNotification
       if (taken) notify({ type: 'error', message: 'This application number already exists.' });
       return taken;
     } catch (err) {
-      console.error('Fund application number check failed:', err);
       return false;
     }
   };
@@ -309,7 +304,6 @@ export default function FinancialAssistanceApplicationForm({ triggerNotification
         }
       }
     } catch (err) {
-      console.error('Error saving financial assistance application:', err);
       notify(DGS_TOASTS.saveFailed(isEdit, getErrorMessage(err)));
     } finally {
       setSaving(false);

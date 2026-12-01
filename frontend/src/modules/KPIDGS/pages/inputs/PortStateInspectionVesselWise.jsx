@@ -180,7 +180,6 @@ export default function PortStateInspectionVesselWise({ triggerNotification }) {
         navigate('/kpi/dgs/input-forms');
       }
     } catch (err) {
-      console.error('Error saving K-2.7.2:', err);
       if (err?.response?.status === 400) {
         notify(DGS_TOASTS.duplicate('year/month combination'));
       } else {

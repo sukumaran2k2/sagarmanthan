@@ -64,7 +64,6 @@ export default function MarineCasualtySheet({ slug, config, triggerNotification 
       })
       .catch((err) => {
         if (cancelled) return;
-        console.error(`Error loading ${config.code} sheet:`, err);
         setLoaded({ key, sheet: null, error: true });
         notify(COMMON_TOASTS.loadFailed(`${config.code} rows`));
       });
@@ -111,7 +110,6 @@ export default function MarineCasualtySheet({ slug, config, triggerNotification 
       }
       navigate(canView ? `/kpi/dgs/data-list/${slug}` : '/kpi/dgs/input-forms', { replace: isEdit });
     } catch (err) {
-      console.error(`Error saving ${config.code}:`, err);
       // 409: someone saved this year + casualty type after the form loaded
       if (!isEdit && err?.response?.status === 409) notify(DGS_TOASTS.duplicate('year and casualty type'));
       else notify(DGS_TOASTS.saveFailed(isEdit, getErrorMessage(err)));

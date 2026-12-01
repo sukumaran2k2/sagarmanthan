@@ -77,10 +77,9 @@ export default function FlaggingShipsTonnage({ triggerNotification }) {
         if (isEdit) {
           const editRes = await fetchKpi2_1_EditData(editYear, editMonth);
           const rows = Array.isArray(editRes.data) ? editRes.data : [];
-          console.log('K-2.1 edit rows:', rows);
           rows.forEach((r) => {
             const m = list.find((x) => norm(x.name) === norm(r.type));
-            if (!m) { console.warn('No MMD match for type:', r.type); return; }
+            if (!m) return;
             init[m.name] = {
               additionApplicationReceived: String(r.addition_application_received ?? ''),
               additionRegisteredShips: String(r.addition_registered_ship ?? ''),
@@ -97,7 +96,6 @@ export default function FlaggingShipsTonnage({ triggerNotification }) {
         setValues(init);
       } catch (err) {
         if (cancelled) return;
-        console.error('Error loading K-2.1 form data:', err);
         notifyRef.current(COMMON_TOASTS.loadFailed(isEdit ? 'Flagging entry' : 'MMD list'));
         setMmds([]);
       } finally {
@@ -117,7 +115,6 @@ export default function FlaggingShipsTonnage({ triggerNotification }) {
     fetchKpi2_1_PreviousCumulative(year, month)
       .then((res) => setPrevCumulative(res.data || {}))
       .catch((err) => {
-        console.error('Error loading previous cumulative:', err);
         setPrevCumulative({});
       });
   }, [year, month]);
@@ -206,7 +203,6 @@ export default function FlaggingShipsTonnage({ triggerNotification }) {
     // navigate('/kpi/dgs/input-forms');
     navigate('/kpi/dgs/data-list/flagging-of-vessels');
   } catch (err) {
-    console.error('Error saving K-2.1.1:', err);
     notify(DGS_TOASTS.saveFailed(isEdit, getErrorMessage(err)));
   } finally {
     setSaving(false);

@@ -116,7 +116,6 @@ export default function InPrincipalApprovalForm({ triggerNotification }) {
         setShipyards(list.filter((s) => s.status === undefined || Number(s.status) === 1));
       })
       .catch((err) => {
-        console.error('Error loading shipyards:', err);
         notify(COMMON_TOASTS.loadFailed('Shipyard list'));
       });
   }, [notify]);
@@ -130,11 +129,9 @@ export default function InPrincipalApprovalForm({ triggerNotification }) {
       .then((res) => {
         if (cancelled) return;
         const record = unwrap(res);
-        console.log('edit-2-2 record:', record); // remove once the key mapping is confirmed
         setForm(fromRow(record || item));
       })
       .catch((err) => {
-        console.error('Error loading application:', err);
         if (cancelled) return;
         notify(COMMON_TOASTS.loadFailed('Application'));
         setForm(fromRow(item));
@@ -168,7 +165,6 @@ export default function InPrincipalApprovalForm({ triggerNotification }) {
       const res = await checkKpi2_2_Data(no);
       setAppNoTaken(res.status === 205); // 205 = number already exists
     } catch (err) {
-      console.error('Application number check failed:', err);
     }
   };
 
@@ -245,7 +241,6 @@ export default function InPrincipalApprovalForm({ triggerNotification }) {
             rejection_remarks: payload.rejectionRemarks,
             general_remarks: payload.generalRemarks,
         };
-        console.log('edit-2-2 payload:', body); // check this in the Network tab, then remove
         const res = await updateKpi2_2_1(body);
         if (res.status === 200 || res.status === 201) {
           notify(DGS_TOASTS.updated('In-Principle Approval Application'));
@@ -264,7 +259,6 @@ export default function InPrincipalApprovalForm({ triggerNotification }) {
         }
       }
     } catch (err) {
-      console.error('Error saving application:', err);
       notify(DGS_TOASTS.saveFailed(isEdit, getErrorMessage(err)));
     } finally {
       setSaving(false);
