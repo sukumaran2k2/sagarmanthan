@@ -630,6 +630,9 @@ async function createNmpEntry(req, res) {
     const formType = b.form_type;
     const conn = await pool;
     const request = conn.request();
+    const uniqueId = formType === 'land-abstract'
+  ? null
+  : await nextUniqueId(conn, orgId, formType);
     // uses the module-level intOrNull defined below this function
     if (formType === 'land-abstract') {
       request.input("organisation_id", sql.Int, orgId);
@@ -678,7 +681,7 @@ async function createNmpEntry(req, res) {
 
     } else if (formType === 'past-land') {
       request.input("organisation_id", sql.Int, orgId);
-      request.input("unique_nmp_id", sql.NVarChar(100), nullIfEmpty(b.unique_nmp_id));
+      request.input("unique_nmp_id", sql.NVarChar(100), uniqueId);
       request.input("parcel_details", sql.NVarChar(256), nullIfEmpty(b.parcel_detail));
       request.input("area", sql.Decimal(18, 2), numOrZero(b.area_acres));
       request.input("name_of_industry", sql.NVarChar(256), nullIfEmpty(b.industry_name));
@@ -755,11 +758,10 @@ async function createNmpEntry(req, res) {
       `);
 
       await replaceSorRows(conn, {
-        uniqueId: b.unique_nmp_id,
+        uniqueId,
         orgId,
         userId,
         rows: b.sor_rows,
-        formType: 'past-land',
       });
 
       return res.status(201).json({ message: "Past land entry created.", id: result.recordset[0]?.id });
@@ -767,7 +769,7 @@ async function createNmpEntry(req, res) {
     } else {
       // future-land → tbl_nmp  (+ SoR rows → tbl_lease_rental_details_future)
       request.input("organisation_id", sql.Int, orgId);
-      request.input("unique_nmp_id", sql.NVarChar(100), nullIfEmpty(b.unique_nmp_id));
+      request.input("unique_nmp_id", sql.NVarChar(100), uniqueId);
       request.input("parcel_details", sql.NVarChar(256), nullIfEmpty(b.parcel_detail) || '');
       request.input("area", sql.NVarChar(100), String(nullIfEmpty(b.area_acres) || '0'));
       request.input("lease_status", sql.Int, intOrNull(b.lease_status));
@@ -856,12 +858,11 @@ async function createNmpEntry(req, res) {
       `);
 
       await replaceSorRows(conn, {
-        uniqueId: b.unique_nmp_id,
-        orgId,
-        userId,
-        rows: b.sor_rows,
-        formType: 'future-land',
-      });
+      uniqueId,
+      orgId,
+      userId,
+      rows: b.sor_rows,
+    });
 
       return res.status(201).json({ message: "Future land entry created.", id: result.recordset[0]?.id });
     }
@@ -923,12 +924,17 @@ async function replaceSorRows(conn, { uniqueId, orgId, userId, rows }) {
   }
 }
 // ── Update ───────────────────────────────────────────────────────────────────
-async function nextFutureUniqueId(conn, orgId) {
-  const prefix = 'FNMP' + String(orgId).padStart(2, '0');
+async function nextUniqueId(conn, orgId, formType) {
+  const isFuture = formType === 'future-land';
+  const table = isFuture ? 'tbl_nmp' : 'tbl_nmp_past';
+  const prefix = (isFuture ? 'FNMP' : 'NMP') + String(orgId).padStart(2, '0');
+
   const r = await conn.request()
     .input('org', sql.Int, orgId)
     .input('like', sql.NVarChar(100), `${prefix}%`)
-    .query(`SELECT unique_nmp_id FROM tbl_nmp WHERE organisation_id = @org AND unique_nmp_id LIKE @like`);
+    .query(`SELECT unique_nmp_id FROM ${table}
+            WHERE organisation_id = @org AND unique_nmp_id LIKE @like`);
+
   let max = 0;
   for (const { unique_nmp_id } of r.recordset) {
     const n = parseInt(String(unique_nmp_id).slice(prefix.length), 10);
@@ -1163,7 +1169,7 @@ async function updateNmpEntry(req, res) {
       const orgForSor = existing.organisation_id;
       let uid = existing.unique_nmp_id;
       if (!uid) {   // old record without an ID
-        uid = await nextFutureUniqueId(conn, orgForSor);
+        uid = await nextUniqueId(conn, orgForSor, 'future-land');
         await conn.request()
           .input("id", sql.Int, existing.nmp_id)
           .input("uid", sql.NVarChar(100), uid)
