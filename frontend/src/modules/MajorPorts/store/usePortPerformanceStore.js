@@ -23,7 +23,7 @@ const targetsFilterDefaults = () => ({ fiscalYear: '', organisationId: '' });
 
 const accessFilterDefaults = () => ({ fiscalYear: '', organisationId: '' });
 
-const dwellFilterDefaults = () => ({ fiscalYear: '' });
+const dwellFilterDefaults = () => ({ fiscalYear: '', month: '' });
 
 const createInitialState = () => ({
   organisations: [],

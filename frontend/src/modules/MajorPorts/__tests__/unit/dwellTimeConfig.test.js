@@ -8,8 +8,9 @@ import { ENTRY_SECTIONS, PORT_PERFORMANCE_SECTIONS } from '../../pages/PortPerfo
 
 describe('dwell time upload checks', () => {
   it('lists the rules users see before uploading', () => {
-    expect(DWELL_UPLOAD_RULES).toHaveLength(9);
+    expect(DWELL_UPLOAD_RULES).toHaveLength(8);
     expect(DWELL_UPLOAD_RULES.join(' ')).toMatch(/"SMPA Overall" row/);
+    expect(DWELL_UPLOAD_RULES.join(' ')).not.toMatch(/between import and export/i);
     expect(DWELL_VALUE_COLUMNS.map((c) => c.key)).toEqual([
       'monthly_import', 'monthly_export', 'monthly_overall', 'ytd_import', 'ytd_export', 'ytd_overall',
     ]);
