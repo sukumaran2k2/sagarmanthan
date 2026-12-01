@@ -176,7 +176,11 @@ export function mapProjectListRow(raw = {}, index = 0) {
   let stage = textOrDash(
     raw.project_stage || raw.projectStageName || raw.stage || raw.stage_name
   );
-  if (dropStatus === 'Pending Approval' || dropStatus === 'Approved') {
+  // As in the old portal, only status 0 means dropped. An approved request on a
+  // project that was made active again (status 1) keeps the project's real stage.
+  const projectStatus = raw.project_status ?? raw.projectStatus ?? raw.status;
+  const isStatusDropped = projectStatus === 0 || projectStatus === '0';
+  if (dropStatus === 'Pending Approval' || (dropStatus === 'Approved' && isStatusDropped)) {
     stage = 'Dropped';
   } else if (dropStatus === 'Rejected' && String(stage).toLowerCase() === 'dropped') {
     stage = 'Under Implementation';
