@@ -86,18 +86,6 @@ export function fetchOrganisations() {
   return api.get('/mmt-dropdown/mmt_organisation');
 }
 
-export function fetchMIVDetailedReport(payload) {
-  return api.post('/mivdetailed-report/', payload);
-}
-
-export function fetchThemeValues() {
-  return api.get('/get-mmt-Theme-Values/');
-}
-
-export function fetchThemeWiseMIVDetailedReport(payload) {
-  return api.post('/mivdetailed-report/', payload);
-}
-
 // Report 1.1
 // Organisation-wise Performance Ranking
 export function getMIVOrgWisePerformanceReport(userId) {

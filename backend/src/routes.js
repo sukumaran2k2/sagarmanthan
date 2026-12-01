@@ -1362,12 +1362,8 @@ router.get("/gem-report/:selectedYear", auth, requireModulePermission("GEM_PROCU
 router.get("/gem-summary-report/:selectedYear", auth, requireModulePermission("GEM_PROCUREMENT", "read"), gemReportTab.getGemSummaryReport);
 router.get("/gem-yoy-report", auth, requireModulePermission("GEM_PROCUREMENT", "read"), gemReportTab.getGemYoYReport);
 // MIV
-router.post("/mivdetailed-report/", auth, requireModulePermission("MIV_2030", "read"), mivReportTab.mivDetailedData);
-router.post("/miv-theme-detailed-report/", auth, requireModulePermission("MIV_2030", "read"), mivReportTab.mivThemeDetailedData); //MIV THEME WISE REPORT
 router.get("/miv-document/download/:filename", auth, requireModulePermission("MIV_2030", "read"), mivReportTab.downloadDocument);
 //Theme Wise MIV Report:
-router.get("/get-mmt-Theme-Values/", auth, requireModulePermission("MIV_2030", "read"), mivReportTab.getmmtThemeValues);
-
 router.get("/miv-org-wise-performance-report/:userID", auth, requireModulePermission("MIV_2030", "read"), mivReportTab.getMIVOrgWisePerformanceReport);
 router.get("/themewise-mivabstract-report/:userID", auth, requireModulePermission("MIV_2030", "read"), mivReportTab.getThemeWiseMIVPerformanceReport);
 router.get("/category-wise-miv-performance-report/:userID", auth, requireModulePermission("MIV_2030", "read"), mivReportTab.getCategoryWiseMIVPerformanceReport);
