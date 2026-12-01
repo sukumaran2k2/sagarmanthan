@@ -1,140 +1,6 @@
 import { pool } from "../../db.js";
 import { touchCourtCase } from "./courtCaseTouch.js";
-import fs from 'fs';
-import path from 'path';
-import multer from 'multer';
-import { fileURLToPath } from 'url';
 import { isWideRole } from "../../middleware/dataScope.js";
-
-// async function(req, res) {
-//     let caseType = req.params.caseType;
-//     const caseID = req.params.caseID;
-
-//     if (!caseType || !caseID) {
-//         return res.status(400).json({ error: "Invalid case type or case ID" });
-//     }
-
-//     const conn = await pool;
-//     const request = conn.request();
-//     request.input("caseID", caseID);
-
-//     let caseQueryA, caseQueryB;
-//     let lCaseQueryA,lCaseQueryB,lCaseQueryC;
-//     let cCaseQueryA,cCaseQueryB;
-
-//     try {
-//         if (caseType === 'Arbitration') {
-//             caseQueryA = `
-//                 SELECT COUNT(*) as count 
-//                 FROM tbl_court_cases_counsel_details 
-//                 WHERE case_id = @caseID
-//             `;
-
-//             caseQueryB = `
-//                 SELECT is_award_passed 
-//                 FROM tbl_arbitration_cases 
-//                 WHERE case_id = @caseID
-//             `;
-
-//             const resultA = await request.query(caseQueryA);
-//             const resultB = await request.query(caseQueryB);
-
-//             const countA = resultA.recordset[0].count;
-//             const isAwardPassed = resultB.recordset.length > 0 ? resultB.recordset[0].is_award_passed : null;
-
-//             if (countA > 0 && isAwardPassed !== null) {
-//                 return res.json({ status: 3 });  
-//             } else if (countA > 0 && isAwardPassed === null) {
-//                 return res.json({ status: 2 });  
-//             } else {
-//                 return res.json({ status: 1 });  
-//             }
-
-//         } else if (caseType === 'Litigation') {
-
-//            // Your SQL queries
-//             const lCaseQueryA = `
-//             SELECT COUNT(*) as count 
-//             FROM tbl_court_cases_counsel_details 
-//             WHERE case_id = @caseID
-//             `;
-
-//             const lCaseQueryB = `
-//             SELECT is_execution_required 
-//             FROM tbl_litigation_cases 
-//             WHERE case_id = @caseID
-//             `;
-
-//             const lCaseQueryC = `
-//             SELECT is_final_order_or_judgement_passed
-//             FROM tbl_litigation_cases
-//             WHERE case_id = @caseID
-//             `;
-
-//             try {
-//             // Execute the queries
-//             const resultA = await request.query(lCaseQueryA);
-//             const resultB = await request.query(lCaseQueryB);
-//             const resultC = await request.query(lCaseQueryC);
-
-//             const countA = resultA.recordset[0].count;
-//             const IsNatureOfExecution = resultB.recordset.length > 0 ? resultB.recordset[0].is_execution_required : null;
-//             const isfinalJudgementOrNot = resultC.recordset.length > 0 ? resultC.recordset[0].is_final_order_or_judgement_passed : null;
-
-//             let status = 1; // Default status is 1 (Step 1)
-
-//             if (IsNatureOfExecution !== null && isfinalJudgementOrNot !== null) {
-//                 status = 4; // All steps enabled, Step 4
-//             } else if (IsNatureOfExecution !== null && isfinalJudgementOrNot === null) {
-//                 status = 3; // Step 3 enabled
-//             } else if (countA > 0 && IsNatureOfExecution === null) {
-//                 status = 2; // Step 2 enabled
-//             }
-
-//             // Send the status to the frontend
-//             return res.json({ status });
-
-//             } catch (error) {
-//             console.error('Error executing queries:', error);
-//             return res.status(500).json({ error: 'Database query error' });
-//             }
-
-
-//         }else if (caseType === 'Conciliation') {
-//             cCaseQueryA = `
-//             SELECT is_pre_conn_case FROM tbl_conciliation_cases 
-//             WHERE case_id = @caseID`;
-
-//             cCaseQueryB = `
-//             SELECT is_complaince_Done FROM tbl_conciliation_cases
-//             WHERE case_id = @caseID
-//             `;
-
-//             const resultA = await request.query(cCaseQueryA);
-//             const resultB = await request.query(cCaseQueryB);
-
-//             const prevConnCaseOrNot = resultA.recordset.length > 0 ? resultA.recordset[0].is_pre_conn_case : null;
-
-//             const complainceDoneOrNot = resultB.recordset.length > 0 ? resultB.recordset[0].is_complaince_Done : null;
-            
-//             if (prevConnCaseOrNot !== null && complainceDoneOrNot !== null) {
-//                 return res.json({ status: 3 });  
-//             }else if (prevConnCaseOrNot !== null && complainceDoneOrNot === null) {
-//                 return res.json({ status: 2 });  
-//             } else {
-//                 return res.json({ status: 1 });  
-//             }            
-//         }
-
-//         return res.status(400).json({ error: "Invalid case type" });
-//     }
-//     catch (err) {
-//         // console.error(err);
-//         return res.sendStatus(500);
-//     }
-// }
-
-
 
 async function getCourtCaseDataByID(req,res){
     let caseType = req.params.caseType;
@@ -796,39 +662,6 @@ async function getCourtCase(req, res) {
     }
 };
 
-const uploadDestination = './fileuploads/Court_Case';
-
-if (!fs.existsSync(uploadDestination)) {
-    fs.mkdirSync(uploadDestination, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-    destination: (req, file, callback) => {
-        callback(null, "./fileuploads/Court_Case");
-    },
-    filename: (req, file, callback) => {
-        const uniqueFileName = generateUniqueFileName(file.originalname);
-        req.uniqueFileName = uniqueFileName; 
-        callback(null, uniqueFileName); 
-    },
-});
-
-function generateUniqueFileName(originalFileName) {
-    const currentDate = new Date();
-    const year = currentDate.getFullYear();
-    const month = (currentDate.getMonth() + 1).toString().padStart(2, '0');
-    const day = currentDate.getDate().toString().padStart(2, '0');
-
-    const hours = currentDate.getHours().toString().padStart(2, '0');
-    const minutes = currentDate.getMinutes().toString().padStart(2, '0');
-    const seconds = currentDate.getSeconds().toString().padStart(2, '0');
-
-    const fileExtension = originalFileName.split('.').pop();
-    const baseFileName = originalFileName.substring(0, originalFileName.lastIndexOf('.'));
-
-    return `${baseFileName}_${day}${month}${year}_${hours}${minutes}${seconds}.${fileExtension}`;
-}
-
 async function getCourtCaseReport(req, res) {
     try {
         
@@ -1274,23 +1107,6 @@ async function getConsumerForumDropDown(req, res) {
     catch (err) {
         //console.log(err);
         return res.sendStatus(500);
-    }
-}
-
-function deleteFile(fileName) {
-    try{
-        if (fileName) {
-            const filePath = `./fileuploads/Court_Case/Arbitration/${fileName}`;
-            if (fs.existsSync(filePath)) {
-                fs.unlinkSync(filePath); 
-                return true; 
-            }else {
-                return false;
-            }
-        }     
-    }catch(error){
-        console.error("Error deleting file:", error);
-        return false;
     }
 }
 

@@ -220,14 +220,26 @@ export default function LitigationList({ triggerNotification }) {
     ]),
     fileName: `Litigation Cases ${view}`,
   });
-  const exportView = () => { setMenu(null); exportExcel({ ...viewTable(), sheetName: "Litigation Cases" }); };
+  const exportView = () => {
+    setMenu(null);
+    const table = viewTable();
+    try {
+      exportExcel({ ...table, sheetName: "Litigation Cases" });
+      notify("success", `${table.fileName}.xlsx downloaded.`, "Export Complete");
+    } catch (e) {
+      console.error("Excel export failed", e);
+      notify("error", "Could not export to Excel. Please try again.", "Export Failed");
+    }
+  };
   const exportPdfFile = async () => {
     setMenu(null);
+    const table = viewTable();
     try {
-      await exportPdf({ ...viewTable(), title: `Litigation Cases (${view})` });
+      await exportPdf({ ...table, title: `Litigation Cases (${view})` });
+      notify("success", `${table.fileName}.pdf downloaded.`, "Export Complete");
     } catch (e) {
       console.error("PDF export failed", e);
-      alert("PDF export failed.");
+      notify("error", "Could not export to PDF. Please try again.", "Export Failed");
     }
   };
 
@@ -243,7 +255,7 @@ export default function LitigationList({ triggerNotification }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      alert("Copy failed.");
+      notify("error", "Could not copy to clipboard.", "Copy Failed");
     }
   };
 

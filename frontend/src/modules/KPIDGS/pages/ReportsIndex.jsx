@@ -3,6 +3,7 @@ import REPORTS_INDEX, { REPORTS_LEAVES } from '../data/reportsIndex';
 import GenericReportPage from '../components/GenericReportPage';
 import FlaggingReport from '../components/FlaggingReport';
 import VesselSurveyReport from '../components/VesselSurveyReport';
+import ShipbuildingReport from '../components/shipbuildingReport';
 import FlagStateInspectionReport from '../components/FlagStateInspectionReport';
 import ExamPerformanceReport from '../components/ExamPerformanceReport';
 import ExamTrendReport from '../components/ExamTrendReport';
@@ -26,6 +27,15 @@ const CUSTOM_PAGE_BY_SLUG = {
    'vessel-survey-performance': {
     Component: VesselSurveyReport,
     props: { title: 'Vessel Survey by MMDs Performance' },
+  },
+    // K-2.2 SBFAP
+  'sbfap-overview': {
+    Component: ShipbuildingReport,
+    props: { title: 'SBFAP -  In Principle Approval Application', fileSuffix: 'SBFAP_Overview', showTotal: true },
+  },
+  'sbfap-ip-approved': {
+    Component: ShipbuildingReport,
+    props: { title: 'SBFAP- Overview Financial Assistance Application ', fileSuffix: 'SBFAP_IP_Approved' },
   },
   'vessel-survey-monthly-trends': {
   Component: VesselSurveyReport,
