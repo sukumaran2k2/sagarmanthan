@@ -1115,7 +1115,7 @@ router.put("/update-activity-data", auth, requireModulePermission("HR_MANAGEMENT
 router.get("/get-deputation-end-employees/:employeeId/:empMasterId/:empReferenceId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getDeputationEndEmployees);
 
 // -------------------------------------------------------------------------------------------------------
-router.get('/get-hr-other-org-vacany-details/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), otherOrgVacancyDetailsTab.getOtherOrgVacancyDetails);
+// router.get('/get-hr-other-org-vacany-details/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), otherOrgVacancyDetailsTab.getOtherOrgVacancyDetails);
 router.get('/get-hr-dashboard-content-other-org/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), otherOrgVacancyDetailsTab.getHRDashboardContentOtherOrgData);
 router.get('/get-other-org-abolishing-post-within-month/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), otherOrgVacancyDetailsTab.getOtherOrgAbolishingPostWithinmonth);
 router.get('/get-other-org-emp-going-to-retire-within-six-months/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), otherOrgVacancyDetailsTab.getOtherOrgEmpGoingToRetireWithinSixMonths);
@@ -1129,7 +1129,6 @@ router.get('/get-file-upload-details/:organisationID', auth, requireModulePermis
 router.post("/upload-vacany-details-file", auth, requireModulePermission("HR_MANAGEMENT", "create"), otherOrgVacancyDetailsTab.upload.single('file'), otherOrgVacancyDetailsTab.pinUploadScope, otherOrgVacancyDetailsTab.fileUploadVacancyDetails);
 router.delete("/delete-vacany-details-file/:fileId", auth, requireModulePermission("HR_MANAGEMENT", "delete"), otherOrgVacancyDetailsTab.deleteVacancyFile);
 
-router.get('/get-class-org-wise/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), otherOrgVacancyDetailsTab.getClassOrgWise);
 // REPORTS
 // Parliamentar Issues
 // Assurance
@@ -2888,8 +2887,6 @@ router.post("/add-litigation-petitioner-and-respondent", courtSave, litigationCo
 router.get("/get-litigation-petitioner-and-respondent/:caseID", courtRead, litigationCourtCaseTab.getLitigationPetitionerAndRespondent);
 router.get("/check-case-number-exists/:organisationID/:caseNumber", courtSave, litigationCourtCaseTab.checkCaseNumberExists);
 
-router.get("/litigation-domain-report/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigationDomainReport);
-router.get("/litigation-subdomain-report/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigationSubDomainReport);
 router.get("/litigation-domain-subdomain-report/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigationDomainAndSubDomainReport);
 router.get("/litigation-portwise-pendency-report/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigationPendencyPortWiseReport);
 router.get("/litigation-domainwise-pendency-report/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigationPendencyDomainWiseReport);

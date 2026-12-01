@@ -27,11 +27,9 @@ async function getCourtCaseDataByID(req,res){
             caseQuery = `SELECT * FROM tbl_conciliation_cases WHERE case_id = @caseID  ORDER BY case_id ASC`;
         }
         const result = await request.query(caseQuery);
-        // console.log(result)
         res.json(result.recordset);
     }
     catch (err) {
-        //console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -87,7 +85,6 @@ async function getSubTableCourtCaseData(req,res){
         res.json(result.recordset);
     }
     catch (err) {
-        // //console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -106,7 +103,6 @@ async function fetchLastCaseNumber(req,res){
         res.json(result.recordset);
     }
     catch (err) {
-        // //console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -151,7 +147,6 @@ async function addPrevConnCases(req, res) {
         await touchCourtCase(caseID);
         res.status(201).json({ message: "Previous connected cases added successfully." });
     } catch (err) {
-        // //console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -194,7 +189,6 @@ async function addHearingCases(req, res) {
         await touchCourtCase(caseID);
         res.status(201).json({ message: "Hearing cases added successfully." });
     } catch (err) {
-        // //console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -238,7 +232,6 @@ async function addInterimOrder(req, res) {
         await touchCourtCase(caseID);
         res.status(201).json({ message: "Interim Order added successfully." });
     } catch (err) {
-        // //console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -282,7 +275,6 @@ async function addDetailsOfCounsel(req, res) {
         await touchCourtCase(caseID);
         res.status(200).json({ message: "Details of Counsel added successfully." });
     } catch (err) {
-        console.log("add details counsel",err);
         return res.sendStatus(500);
     }
 }
@@ -454,7 +446,6 @@ async function updateArbitCourtCaseStatus(req, res) {
 
     try {
         const checkResult = await request.query(checkQuery);
-        // console.log("checl ",checkResult);
         
         if (checkResult.recordset.length != 0) {
             const updateQuery = `
@@ -657,7 +648,6 @@ async function getCourtCase(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
         return res.status(500).json({error: "failed toload data" });
     }
 };
@@ -810,7 +800,6 @@ async function getCourtCaseReport(req, res) {
         }
 
         const rowData = result.recordset;
-        // console.log("rowData",rowData)
 
         if (rowData.length === 0) {
             return res.status(404).json({ error: 'No data available' });
@@ -1057,7 +1046,6 @@ async function getActDropDownData(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        //console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -1073,7 +1061,6 @@ async function getRuleDropDownData(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        //console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -1089,7 +1076,6 @@ async function getSubCourtTypeDropDown(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        //console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -1105,7 +1091,6 @@ async function getConsumerForumDropDown(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        //console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -1215,7 +1200,6 @@ async function getConciliationDetailCourtCaseReport(req,res) {
             },
         ];
         if (rowData.length === 0) {
-            // console.log("no data available");
             return res.json({ message: 'No data available', columnDefs,rowData });
         }
 
@@ -1340,7 +1324,6 @@ async function getLitigationcourtcasesReport(req, res) {
             },
         ] 
         if (rowData.length === 0) {
-            // console.log("no data available");
             return res.json({ message: 'No data available', columnDefs,rowData });
         }
 
@@ -1386,7 +1369,6 @@ async function addArbitrationClaimantAndRespondent(req, res) {
         return res.status(201).json({ message: "Inserted successfully" });
 
     } catch (error) {
-        console.log("error", error);
         return res.status(500).json({ message: 'Internal Server Error' });
     }
 }
