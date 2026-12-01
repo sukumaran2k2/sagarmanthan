@@ -111,7 +111,6 @@ import vipReportTab from "./controllers/Reports/vipReferenceReport.js";
 import gemReportTab from "./controllers/Reports/gemReport.js";
 import mivReportTab from "./controllers/Reports/mivReport.js";
 import hrReportTab from "./controllers/Reports/hrReports.js";
-import hrDrilledReportTab from "./controllers/Reports/hrDrilledReport.js";
 import proposalHistoryReportTab from "./controllers/Reports/projectReport1_0A.js";
 import proposalReportTab from "./controllers/Reports/projectReport1_1A.js";
 import underTenderingReportTab from "./controllers/Reports/projectReport1_2A.js";
@@ -1383,19 +1382,6 @@ router.delete("/meeting/delete/:id", auth, requireModulePermission("MIV_2030", "
 router.get("/capex-report/:selectedYear", auth, requireStrictModulePermission("CAPEX", "read"), capexReportTab.capexReportData);
 router.get("/capex-summary-report/:selectedYear", auth, requireStrictModulePermission("CAPEX", "read"), capexReportTab.capexSummaryReportData);
 router.get("/capex-yoy-report", auth, requireStrictModulePermission("CAPEX", "read"), capexReportTab.capexYoYReportData);
-
-// router.get("/hrdrilled-dr-complete-report/:organisationID/:classID/:postID/:type", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledDirectRecruitmentCompleteReport);
-router.get("/hrdrilled-p-complete-report/:organisationID/:classID/:postID/:type", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledPromotionCompleteReport);
-
-router.get("/hrdrilled-d-complete-report/:organisationID/:classID/:postID/:type", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledDeputationCompleteReport);
-router.get("/hrdrilled-cm-complete-report/:organisationID/:classID/:postID/:type", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledCompositeMethodCompleteReport);
-router.get("/hr-drilled-down-date-arise-report/:organisationID/:classID/:methodOfAppointment",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledForMethodofAppDateAriseReport);
-router.get("/hr-drilled-down-date-risen-report/:organisationID/:classID/:methodOfAppointment",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledForMethodofAppVacancyRisenReport);
-router.get("/hr-drilled-filling-up-vacancies-report/:organisationID/:classID/:postID",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledFillingUpVacanciesReport);
-router.get("/hr-drilled-occurred-during-fy-report/:organisationID/:classID/:postID",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledOccurredDuringFYReport);
-router.get("/hr-drilled-total-fill-up-vacancies-report/:organisationID/:classID/:postID",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrdrilledTotalFillUpVacanciesReport);
-router.get("/hr-drilled-fill-up-vacancies-in-moa-wise-report/:organisationID/:classID/:methodOfAppointment",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.drilledDownFillupVacanciesinMOAwise);
-router.get("/hr-drilled-balance-fill-to-be-in-moa-wise-report/:organisationID/:classID/:methodOfAppointment",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.drilledDownBalanceToBeFillupMOAwise);
 
 // ---------------------------------------------------------- Project Report --------------------------------------------------
 // Report 1.0
