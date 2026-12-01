@@ -114,6 +114,29 @@ const GRID_CSS = `
   font-weight: 700;
   color: #0f172a;
 }
+.case-page,
+.case-grid {
+  --case-font: var(--module-report-font-family, var(--font-sans, "Google Sans", system-ui, -apple-system, sans-serif));
+  --ag-font-family: var(--case-font);
+}
+
+.case-page,
+.case-page button,
+.case-page input,
+.case-page select,
+.case-grid,
+.case-grid .ag-root-wrapper,
+.case-grid .ag-row,
+.case-grid .ag-cell,
+.case-grid .ag-cell-value,
+.case-grid .ag-header-cell,
+.case-grid .ag-header-cell-text {
+  font-family: var(--case-font) !important;
+}
+
+/* same weight and spacing as the report list */
+.case-grid .ag-cell { font-weight: 600; }
+.case-grid .ag-header-cell-text { letter-spacing: .05em; }
 `;
 
 
@@ -390,7 +413,7 @@ export default function CaseListTable({ useStore, formKey, label = "", showCaseI
   }
 
   return (
-    <div>
+    <div className="case-page">
       {/* Active / Disposed toggle */}
       <div className="mb-4 inline-flex overflow-hidden rounded-lg border border-blue-600">
         {[

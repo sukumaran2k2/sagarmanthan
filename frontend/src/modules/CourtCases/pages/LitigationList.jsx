@@ -140,6 +140,30 @@ const GRID_CSS = `
   font-weight: 700;
   color: #0f172a;
 }
+
+.case-page,
+.case-grid {
+  --case-font: var(--module-report-font-family, var(--font-sans, "Google Sans", system-ui, -apple-system, sans-serif));
+  --ag-font-family: var(--case-font);
+}
+
+.case-page,
+.case-page button,
+.case-page input,
+.case-page select,
+.case-grid,
+.case-grid .ag-root-wrapper,
+.case-grid .ag-row,
+.case-grid .ag-cell,
+.case-grid .ag-cell-value,
+.case-grid .ag-header-cell,
+.case-grid .ag-header-cell-text {
+  font-family: var(--case-font) !important;
+}
+
+/* same weight and spacing as the report list */
+.case-grid .ag-cell { font-weight: 600; }
+.case-grid .ag-header-cell-text { letter-spacing: .05em; }
 `;
 
 
@@ -438,7 +462,7 @@ export default function LitigationList({ triggerNotification }) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="case-page space-y-4">
       {/* top row: Active/Disposed toggle (left) + All Litigation Data button (right) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex">
