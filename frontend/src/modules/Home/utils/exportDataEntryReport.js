@@ -8,7 +8,7 @@
 import XLSX from 'xlsx-js-style';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { TONE, cellText, cellTone, formatDay } from './dataEntryStatus';
+import { TONE, cellText, cellTone, formatDay, numberRows, rowsForGroup } from './dataEntryStatus';
 import {
   CARD_STATUS_TEXT,
   ORGANISATION_GROUPS,
@@ -43,7 +43,12 @@ export function buildReportSections(data) {
   let tableCount = 0;
   let nextNumber = 1;
   const tableTitle = (title) => `${REPORT_NUMERALS[tableCount++]}. ${title}`;
-  const numbered = (items, toCells) => items.map((item) => [String(nextNumber++), ...toCells(item)]);
+  // Rows marked numberWithPrevious (GeM Services / Works) share the S.No of the row above
+  const numbered = (items, toCells, rowConfig = {}) => {
+    const numbers = numberRows(items, rowConfig, nextNumber);
+    nextNumber += numbers.filter((n) => n !== null).length;
+    return items.map((item, i) => [numbers[i] === null ? '' : String(numbers[i]), ...toCells(item)]);
+  };
 
   if (cards?.length) {
     sections.push({
@@ -60,16 +65,16 @@ export function buildReportSections(data) {
       body: numbered(wings.rows, (row) => [
         row.label,
         ...wings.columns.map((w) => statusCell(row.cells[w.id], row.type, asOn, WING_ROW_CONFIG[row.key]?.statusText)),
-      ]),
+      ], WING_ROW_CONFIG),
     });
   }
 
   if (organisations?.rows.length) {
-    const orgRows = (columns) =>
-      numbered(organisations.rows, (row) => [
+    const orgRows = (columns, rows = organisations.rows) =>
+      numbered(rows, (row) => [
         row.label,
         ...columns.map((o) => statusCell(row.cells[o.id], row.type, asOn, ORGANISATION_ROW_CONFIG[row.key]?.statusText)),
-      ]);
+      ], ORGANISATION_ROW_CONFIG);
 
     if (view === 'MINISTRY') {
       ORGANISATION_GROUPS.forEach((group) => {
@@ -78,7 +83,7 @@ export function buildReportSections(data) {
         sections.push({
           title: tableTitle(`Organisation Modules - ${group.label}`),
           head: ['S.No', 'Module Name', ...columns.map((o) => o.shortName)],
-          body: orgRows(columns),
+          body: orgRows(columns, rowsForGroup(organisations.rows, group.key)),
         });
       });
     } else {

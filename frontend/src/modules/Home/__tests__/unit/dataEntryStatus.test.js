@@ -9,7 +9,11 @@ import {
   formatFinancialYear,
   countTones,
   sectionStartNumbers,
+  numberRows,
+  rowsForGroup,
 } from '../../utils/dataEntryStatus';
+import { buildReportSections } from '../../utils/exportDataEntryReport';
+import { ORGANISATION_ROW_CONFIG } from '../../config/dashboardModules';
 
 const v = (value, type) => (type ? { value, type } : { value });
 
@@ -135,6 +139,41 @@ describe('module numbering runs across the page', () => {
   test('cards 1-4, wing rows from 5, organisation rows after them', () => {
     const data = { cards: [{}, {}, {}, {}], wings: { rows: [{}, {}, {}] }, organisations: { rows: [{}] } };
     expect(sectionStartNumbers(data)).toEqual({ cards: 1, wings: 5, organisations: 8 });
+  });
+
+  test('GeM Goods / Services / Works share one number, as in the old portal', () => {
+    const rows = ['hr', 'gemGoods', 'gemServices', 'gemWorks', 'courtCases'].map((key) => ({ key }));
+    expect(numberRows(rows, ORGANISATION_ROW_CONFIG, 19)).toEqual([19, 20, null, null, 21]);
+  });
+
+  test('a shared row at the top still gets a number', () => {
+    expect(numberRows([{ key: 'gemServices' }, { key: 'gemWorks' }], ORGANISATION_ROW_CONFIG, 1)).toEqual([1, null]);
+  });
+
+  test('NMP is shown in the Major Ports table only', () => {
+    const rows = [{ key: 'miv' }, { key: 'nmp', groups: ['MAJOR_PORTS'] }];
+    expect(rowsForGroup(rows, 'MAJOR_PORTS').map((r) => r.key)).toEqual(['miv', 'nmp']);
+    expect(rowsForGroup(rows, 'OTHER_ORGANISATIONS').map((r) => r.key)).toEqual(['miv']);
+  });
+
+  test('report: GeM shares one S.No and NMP is left out of Other Organisations', () => {
+    const cell = { 1: { value: '2026-11-01' }, 2: { value: '2026-11-01' } };
+    const row = (key, extra) => ({ key, label: key, type: 'date', cells: cell, ...extra });
+    const sections = buildReportSections({
+      asOn: '2026-12-01',
+      view: 'MINISTRY',
+      organisations: {
+        columns: [
+          { id: 1, shortName: 'MP', group: 'MAJOR_PORTS' },
+          { id: 2, shortName: 'OO', group: 'OTHER_ORGANISATIONS' },
+        ],
+        rows: [row('gemGoods'), row('gemServices'), row('gemWorks'), row('nmp', { groups: ['MAJOR_PORTS'] })],
+      },
+    });
+    expect(sections.map((s) => s.body.map((r) => `${r[0]}|${r[1]}`))).toEqual([
+      ['1|gemGoods', '|gemServices', '|gemWorks', '2|nmp'],
+      ['3|gemGoods', '|gemServices', '|gemWorks'],
+    ]);
   });
 
   test('organisation users with no cards or wing table start at 1', () => {

@@ -5,6 +5,8 @@
  *   tab         menu tab the module name links to (resolved through ROUTE_MAP); shown as a link
  *               only when the user can read the module
  *   readCode    module code checked for that link (defaults to the row's moduleCode)
+ *   numberWithPrevious  part of the module in the row above: no S.No of its own, as in the old
+ *               portal (GeM Procurement is one module shown as Goods / Services / Works)
  */
 
 import { CalendarCheck, FileCheck2, FileClock, Inbox } from 'lucide-react';
@@ -40,8 +42,8 @@ export const ORGANISATION_ROW_CONFIG = {
   kpi: { tab: 'Major Ports Dashboard', readCode: 'KPI_MAJOR_PORTS' },
   hr: { tab: 'HR Management' },
   gemGoods: { tab: 'GEM Procurements' },
-  gemServices: { tab: 'GEM Procurements' },
-  gemWorks: { tab: 'GEM Procurements' },
+  gemServices: { tab: 'GEM Procurements', numberWithPrevious: true },
+  gemWorks: { tab: 'GEM Procurements', numberWithPrevious: true },
   courtCases: { tab: 'Court cases' },
   miv: { tab: 'MIV 2030' },
   ovod: { tab: 'OVOD' },

@@ -193,6 +193,21 @@ export function countTones(cells, rowType, todayText) {
  * first, then the wing-wise table, then the organisation table. Returns the first number of
  * each part.
  */
+/**
+ * S.No of each row, starting at `start`. A row marked numberWithPrevious in rowConfig is part of
+ * the module above it and gets null (shown blank), so the next module continues the count:
+ * GeM Goods 20, Services -, Works -, Court Cases 21.
+ */
+export function numberRows(rows, rowConfig = {}, start = 1) {
+  let next = start;
+  return rows.map((row, index) => (index > 0 && rowConfig[row.key]?.numberWithPrevious ? null : next++));
+}
+
+/** Organisation rows shown in one group's table: a row with `groups` (NMP) only in those groups. */
+export function rowsForGroup(rows, groupKey) {
+  return rows.filter((row) => !row.groups || row.groups.includes(groupKey));
+}
+
 export function sectionStartNumbers(data) {
   const cards = 1;
   const wings = cards + (data?.cards?.length || 0);

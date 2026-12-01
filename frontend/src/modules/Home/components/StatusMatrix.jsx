@@ -1,5 +1,6 @@
 import ModuleName from './ModuleName';
 import { StatusCell } from './StatusCell';
+import { numberRows } from '../utils/dataEntryStatus';
 
 /**
  * Modules down the side, wings or organisations across the top, each cell the module's latest
@@ -17,6 +18,7 @@ export default function StatusMatrix({
   columnLabel = (c) => c.name,
   startNumber = 1,
 }) {
+  const numbers = numberRows(rows, rowConfig, startNumber);
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
       <table className="min-w-full border-separate border-spacing-0 text-sm">
@@ -57,7 +59,7 @@ export default function StatusMatrix({
                   {/* Number and name side by side; a long name wraps under itself, not under the number */}
                   <div className="flex items-baseline gap-2">
                     <span className="w-5 flex-shrink-0 text-right text-[11px] font-medium tabular-nums text-slate-400">
-                      {startNumber + index}.
+                      {numbers[index] !== null ? `${numbers[index]}.` : ''}
                     </span>
                     <ModuleName
                       label={row.label}
