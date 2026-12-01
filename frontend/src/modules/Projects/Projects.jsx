@@ -383,12 +383,12 @@ const [lumpsumRefreshKey, setLumpsumRefreshKey] = useState(0);
     const lumpsumMenu = [{ id: 'lumpsum-iwai-list', label: 'Data List' }];
     if (showLumpsumInputForm) lumpsumMenu.push({ id: 'input-form', label: 'Input Form' });
 
-    items.push({
-      id: 'lumpsum',
-      label: 'Lumpsum',
-      isGroup: true,
-      subMenu: lumpsumMenu,
-    });
+    // Only one item (Data List) -> plain tab that opens it on click, no dropdown
+    items.push(
+      lumpsumMenu.length > 1
+        ? { id: 'lumpsum', label: 'Lumpsum', isGroup: true, subMenu: lumpsumMenu }
+        : { id: 'lumpsum', label: 'Lumpsum' }
+    );
   }
 
   if (canAccessReports) items.push({ id: 'reports', label: 'Reports' });
@@ -658,6 +658,10 @@ const [lumpsumRefreshKey, setLumpsumRefreshKey] = useState(0);
               if (tab !== 'edit-info') {
                 setEditingRecord(null);
                 setFormReadOnly(false);
+              }
+              if (tab === 'lumpsum') {
+                handleLumpsumSubItem('lumpsum-iwai-list');
+                return;
               }
               if (tab === 'less5cr-list') {
                 setLess5CrEditingRecord(null);
