@@ -131,12 +131,12 @@ export default function ShipbuildingReport({
   const bold = (p) => (p.data?._isTotal ? { fontWeight: 700 } : null);
 
   const serialCol = {
-    headerName: 'S.No',
-    valueGetter: (p) => (p.data?._isTotal ? 'Total' : (p.node?.rowIndex ?? 0) + 1),
-    cellStyle: bold,
-    minWidth: 70, maxWidth: 90, pinned: 'left',
-    cellClass: 'text-center font-bold text-slate-500 flex items-center justify-center',
-  };
+  headerName: 'S.No',
+  valueGetter: (p) => (p.data?._isTotal ? 'Total' : (p.node?.rowIndex ?? 0) + 1),
+  cellStyle: bold,
+  width: 110, minWidth: 100, maxWidth: 130, pinned: 'left',
+  cellClass: 'text-center font-bold text-slate-500 flex items-center justify-center',
+};
 
   const colDefs = useMemo(() => {
     if (overview) {
