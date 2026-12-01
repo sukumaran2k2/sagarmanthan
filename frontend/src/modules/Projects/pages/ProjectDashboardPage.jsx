@@ -592,6 +592,7 @@ export default function ProjectDashboardPage({ triggerNotification }) {
             {showOrganisations ? (
               <TableSection
                 title="Delay status by port"
+                collapsible
                 columns={delayPortColumns}
                 rows={delayPortRows}
                 totals={{ ...delay.total, total: delayTotal(delay.total) }}
@@ -662,6 +663,7 @@ export default function ProjectDashboardPage({ triggerNotification }) {
 
             <TableSection
               title="Current stage summary"
+              collapsible
               columns={stageColumns}
               rows={data.byStage}
               totals={{ projects: kpis.projects, estimatedCost: kpis.estimatedCost }}
@@ -672,6 +674,7 @@ export default function ProjectDashboardPage({ triggerNotification }) {
               <>
                 <TableSection
                   title="Port-wise position"
+                  collapsible
                   columns={portColumns}
                   rows={data.byOrganisation}
                   totals={portTotals}
@@ -681,6 +684,7 @@ export default function ProjectDashboardPage({ triggerNotification }) {
                 />
                 <TableSection
                   title="Physical progress by port - implementation milestones"
+                  collapsible
                   columns={progressColumns}
                   rows={progressRows}
                   totals={totalsOf(progressRows, ['projects', ...data.progressBands.map((_, i) => `band_${i}`)])}
@@ -694,6 +698,7 @@ export default function ProjectDashboardPage({ triggerNotification }) {
             <SectionDivider title="Category-wise analysis" />
             <TableSection
               title="Projects by broad category"
+              collapsible
               columns={broadColumns}
               rows={data.byBroadCategory}
               totals={totalsOf(data.byBroadCategory, ['projects', 'completed', 'ongoing', 'estimatedCost', 'awardedCost', 'expenditure', 'capacity'])}
@@ -746,6 +751,7 @@ export default function ProjectDashboardPage({ triggerNotification }) {
             </div>
             <TableSection
               title="Financial-year view"
+              collapsible
               columns={fyColumns}
               rows={data.byFinancialYear}
               rowKey="financialYear"
