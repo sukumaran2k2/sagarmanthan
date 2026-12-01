@@ -742,67 +742,7 @@ router.delete("/delete-bill/:billID", auth, billsDelete, billTab.deleteBill);
 
 //Court cases
 
-//litigation court case
-router.get("/get-last-Litigation-case-no/:organisationID", litigationCourtCaseTab.getLastLitigationCaseNumber);
-router.post("/create-litigation-court-case", litigationCourtCaseTab.createLitigationCourtCase);
-router.post("/add-ministry-counsel-details", litigationCourtCaseTab.addMinistryDetailsOfCounsel);
 
-router.post("/add-ministry-intervention", litigationCourtCaseTab.createMinistryIntervention);
-router.post("/add-court-case-OM-details", litigationCourtCaseTab.addCourtCaseOMDetails);
-
-router.post("/create-case-status", litigationCourtCaseTab.submitCaseStatus);
-router.get("/get-litigation-sub-table-court-cases-data/:typeName/:caseID", litigationCourtCaseTab.getSubTableCourtCasesData);
-
-router.get("/get-all-litigation-case-data/:userID", litigationCourtCaseTab.getAllLitigationData);
-router.post("/add-litigation-petitioner-and-respondent",litigationCourtCaseTab.addLitigationPetitionerAndRespondent);
-router.get("/get-litigation-petitioner-and-respondent/:caseID",litigationCourtCaseTab.getLitigationPetitionerAndRespondent);
-router.get("/check-case-number-exists/:organisationID/:caseNumber",litigationCourtCaseTab.checkCaseNumberExists);
-
-router.get("/litigation-domain-report/:userID", litigationCourtCaseTab.getLitigationDomainReport);
-router.get("/litigation-subdomain-report/:userID", litigationCourtCaseTab.getLitigationSubDomainReport);
-router.get("/litigation-domain-subdomain-report/:userID", litigationCourtCaseTab.getLitigationDomainAndSubDomainReport);
-router.get("/litigation-portwise-pendency-report/:userID", litigationCourtCaseTab.getLitigationPendencyPortWiseReport);
-router.get("/litigation-domainwise-pendency-report/:userID", litigationCourtCaseTab.getLitigationPendencyDomainWiseReport);
-
-
-// router.get("/litigation-domain-report-by-other-org/:userID", litigationCourtCaseTab.getLitigationDomainByOtherOrgReport);
-// router.get("/litigation-sub-domain-report-by-other-org/:userID", litigationCourtCaseTab.getLitigationSubDomainByOtherOrgReport);
-router.get("/litigation-domain-subdomain-report-by-other-org/:userID", litigationCourtCaseTab.getLitigationDomainAndSubDomainByOtherOrgReport);
-router.get("/litigation-other-org-portwise-pendency-report/:userID", litigationCourtCaseTab.getLitigatonPendencyOtherOrgWiseReport);
-router.get("/litigation-other-org-domainwise-pendency-report/:userID", litigationCourtCaseTab.getLitigatonPendencyDomainWiseOtherOrgReport);
-
-router.get("/get-court-case-data-by-id/:caseType/:caseID", arbitCourtCaseTab.getCourtCaseDataByID);
-router.get("/get-sub-table-court-case-data/:typeName/:caseID", arbitCourtCaseTab.getSubTableCourtCaseData);
-
-router.post("/add-prev-conn-court-case", arbitCourtCaseTab.addPrevConnCases);
-router.post("/add-hearing-court-case", arbitCourtCaseTab.addHearingCases);
-router.post("/add-interim-order-court-case", arbitCourtCaseTab.addInterimOrder);
-router.post("/create-arbitration-court-case", arbitCourtCaseTab.createArbitCourtCase);
-router.put("/update-arbitration-court-case-status", arbitCourtCaseTab.updateArbitCourtCaseStatus);
-router.post("/add-counsel-details", arbitCourtCaseTab.addDetailsOfCounsel);
-router.get("/court-case-get-acts/", arbitCourtCaseTab.getActDropDownData);
-router.get("/court-case-get-rules/:actID", arbitCourtCaseTab.getRuleDropDownData);
-router.get("/court-case-sub-court-type/:courtTypeID", arbitCourtCaseTab.getSubCourtTypeDropDown);
-router.get("/court-case-consumer-typeID/:consumerTypeID", arbitCourtCaseTab.getConsumerForumDropDown);
-router.get("/court-case/:roleID/:organisationID", pinOwnRole(), pinOwnOrganisation(), arbitCourtCaseTab.getCourtCase);
-
-router.get("/court-case/:roleID/:organisationID", arbitCourtCaseTab.getCourtCase);
-// router.get("/court-case/:courtCaseID", arbitCourtCaseTab.getUpdateCourtCase);
-router.get("/get-last-case-no/:organisationID", arbitCourtCaseTab.fetchLastCaseNumber);
-
-router.delete("/delete-court-case/:caseID/:userID", arbitCourtCaseTab.deleteCourtCaseData);
-
-
-router.post("/add-arbitration-claimant-and-respondent",arbitCourtCaseTab.addArbitrationClaimantAndRespondent)
-router.get("/get-arbitration-claimant-and-respondent/:caseID",arbitCourtCaseTab.getArbitrationClaimantAndRespondent)
-
-
-
-//Court Case Report
-router.get("/all-court-case-report/:userID", arbitCourtCaseTab.getCourtCaseReport);
-router.get("/get-detailed-case-report/:organisationID/:stageID", arbitCourtCaseTab.getArbitrationDetailCourtCaseReport);
-router.get("/get-conciliation-detailed-case-report/:organisationID/:stageID", arbitCourtCaseTab.getConciliationDetailCourtCaseReport);
-router.get("/get-litigation-detailed-case-report/:organisationID/:stageID", arbitCourtCaseTab.getLitigationcourtcasesReport);
 
 // CSR Projects: login and CSR access required on every route (2.0 had neither); the handlers
 // scope records by the signed token. Uploads happen while adding or editing, so either is enough.
@@ -2971,19 +2911,90 @@ router.get('/kpi-dgs-2-5/:sheet/form', dgs25FormLookup, marineTab.getSheetForm);
 router.post('/kpi-dgs-2-5/:sheet', requireModulePermission("KPI_DGS", "create"), marineTab.saveSheet);
 router.put('/kpi-dgs-2-5/:sheet', requireModulePermission("KPI_DGS", "update"), marineTab.saveSheet);
 
-//Conciliation Court Case
-router.get("/get-last-conciliation-number-no/:organisationID", conciliationCourtCaseTab.getLastConciliationNumber);
-router.post("/add-conciliators-data", conciliationCourtCaseTab.addConciliatorsData);
-router.post("/add-second-party-data", conciliationCourtCaseTab.addSecondPartyData);
-router.post("/add-conciliation-prev-conn-cases", conciliationCourtCaseTab.addConciliationPrevConnCases);
-router.post("/create-conciliation-court-case", conciliationCourtCaseTab.createConciliationCourtCase);
-router.post("/add-first-party-data", conciliationCourtCaseTab.addConciliationFirstParty);
-router.post("/add-conciliators-hearing-data", conciliationCourtCaseTab.addConciliatorsHearingData);
-router.post("/create-conciliation-status", conciliationCourtCaseTab.createConciliationStatus);
-router.get("/get-conciliation-sub-tables-court-cases-data/:typeName/:caseID", conciliationCourtCaseTab.getSubTablesCourtCaseData);
 
-router.post("/add-conciliation-first-party-and-second-party", conciliationCourtCaseTab.addConciliationFirstPartyAndSecondParty);
-router.get("/get-conciliation-first-party-and-second-party/:caseID", conciliationCourtCaseTab.getConciliationFirstPartyAndSecondParty);
+//court case
+
+//Court case permissions
+const courtRead = requireModulePermission("COURT_CASES", "read");
+const courtCreate = requireModulePermission("COURT_CASES", "create");
+const courtDelete = requireModulePermission("COURT_CASES", "delete");
+// these APIs are used for both new and edit
+const courtSave = requireAnyModulePermission("COURT_CASES", ["create", "update"]);
+// input-form dropdowns also serve users who can only add or edit
+const courtLookup = requireAnyModulePermission("COURT_CASES", ["create", "update", "read"]);
+
+// own route: /get-organisation-name needs HR_MANAGEMENT rights
+router.get("/court-case-organisation-name/:organisationID", courtSave, pinOwnOrganisation(), postRequestTab.getOrgName);
+
+//litigation court case
+router.get("/get-last-Litigation-case-no/:organisationID", courtCreate, litigationCourtCaseTab.getLastLitigationCaseNumber);
+router.post("/create-litigation-court-case", courtSave, litigationCourtCaseTab.createLitigationCourtCase);
+router.post("/add-ministry-counsel-details", courtSave, litigationCourtCaseTab.addMinistryDetailsOfCounsel);
+
+router.post("/add-ministry-intervention", courtSave, litigationCourtCaseTab.createMinistryIntervention);
+router.post("/add-court-case-OM-details", courtSave, litigationCourtCaseTab.addCourtCaseOMDetails);
+
+router.post("/create-case-status", courtSave, litigationCourtCaseTab.submitCaseStatus);
+router.get("/get-litigation-sub-table-court-cases-data/:typeName/:caseID", courtRead, litigationCourtCaseTab.getSubTableCourtCasesData);
+
+router.get("/get-all-litigation-case-data/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getAllLitigationData);
+router.post("/add-litigation-petitioner-and-respondent", courtSave, litigationCourtCaseTab.addLitigationPetitionerAndRespondent);
+router.get("/get-litigation-petitioner-and-respondent/:caseID", courtRead, litigationCourtCaseTab.getLitigationPetitionerAndRespondent);
+router.get("/check-case-number-exists/:organisationID/:caseNumber", courtSave, litigationCourtCaseTab.checkCaseNumberExists);
+
+router.get("/litigation-domain-report/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigationDomainReport);
+router.get("/litigation-subdomain-report/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigationSubDomainReport);
+router.get("/litigation-domain-subdomain-report/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigationDomainAndSubDomainReport);
+router.get("/litigation-portwise-pendency-report/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigationPendencyPortWiseReport);
+router.get("/litigation-domainwise-pendency-report/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigationPendencyDomainWiseReport);
+
+
+router.get("/litigation-domain-subdomain-report-by-other-org/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigationDomainAndSubDomainByOtherOrgReport);
+router.get("/litigation-other-org-portwise-pendency-report/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigatonPendencyOtherOrgWiseReport);
+router.get("/litigation-other-org-domainwise-pendency-report/:userID", courtRead, pinOwnUser(), litigationCourtCaseTab.getLitigatonPendencyDomainWiseOtherOrgReport);
+
+router.get("/get-court-case-data-by-id/:caseType/:caseID", courtRead, arbitCourtCaseTab.getCourtCaseDataByID);
+router.get("/get-sub-table-court-case-data/:typeName/:caseID", courtRead, arbitCourtCaseTab.getSubTableCourtCaseData);
+
+router.post("/add-prev-conn-court-case", courtSave, arbitCourtCaseTab.addPrevConnCases);
+router.post("/add-hearing-court-case", courtSave, arbitCourtCaseTab.addHearingCases);
+router.post("/add-interim-order-court-case", courtSave, arbitCourtCaseTab.addInterimOrder);
+router.post("/create-arbitration-court-case", courtSave, arbitCourtCaseTab.createArbitCourtCase);
+router.put("/update-arbitration-court-case-status", courtSave, arbitCourtCaseTab.updateArbitCourtCaseStatus);
+router.post("/add-counsel-details", courtSave, arbitCourtCaseTab.addDetailsOfCounsel);
+router.get("/court-case-get-acts/", courtLookup, arbitCourtCaseTab.getActDropDownData);
+router.get("/court-case-get-rules/:actID", courtLookup, arbitCourtCaseTab.getRuleDropDownData);
+router.get("/court-case-sub-court-type/:courtTypeID", courtLookup, arbitCourtCaseTab.getSubCourtTypeDropDown);
+router.get("/court-case-consumer-typeID/:consumerTypeID", courtLookup, arbitCourtCaseTab.getConsumerForumDropDown);
+router.get("/court-case/:roleID/:organisationID", courtRead, pinOwnRole(), pinOwnOrganisation(), arbitCourtCaseTab.getCourtCase);
+
+router.get("/get-last-case-no/:organisationID", courtCreate, arbitCourtCaseTab.fetchLastCaseNumber);
+
+router.delete("/delete-court-case/:caseID/:userID", courtDelete, pinOwnUser(), arbitCourtCaseTab.deleteCourtCaseData);
+
+
+router.post("/add-arbitration-claimant-and-respondent", courtSave, arbitCourtCaseTab.addArbitrationClaimantAndRespondent)
+router.get("/get-arbitration-claimant-and-respondent/:caseID", courtRead, arbitCourtCaseTab.getArbitrationClaimantAndRespondent)
+
+//Court Case Report
+router.get("/all-court-case-report/:userID", courtRead, pinOwnUser(), arbitCourtCaseTab.getCourtCaseReport);
+router.get("/get-detailed-case-report/:organisationID/:stageID", courtRead, arbitCourtCaseTab.getArbitrationDetailCourtCaseReport);
+router.get("/get-conciliation-detailed-case-report/:organisationID/:stageID", courtRead, arbitCourtCaseTab.getConciliationDetailCourtCaseReport);
+router.get("/get-litigation-detailed-case-report/:organisationID/:stageID", courtRead, arbitCourtCaseTab.getLitigationcourtcasesReport);
+
+//Conciliation Court Case
+router.get("/get-last-conciliation-number-no/:organisationID", courtCreate, conciliationCourtCaseTab.getLastConciliationNumber);
+router.post("/add-conciliators-data", courtSave, conciliationCourtCaseTab.addConciliatorsData);
+router.post("/add-second-party-data", courtSave, conciliationCourtCaseTab.addSecondPartyData);
+router.post("/add-conciliation-prev-conn-cases", courtSave, conciliationCourtCaseTab.addConciliationPrevConnCases);
+router.post("/create-conciliation-court-case", courtSave, conciliationCourtCaseTab.createConciliationCourtCase);
+router.post("/add-first-party-data", courtSave, conciliationCourtCaseTab.addConciliationFirstParty);
+router.post("/add-conciliators-hearing-data", courtSave, conciliationCourtCaseTab.addConciliatorsHearingData);
+router.post("/create-conciliation-status", courtSave, conciliationCourtCaseTab.createConciliationStatus);
+router.get("/get-conciliation-sub-tables-court-cases-data/:typeName/:caseID", courtRead, conciliationCourtCaseTab.getSubTablesCourtCaseData);
+
+router.post("/add-conciliation-first-party-and-second-party", courtSave, conciliationCourtCaseTab.addConciliationFirstPartyAndSecondParty);
+router.get("/get-conciliation-first-party-and-second-party/:caseID", courtRead, conciliationCourtCaseTab.getConciliationFirstPartyAndSecondParty);
 
 // DGS K-2.4 Entry and Exit of Candidates: KPI_DGS rights on every route, as K-2.3 (login is
 // checked for all routes above). The input-form lookups also serve users who can only add or edit.
