@@ -740,10 +740,6 @@ router.get("/bill/:billID", auth, billsRead, billTab.getUpdateBill);
 router.put("/bill", auth, billsUpdate, billTab.updateBill);
 router.delete("/delete-bill/:billID", auth, billsDelete, billTab.deleteBill);
 
-//Court cases
-
-
-
 // CSR Projects: login and CSR access required on every route (2.0 had neither); the handlers
 // scope records by the signed token. Uploads happen while adding or editing, so either is enough.
 // Strict: an account without a data scope is refused instead of seeing every organisation (QC CSR-17).
@@ -1097,13 +1093,8 @@ router.get('/get-hr-non-port-staffing-overview/:orgCategory', auth, requireModul
 router.post('/hr/create-hr-training-data', auth, requireModulePermission("HR_MANAGEMENT", "create"), hrTrainingTab.createHRTraining);
 router.put('/hr/update-hr-training-data/:trainingID', auth, requireModulePermission("HR_MANAGEMENT", "update"), hrTrainingTab.updateHRTraining);
 router.get('/hr/get-hr-staff-transact-data/:organisationID/:trainingID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getHRStaffTransactData);
-// router.get('/get-hr-training-data-by-org/:organisationID/:roleID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getHRTrainingDataByOrg);
 router.get('/hr/get-hr-training-data-by-id/:trainingID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getHRTrainingDataByID);
 router.post("/hr/contractual-employment", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrTrainingTab.createContractData);
-// router.get("/get-contract-data/:roleId/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getContractData);
-// router.get("/get-official-data-by-total/:contractId/:officialTotal", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getOfficialDataByTotal);
-// router.get("/get-non-official-data-by-total/:contractId/:NonOffTotal", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getNonOfficialDataByTotal);
-// router.get("/get-contractual-data-by-id/:contractId", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getContractualDataByID);
 router.get("/check-aadhar-number-existence/:aadharNumber", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrHelperTab.checkAadharNumberExistence);
 router.get("/check-reference-number-existence/:refNo/:orgID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrHelperTab.checkReferenceNumberExistence);
 router.get("/hr/get-hr-training-title-by-org/:organisationID/:trainingType", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getTrainingTitleData);
@@ -1116,7 +1107,6 @@ router.get("/get-mmt-organisation-by-cluster-id/:clusterID", auth, requireModule
 router.put("/update-hr-post-activity", auth, requireModulePermission("HR_MANAGEMENT", "update"), vacancyStatusTab.updateHRPostActivitiy);
 // router.put("/update-reason-process-not-initiated", auth, requireModulePermission("HR_MANAGEMENT", "update"), vacancyStatusTab.updateReasonForProcessNotInitiated);
 router.delete("/delete-contractual-data/:contractId/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "delete"), pinOwnOrganisation(), hrTrainingTab.deleteContracturalData);
-// router.get('/get-hr-training-details-data-by-org', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getHRTrainingDetailsDataByOrg);
 router.delete("/delete-training-data/:trainingID/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "delete"), pinOwnOrganisation(), hrTrainingTab.deleteTrainingData);
 router.get("/get-all-training-data/:userID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getAllTrainingData);
 router.get("/get-all-contractual-data/:userID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrTrainingTab.getAllContractualData);
@@ -1389,46 +1379,16 @@ router.get("/detailed-report-delayed-overdue-initiatives/:userID", auth, require
 //Delete Minuintes of meeting
 router.delete("/meeting/delete/:id", auth, requireModulePermission("MIV_2030", "delete"), mivReportTab.deleteMeeting);
 
-// HR
-router.get("/hrdetailed-abstarct-report/:organisationId/:classId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrReportTab.hrDetailedAbstarctReport);
-router.get("/hrabstarct-report/:orgCatDrop/:orgDrop/:classDrop", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.hrAbstarctReport);
-// router.post("/hroverview-report/", hrReportTab.hrOverviewReport);
-router.get("/hrfirst-report/:orgCatDrop/:orgDrop/:financialDrop", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.hrFirstReport);
-router.get("/hrdetailed-report/:organisationID/:type/:financialDrop", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.detailedHrReport);
-router.get("/hrsecond-report/:orgCatDrop/:orgDrop", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.hrSecondReport);
-router.get("/hrdetailed-revival-report/:organisationID/:classID/:type/:postID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.hrDetailedRevivalReport);
-router.get("/hrdetailed-status-report/:organisationID/:classID/:type/:postID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.hrDetailedStatusReport);
-router.get("/hrdetailed-status-filling-report/:organisationID/:type", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.detailedHrStatusFillingReport);
-
 // Capex report 
 router.get("/capex-report/:selectedYear", auth, requireStrictModulePermission("CAPEX", "read"), capexReportTab.capexReportData);
 router.get("/capex-summary-report/:selectedYear", auth, requireStrictModulePermission("CAPEX", "read"), capexReportTab.capexSummaryReportData);
 router.get("/capex-yoy-report", auth, requireStrictModulePermission("CAPEX", "read"), capexReportTab.capexYoYReportData);
-router.get("/hrfourth-report/:orgCatDrop/:orgDrop/:classDrop", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.hrFourthReport);
-router.get("/hrfourth-detailed-report/:organisationId/:classId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrReportTab.hrFourthDetailedReport);
-router.get("/hrfifth-report/:orgCatDrop/:orgDrop/:classDrop", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.hrFifthReport);
-router.get("/hrfifth-detailed-report/:organisationId/:classId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrReportTab.hrFifthDetailedReport);
-router.get("/hrsixth-report/:orgCatDrop/:orgDrop/:classDrop", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.hrSixthReport);
-router.get("/hrsixth-detailed-report/:organisationId/:classId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrReportTab.hrSixthDetailedReport);
-router.get("/hrseventh-report/:orgCatDrop/:orgDrop/:classDrop", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.hrSeventhReport);
-router.get("/hrseventh-detailed-report/:organisationId/:classId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrReportTab.hrSeventhDetailedReport);
-router.get("/hreighth-report/:orgCatDrop/:orgDrop/:classDrop", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.hrEighthReport);
-router.get("/hreighth-detailed-report/:organisationId/:classId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrReportTab.hrEighthDetailedReport);
-router.get("/hrnineth-report/:orgCatDrop/:orgDrop/:classDrop", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrReportTab.hrNinethReport);
-router.get("/hrnineth-detailed-report/:organisationId/:classId", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation("organisationId"), hrReportTab.hrNinethDetailedReport);
 
-router.get("/hrdrilled-dr-report/:organisationID/:classID/:postID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.hrDrilledDirectRecruitmentReport);
-router.get("/hrdrilled-p-report/:organisationID/:classID/:postID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.hrDrilledPromotionReport);
-router.get("/hrdrilled-d-report/:organisationID/:classID/:postID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.hrDrilledDeputationReport);
-router.get("/hrdrilled-cm-report/:organisationID/:classID/:postID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.hrDrilledCompositeMethodReport);
-router.get("/hrdrilled-transfer-report/:organisationID/:classID/:postID", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.hrDrilledTransferReport);
-
-router.get("/hrdrilled-dr-complete-report/:organisationID/:classID/:postID/:type", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledDirectRecruitmentCompleteReport);
+// router.get("/hrdrilled-dr-complete-report/:organisationID/:classID/:postID/:type", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledDirectRecruitmentCompleteReport);
 router.get("/hrdrilled-p-complete-report/:organisationID/:classID/:postID/:type", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledPromotionCompleteReport);
 
 router.get("/hrdrilled-d-complete-report/:organisationID/:classID/:postID/:type", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledDeputationCompleteReport);
 router.get("/hrdrilled-cm-complete-report/:organisationID/:classID/:postID/:type", auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledCompositeMethodCompleteReport);
-router.get("/hr-anticipated-report-data-by-org/:organisationID/:classID/:methodOfAppointment",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrReportTab.hrAnticipatedReportData);
 router.get("/hr-drilled-down-date-arise-report/:organisationID/:classID/:methodOfAppointment",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledForMethodofAppDateAriseReport);
 router.get("/hr-drilled-down-date-risen-report/:organisationID/:classID/:methodOfAppointment",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledForMethodofAppVacancyRisenReport);
 router.get("/hr-drilled-filling-up-vacancies-report/:organisationID/:classID/:postID",auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), hrDrilledReportTab.hrDrilledFillingUpVacanciesReport);
@@ -2967,12 +2927,8 @@ router.get("/court-case-get-rules/:actID", courtLookup, arbitCourtCaseTab.getRul
 router.get("/court-case-sub-court-type/:courtTypeID", courtLookup, arbitCourtCaseTab.getSubCourtTypeDropDown);
 router.get("/court-case-consumer-typeID/:consumerTypeID", courtLookup, arbitCourtCaseTab.getConsumerForumDropDown);
 router.get("/court-case/:roleID/:organisationID", courtRead, pinOwnRole(), pinOwnOrganisation(), arbitCourtCaseTab.getCourtCase);
-
 router.get("/get-last-case-no/:organisationID", courtCreate, arbitCourtCaseTab.fetchLastCaseNumber);
-
 router.delete("/delete-court-case/:caseID/:userID", courtDelete, pinOwnUser(), arbitCourtCaseTab.deleteCourtCaseData);
-
-
 router.post("/add-arbitration-claimant-and-respondent", courtSave, arbitCourtCaseTab.addArbitrationClaimantAndRespondent)
 router.get("/get-arbitration-claimant-and-respondent/:caseID", courtRead, arbitCourtCaseTab.getArbitrationClaimantAndRespondent)
 
