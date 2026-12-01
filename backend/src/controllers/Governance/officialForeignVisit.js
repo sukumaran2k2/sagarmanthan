@@ -857,7 +857,9 @@ async function addOFVData(req, res) {
                 created_by,
                 other_cities_name,
                 other_designation,
-                other_visit_type
+                other_visit_type,
+                created_date,
+                updated_date
             )
             VALUES (
                 @foreignVisitId,
@@ -886,7 +888,9 @@ async function addOFVData(req, res) {
                 @userID,
                 @otherCityName,
                 @newDesignation,
-                @newVisitType
+                @newVisitType,
+                GETDATE(),
+                GETDATE()
             )
         `);
 
