@@ -5,6 +5,34 @@ import path from 'path';
 import multer from 'multer';
 import { isWideRole } from "../../middleware/dataScope.js";
 
+const SAFE_NAME_RE = /^[A-Za-z0-9 .,()'\-–]+$/;
+
+function assertSafeOrgNames(orgs, nameKey = 'name') {
+  for (const o of orgs) {
+    const n = typeof o === 'string' ? o : o[nameKey];
+    if (!SAFE_NAME_RE.test(n)) throw new Error(`Unsafe org name: ${n}`);
+  }
+}
+
+const SAFE_KEY_RE = /^[A-Za-z0-9_\-]+$/;
+
+function buildOrgCountCols(orgs, prefix, colName = 'tbl_litigation_cases.organisation_name') {
+  assertSafeOrgNames(orgs);
+  return orgs.map((o, i) => {
+    const key = typeof o === 'string' ? o : o.key;
+    if (!SAFE_KEY_RE.test(key)) throw new Error(`Unsafe org key: ${key}`);
+    return `SUM(CASE WHEN ${colName} = @${prefix}${i} THEN 1 ELSE 0 END) AS [${key}]`;
+  }).join(',\n');
+}
+
+function bindOrgParams(request, orgs, prefix) {
+  assertSafeOrgNames(orgs);
+  orgs.forEach((o, i) => {
+    const name = typeof o === 'string' ? o : o.name;
+    request.input(`${prefix}${i}`, name);
+  });
+  return orgs.map((_, i) => `@${prefix}${i}`).join(', ');
+}
 
 async function getLastLitigationCaseNumber(req,res){
     const organisationID = req.params.organisationID;
@@ -512,21 +540,9 @@ async function getLitigationDomainReport(req, res) {
       `;
     }
 
-    // 3. Generate organisation-wise count columns
-    const countCols = MAJOR_PORTS.map(
-      (o) => `
-        SUM(
-          CASE
-            WHEN tbl_litigation_cases.organisation_name = '${o.name}'
-            THEN 1 ELSE 0
-          END
-        ) AS [${o.key}]
-      `
-    ).join(',\n');
-
-    const nameList = MAJOR_PORTS
-      .map((o) => `'${o.name}'`)
-      .join(', ');
+    // 3. Generate organisation-wise count columns (parameterized)
+    const countCols = buildOrgCountCols(MAJOR_PORTS, 'mp_');
+    const nameList = bindOrgParams(request, MAJOR_PORTS, 'mp_');
 
     // 4. Fetch domain-wise active litigation cases
     const result = await request.query(`
@@ -672,11 +688,9 @@ async function getLitigationSubDomainReport(req, res) {
       orgFilter = 'AND tbl_litigation_cases.organisation_id = @organisation_id';
     }
 
-    // 3. build the SQL (names come from the constant list above, not from the user)
-    const countCols = MAJOR_PORTS.map(
-      (o) => `SUM(CASE WHEN tbl_litigation_cases.organisation_name = '${o.name}' THEN 1 ELSE 0 END) AS [${o.key}]`
-    ).join(',\n');
-    const nameList = MAJOR_PORTS.map((o) => `'${o.name}'`).join(', ');
+    // 3. build the SQL (parameterized org names)
+    const countCols = buildOrgCountCols(MAJOR_PORTS, 'mp_');
+    const nameList = bindOrgParams(request, MAJOR_PORTS, 'mp_');
 
     const result = await request.query(`
       SELECT
@@ -783,11 +797,9 @@ async function getLitigationDomainAndSubDomainReport(req, res) {
       orgFilter = 'AND tbl_litigation_cases.organisation_id = @organisation_id';
     }
 
-    // 3. build the SQL (names come from the constant list above, not from the user)
-    const countCols = MAJOR_PORTS.map(
-      (o) => `SUM(CASE WHEN tbl_litigation_cases.organisation_name = '${o.name}' THEN 1 ELSE 0 END) AS [${o.key}]`
-    ).join(',\n');
-    const nameList = MAJOR_PORTS.map((o) => `'${o.name}'`).join(', ');
+    // 3. build the SQL (parameterized org names)
+    const countCols = buildOrgCountCols(MAJOR_PORTS, 'mp_');
+    const nameList = bindOrgParams(request, MAJOR_PORTS, 'mp_');
 
     const result = await request.query(`
       SELECT
@@ -902,8 +914,8 @@ async function getLitigationPendencyPortWiseReport(req, res) {
       orgFilter = 'AND organisation_id = @organisation_id';
     }
 
-    // names come from the constant list above, not from the user
-    const nameList = visiblePorts.map((n) => `'${n}'`).join(', ');
+    // parameterize org names for the IN clause
+    const nameList = bindOrgParams(request, visiblePorts, 'vp_');
 
     // 3. query
     const result = await request.query(`
@@ -1007,8 +1019,11 @@ async function getLitigationPendencyDomainWiseReport(req, res) {
       orgIds = [Number(organisation_id)];
     }
 
-    // ids come from the constant list / the user's own record, and are cast to numbers
-    const idList = orgIds.map(Number).join(', ');
+    // parameterize org IDs
+    const idList = orgIds.map((id, i) => {
+      request.input(`mpId_${i}`, Number(id));
+      return `@mpId_${i}`;
+    }).join(', ');
 
     // 3. plain grouped query (no dynamic PIVOT SQL), pivoted below in JS
     const result = await request.query(`
@@ -1627,11 +1642,9 @@ async function getLitigationDomainAndSubDomainByOtherOrgReport(req, res) {
       orgFilter = 'AND tbl_litigation_cases.organisation_id = @organisation_id';
     }
 
-    // 3. build the SQL (names come from the constant list above, not from the user)
-    const countCols = OTHER_ORGS.map(
-      (o) => `SUM(CASE WHEN tbl_litigation_cases.organisation_name = '${o.name}' THEN 1 ELSE 0 END) AS [${o.key}]`
-    ).join(',\n');
-    const nameList = OTHER_ORGS.map((o) => `'${o.name}'`).join(', ');
+    // 3. build the SQL (parameterized org names)
+    const countCols = buildOrgCountCols(OTHER_ORGS, 'oo_');
+    const nameList = bindOrgParams(request, OTHER_ORGS, 'oo_');
 
     const result = await request.query(`
       SELECT
@@ -1730,8 +1743,8 @@ async function getLitigatonPendencyOtherOrgWiseReport(req, res) {
       orgFilter = 'AND organisation_id = @organisation_id';
     }
 
-    // names come from the constant list above, not from the user
-    const nameList = visibleOrgs.map((o) => `'${o.name}'`).join(', ');
+    // parameterize org names for the IN clause
+    const nameList = bindOrgParams(request, visibleOrgs, 'vo_');
 
     // 3. query
     const result = await request.query(`
@@ -1836,8 +1849,11 @@ async function getLitigatonPendencyDomainWiseOtherOrgReport(req, res) {
       orgIds = [Number(organisation_id)];
     }
 
-    // ids come from the constant list / the user's own record, and are cast to numbers
-    const idList = orgIds.map(Number).join(', ');
+    // parameterize org IDs
+    const idList = orgIds.map((id, i) => {
+      request.input(`ooId_${i}`, Number(id));
+      return `@ooId_${i}`;
+    }).join(', ');
 
     // 3. plain grouped query (no dynamic PIVOT SQL), pivoted below in JS
     const result = await request.query(`
