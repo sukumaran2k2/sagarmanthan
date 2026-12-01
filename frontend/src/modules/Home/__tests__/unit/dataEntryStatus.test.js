@@ -8,6 +8,7 @@ import {
   calendarWeekOfDay,
   formatFinancialYear,
   countTones,
+  sectionStartNumbers,
 } from '../../utils/dataEntryStatus';
 
 const v = (value, type) => (type ? { value, type } : { value });
@@ -128,4 +129,15 @@ test('countTones', () => {
     '2026-11-28'
   );
   expect(counts).toEqual({ current: 1, overdue: 1, neutral: 1, unavailable: 0 });
+});
+
+describe('module numbering runs across the page', () => {
+  test('cards 1-4, wing rows from 5, organisation rows after them', () => {
+    const data = { cards: [{}, {}, {}, {}], wings: { rows: [{}, {}, {}] }, organisations: { rows: [{}] } };
+    expect(sectionStartNumbers(data)).toEqual({ cards: 1, wings: 5, organisations: 8 });
+  });
+
+  test('organisation users with no cards or wing table start at 1', () => {
+    expect(sectionStartNumbers({ organisations: { rows: [{}] } })).toEqual({ cards: 1, wings: 1, organisations: 1 });
+  });
 });

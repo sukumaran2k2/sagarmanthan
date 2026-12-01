@@ -5,7 +5,7 @@ import StatusMatrix from './StatusMatrix';
 import { StatusPill } from './StatusCell';
 
 /** Ministry view: one table per organisation group, switched with tabs. */
-function OrganisationMatrix({ section, asOn, onNavigate }) {
+function OrganisationMatrix({ section, asOn, onNavigate, startNumber }) {
   const groups = useMemo(
     () =>
       ORGANISATION_GROUPS.map((g) => ({ ...g, columns: section.columns.filter((c) => c.group === g.key) })).filter(
@@ -48,31 +48,35 @@ function OrganisationMatrix({ section, asOn, onNavigate }) {
         onNavigate={onNavigate}
         columnLabel={(c) => c.shortName}
         columnTitle={(c) => c.name}
+        startNumber={startNumber}
       />
     </div>
   );
 }
 
 /** Organisation view: the user's own organisation, one tile per module. */
-function OwnOrganisationList({ section, asOn, onNavigate }) {
+function OwnOrganisationList({ section, asOn, onNavigate, startNumber }) {
   const org = section.columns[0];
   if (!org) return null;
   return (
     <ul className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 xl:grid-cols-3">
-      {section.rows.map((row) => {
+      {section.rows.map((row, index) => {
         const config = ORGANISATION_ROW_CONFIG[row.key] || {};
         return (
           <li
             key={row.key}
             className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50/60 px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800/40"
           >
-            <ModuleName
-              label={row.label}
-              moduleCode={row.moduleCode}
-              config={config}
-              onNavigate={onNavigate}
-              className="text-[13px] font-semibold text-slate-700 dark:text-slate-200"
-            />
+            <div className="flex min-w-0 items-baseline gap-2">
+              <span className="text-[11px] font-medium tabular-nums text-slate-400">{startNumber + index}.</span>
+              <ModuleName
+                label={row.label}
+                moduleCode={row.moduleCode}
+                config={config}
+                onNavigate={onNavigate}
+                className="text-[13px] font-semibold text-slate-700 dark:text-slate-200"
+              />
+            </div>
             <StatusPill cell={row.cells[org.id]} rowType={row.type} asOn={asOn} statusText={config.statusText} className="flex-shrink-0" />
           </li>
         );
@@ -81,13 +85,10 @@ function OwnOrganisationList({ section, asOn, onNavigate }) {
   );
 }
 
-export default function OrganisationSection({ section, asOn, ministryView, onNavigate }) {
+export default function OrganisationSection({ section, asOn, ministryView, onNavigate, startNumber = 1 }) {
   if (!section.rows.length) {
     return <p className="text-sm text-slate-500 dark:text-slate-400">No organisation modules are enabled for your organisation.</p>;
   }
-  return ministryView ? (
-    <OrganisationMatrix section={section} asOn={asOn} onNavigate={onNavigate} />
-  ) : (
-    <OwnOrganisationList section={section} asOn={asOn} onNavigate={onNavigate} />
-  );
+  const props = { section, asOn, onNavigate, startNumber };
+  return ministryView ? <OrganisationMatrix {...props} /> : <OwnOrganisationList {...props} />;
 }

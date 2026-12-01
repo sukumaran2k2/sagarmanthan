@@ -11,10 +11,10 @@ const ACCENT = {
 };
 
 /** E-Office and Attendance: the latest reporting week uploaded. */
-export default function UploadCards({ cards, asOn, onNavigate }) {
+export default function UploadCards({ cards, asOn, onNavigate, startNumber = 1 }) {
   return (
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map((card) => {
+      {cards.map((card, index) => {
         const config = CARD_CONFIG[card.key] || {};
         const Icon = config.icon;
         const tone = cellTone(card.cell, 'eofficeWeek', asOn);
@@ -28,6 +28,7 @@ export default function UploadCards({ cards, asOn, onNavigate }) {
               <div className="min-w-0">
                 <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">Last upload</p>
                 <h3 className="mt-1 font-display text-sm font-bold text-slate-800 dark:text-slate-100">
+                  <span className="mr-1.5 font-medium tabular-nums text-slate-400">{startNumber + index}.</span>
                   <ModuleName label={card.label} moduleCode={card.moduleCode} config={config} onNavigate={onNavigate} />
                 </h3>
               </div>

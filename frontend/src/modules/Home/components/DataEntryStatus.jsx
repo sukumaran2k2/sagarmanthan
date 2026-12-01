@@ -3,7 +3,7 @@ import ExportDropdown from '../../../components/ExportDropdown';
 import { getSessionWingId } from '../../../utils/authSession';
 import useHomeDashboard from '../hooks/useHomeDashboard';
 import { WING_ROW_CONFIG } from '../config/dashboardModules';
-import { formatDay } from '../utils/dataEntryStatus';
+import { formatDay, sectionStartNumbers } from '../utils/dataEntryStatus';
 import { exportDataEntryExcel, exportDataEntryPdf } from '../utils/exportDataEntryReport';
 import DashboardSkeleton from './DashboardSkeleton';
 import OrganisationSection from './OrganisationSection';
@@ -46,6 +46,8 @@ export default function DataEntryStatus({ onNavigate, className = '' }) {
     ministryView && data?.organisations && 'organisations',
   ].filter(Boolean);
   const sectionNo = (key) => SECTION_NUMERALS[sectionOrder.indexOf(key)];
+  // Modules are numbered 1, 2, 3 … across all sections
+  const firstNumber = sectionStartNumbers(data);
 
   return (
     <div className={`space-y-5 ${className}`}>
@@ -90,7 +92,7 @@ export default function DataEntryStatus({ onNavigate, className = '' }) {
               title="File Upload Modules"
               description="Latest reporting week uploaded for E-Office and Attendance."
             >
-              <UploadCards cards={data.cards} asOn={data.asOn} onNavigate={onNavigate} />
+              <UploadCards cards={data.cards} asOn={data.asOn} onNavigate={onNavigate} startNumber={firstNumber.cards} />
             </SectionCard>
           )}
 
@@ -108,6 +110,7 @@ export default function DataEntryStatus({ onNavigate, className = '' }) {
                 cornerLabel="Module / Wing"
                 highlightColumnId={getSessionWingId()}
                 onNavigate={onNavigate}
+                startNumber={firstNumber.wings}
               />
             </SectionCard>
           )}
@@ -127,6 +130,7 @@ export default function DataEntryStatus({ onNavigate, className = '' }) {
                 asOn={data.asOn}
                 ministryView={ministryView}
                 onNavigate={onNavigate}
+                startNumber={firstNumber.organisations}
               />
             </SectionCard>
           )}

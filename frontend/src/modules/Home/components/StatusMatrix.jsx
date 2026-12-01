@@ -15,6 +15,7 @@ export default function StatusMatrix({
   onNavigate,
   columnTitle = (c) => c.name,
   columnLabel = (c) => c.name,
+  startNumber = 1,
 }) {
   return (
     <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
@@ -56,7 +57,7 @@ export default function StatusMatrix({
                   {/* Number and name side by side; a long name wraps under itself, not under the number */}
                   <div className="flex items-baseline gap-2">
                     <span className="w-5 flex-shrink-0 text-right text-[11px] font-medium tabular-nums text-slate-400">
-                      {index + 1}.
+                      {startNumber + index}.
                     </span>
                     <ModuleName
                       label={row.label}

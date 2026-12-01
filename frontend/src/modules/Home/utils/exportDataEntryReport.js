@@ -17,6 +17,7 @@ import {
 } from '../config/dashboardModules';
 
 export const REPORT_TITLE = 'Sagarmanthan Data Entry Status';
+const REPORT_NUMERALS = ['I', 'II', 'III', 'IV', 'V'];
 
 // The old report's colours
 const TONE_COLOURS = {
@@ -37,21 +38,26 @@ const statusCell = (cell, type, asOn, statusText) => ({
 export function buildReportSections(data) {
   const { asOn, cards, wings, organisations, view } = data;
   const sections = [];
+  // Tables are numbered I, II, III, IV and S.No runs 1, 2, 3 … through every table, so the
+  // Major Ports and Other Organisations tables each get their own numbers
+  let tableCount = 0;
+  let nextNumber = 1;
+  const tableTitle = (title) => `${REPORT_NUMERALS[tableCount++]}. ${title}`;
+  const numbered = (items, toCells) => items.map((item) => [String(nextNumber++), ...toCells(item)]);
 
   if (cards?.length) {
     sections.push({
-      title: 'I. File Upload Modules',
+      title: tableTitle('File Upload Modules'),
       head: ['S.No', 'Module Name', 'Last Upload'],
-      body: cards.map((c, i) => [String(i + 1), c.label, statusCell(c.cell, 'eofficeWeek', asOn, CARD_STATUS_TEXT)]),
+      body: numbered(cards, (c) => [c.label, statusCell(c.cell, 'eofficeWeek', asOn, CARD_STATUS_TEXT)]),
     });
   }
 
   if (wings?.rows.length) {
     sections.push({
-      title: 'II. Data Entry Modules (Wing-wise)',
+      title: tableTitle('Data Entry Modules (Wing-wise)'),
       head: ['S.No', 'Module Name', ...wings.columns.map((w) => w.name)],
-      body: wings.rows.map((row, i) => [
-        String(i + 1),
+      body: numbered(wings.rows, (row) => [
         row.label,
         ...wings.columns.map((w) => statusCell(row.cells[w.id], row.type, asOn, WING_ROW_CONFIG[row.key]?.statusText)),
       ]),
@@ -60,19 +66,17 @@ export function buildReportSections(data) {
 
   if (organisations?.rows.length) {
     const orgRows = (columns) =>
-      organisations.rows.map((row, i) => [
-        String(i + 1),
+      numbered(organisations.rows, (row) => [
         row.label,
         ...columns.map((o) => statusCell(row.cells[o.id], row.type, asOn, ORGANISATION_ROW_CONFIG[row.key]?.statusText)),
       ]);
 
     if (view === 'MINISTRY') {
-      const prefix = wings ? 'III' : 'I';
       ORGANISATION_GROUPS.forEach((group) => {
         const columns = organisations.columns.filter((c) => c.group === group.key);
         if (!columns.length) return;
         sections.push({
-          title: `${prefix}. Organisation Modules - ${group.label}`,
+          title: tableTitle(`Organisation Modules - ${group.label}`),
           head: ['S.No', 'Module Name', ...columns.map((o) => o.shortName)],
           body: orgRows(columns),
         });

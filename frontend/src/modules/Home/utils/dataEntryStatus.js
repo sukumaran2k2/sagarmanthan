@@ -187,3 +187,15 @@ export function countTones(cells, rowType, todayText) {
   for (const cell of cells) counts[cellTone(cell, rowType, todayText)] += 1;
   return counts;
 }
+
+/**
+ * Modules are numbered 1, 2, 3 … down the whole page, as in the old portal: the upload cards
+ * first, then the wing-wise table, then the organisation table. Returns the first number of
+ * each part.
+ */
+export function sectionStartNumbers(data) {
+  const cards = 1;
+  const wings = cards + (data?.cards?.length || 0);
+  const organisations = wings + (data?.wings?.rows?.length || 0);
+  return { cards, wings, organisations };
+}
