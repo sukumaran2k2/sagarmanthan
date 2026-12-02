@@ -13,5 +13,17 @@ export const formatCrore = (lakh) => {
   return crore.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(crore) < 1 ? 4 : 2 });
 };
 
+// Stored lakh -> "1,234.56" lakh text, '-' when missing (the project list shows lakh, as 2.0 did)
+export const formatLakh = (lakh) => {
+  if (lakh == null || lakh === '') return '-';
+  return Number(lakh).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+};
+
+// Stored lakh -> lakh value for a form input ('' when missing); the project form takes lakh, as 2.0 did
+export const lakhInput = (lakh) => (lakh != null && lakh !== '' ? String(Number(Number(lakh).toFixed(2))) : '');
+
+// Lakh typed in a form -> lakh to store, to the 2 decimals the columns hold
+export const lakhAmount = (text) => Math.round(Number(text) * 100) / 100;
+
 // Stored lakh -> crore value for a form input ('' when missing)
 export const croreInput = (lakh) => (lakh != null && lakh !== '' ? String(Number(lakhToCrore(lakh).toFixed(4))) : '');

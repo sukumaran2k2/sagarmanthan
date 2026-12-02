@@ -1,5 +1,5 @@
 /* global describe, it, expect */
-import { lakhToCrore, croreToLakh, formatCrore, croreInput } from '../../utils/amounts';
+import { lakhToCrore, croreToLakh, formatCrore, formatLakh, lakhInput, lakhAmount, croreInput } from '../../utils/amounts';
 
 describe('CSR amounts (stored in lakh, shown in crore)', () => {
   it('converts both ways without float noise', () => {
@@ -24,5 +24,24 @@ describe('CSR amounts (stored in lakh, shown in crore)', () => {
     expect(croreInput(4013)).toBe('40.13');
     expect(croreInput(0)).toBe('0');
     expect(croreInput(null)).toBe('');
+  });
+
+  it('formats lakh for the project list, as 2.0 showed it', () => {
+    expect(formatLakh(4013)).toBe('4,013.00');
+    expect(formatLakh(123456.7)).toBe('1,23,456.70');
+    expect(formatLakh(0.5)).toBe('0.50');
+    expect(formatLakh(0)).toBe('0.00');
+    expect(formatLakh(null)).toBe('-');
+    expect(formatLakh('')).toBe('-');
+  });
+
+  it('takes the project form amounts in lakh, as 2.0 did', () => {
+    expect(lakhInput(4013)).toBe('4013');
+    expect(lakhInput(1442.07)).toBe('1442.07');
+    expect(lakhInput(0)).toBe('0');
+    expect(lakhInput(null)).toBe('');
+    expect(lakhAmount('4013')).toBe(4013);
+    expect(lakhAmount('0.505')).toBe(0.51);
+    expect(lakhAmount(lakhInput(1442.07))).toBe(1442.07);
   });
 });
