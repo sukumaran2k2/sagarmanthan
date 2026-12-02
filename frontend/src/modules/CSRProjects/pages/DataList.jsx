@@ -8,7 +8,7 @@ import ExportDropdown from '../../../components/ExportDropdown';
 import { fetchCsrProjectsList, fetchCsrExpenditureCost, fetchCsrGalleryFiles, downloadCsrDocument } from '../api';
 import { CSR_FOCUS_AREAS, CSR_STATUSES, FINANCIAL_YEARS } from '../utils/constants';
 import { exportCsrList, formatDate } from '../utils/listExport';
-import { formatCrore } from '../utils/amounts';
+import { formatCrore, formatLakh } from '../utils/amounts';
 import { useCsrStore, DEFAULT_PROJECT_COLS } from '../store/useCsrStore';
 import { CSR_TOASTS } from '../toastMessages';
 import { COMMON_TOASTS, getErrorMessage } from '../../../utils/notify';
@@ -201,7 +201,7 @@ export default function DataList({ notify, permissions, onEdit }) {
     ...(!isOrgUser ? [{ key: 'org', label: 'Organisation Name' }] : []),
     { key: 'financial_year', label: 'Financial Year' },
     { key: 'project_name', label: 'Name of the Project' },
-    { key: 'project_value', label: 'Project Value (₹ Cr)' },
+    { key: 'project_value', label: 'Project Value (₹ Lakh)' },
     { key: 'project_status', label: 'Project Status' },
     ...(category === 'completed' ? [{ key: 'completed_on', label: 'Completed On' }] : []),
     { key: 'remarks', label: 'Remarks' },
@@ -234,9 +234,9 @@ export default function DataList({ notify, permissions, onEdit }) {
         hide: !show('project_name'), cellClass: 'mopsw-wrap-cell font-semibold',
       },
       {
-        headerName: 'Project Value (₹ Cr)', field: 'project_value', minWidth: 140, flex: 1.4, hide: !show('project_value'),
+        headerName: 'Project Value (₹ Lakh)', field: 'project_value', minWidth: 140, flex: 1.4, hide: !show('project_value'),
         ...centered, cellClass: 'text-center flex items-center justify-center font-extrabold text-[#0f417a] dark:text-blue-400',
-        valueFormatter: (p) => formatCrore(p.value),
+        valueFormatter: (p) => formatLakh(p.value),
       },
       {
         headerName: 'Project Status', field: 'project_status', minWidth: 160, flex: 1.6, hide: !show('project_status'), ...centered,
@@ -319,7 +319,7 @@ export default function DataList({ notify, permissions, onEdit }) {
       org: (p) => p.organisation_name,
       financial_year: (p) => p.financial_year,
       project_name: (p) => p.project_name,
-      project_value: (p) => formatCrore(p.project_value),
+      project_value: (p) => formatLakh(p.project_value),
       project_status: statusText,
       completed_on: (p) => formatDate(p.completed_on),
       remarks: (p) => p.remarks || '-',

@@ -13,7 +13,7 @@ import {
 import { CSR_FOCUS_AREAS, CSR_STATUSES, FINANCIAL_YEARS } from '../utils/constants';
 import { CSR_TOASTS } from '../toastMessages';
 import { COMMON_TOASTS, getErrorMessage } from '../../../utils/notify';
-import { croreInput, croreToLakh } from '../utils/amounts';
+import { lakhInput, lakhAmount } from '../utils/amounts';
 
 const STAGES = [
   { id: 'general', title: 'General Details', icon: Layers },
@@ -45,8 +45,9 @@ const isPercent = (v) => v === '' || (!Number.isNaN(Number(v)) && Number(v) >= 0
 const NAME_MAX = 255;     // project_name, project_received_from
 const TEXT_MAX = 256;     // impact_possible_outcome, target_beneficiaries
 const REMARKS_MAX = 2000; // remarks (QC CSR-10)
-const MAX_CRORE = 99999999; // the largest amount the columns hold, in crore
-const LARGE_CRORE = 100;  // above this the form asks to check the amount is in crore
+// Amounts are entered in lakh, as in 2.0
+const MAX_LAKH = 9999999999.99; // the largest amount the columns hold
+const LARGE_LAKH = 10000;       // ₹100 Cr: above this the form asks to check the amount is in lakh
 const NOT_STARTED = ['Approved by Board', 'Project yet to start'];
 // Today as YYYY-MM-DD in the user's time zone
 const today = () => new Date().toLocaleDateString('en-CA');
@@ -60,7 +61,7 @@ const initialProject = (item) => ({
   impact: item?.impact_possible_outcome || '',
   beneficiaries: item?.target_beneficiaries || '',
   remarks: item?.remarks || '',
-  projectValue: croreInput(item?.project_value),
+  projectValue: lakhInput(item?.project_value),
   status: item?.project_status || '',
   commencedOn: dateOnly(item?.commenced_on),
   completedOn: dateOnly(item?.completed_on),
@@ -99,8 +100,8 @@ function stageErrors(stageId, v, saved) {
       else if (v.receivedFrom.trim().length > NAME_MAX) errs.receivedFrom = `At most ${NAME_MAX} characters.`;
     }
     if (changed('projectValue')) {
-      if (!isAmount(v.projectValue)) errs.projectValue = 'Enter the project value in ₹ Cr (0 or more).';
-      else if (Number(v.projectValue) > MAX_CRORE) errs.projectValue = 'This amount is too large. Enter it in ₹ Cr.';
+      if (!isAmount(v.projectValue)) errs.projectValue = 'Enter the project value in ₹ Lakh (0 or more).';
+      else if (Number(v.projectValue) > MAX_LAKH) errs.projectValue = 'This amount is too large. Enter it in ₹ Lakh.';
     }
   } else if (stageId === 'outcomes') {
     if (changed('impact')) {
@@ -157,7 +158,7 @@ function ProjectForm({ editData, organisationId, onBack, onSaved, notify }) {
       .then(([expRes, galRes]) => {
         if (cancelled) return;
         if (Array.isArray(expRes) && expRes.length > 0) {
-          setExpenditures(expRes.map((e) => ({ year: e.year, cost: croreInput(e.csr_expenditure_cost) })));
+          setExpenditures(expRes.map((e) => ({ year: e.year, cost: lakhInput(e.csr_expenditure_cost) })));
           setSavedSpend(expRes.map((e) => `${e.year}:${Number(e.csr_expenditure_cost)}`).sort().join('|'));
         }
         setExistingGallery(Array.isArray(galRes) ? galRes : []);
@@ -251,8 +252,8 @@ function ProjectForm({ editData, organisationId, onBack, onSaved, notify }) {
     e.preventDefault();
     if (!checkStagesBefore(STAGE_IDS.length - 1)) return;
     const costs = expenditures.filter((x) => x.cost !== '');
-    if (costs.some((x) => !isAmount(x.cost) || Number(x.cost) > MAX_CRORE)) {
-      notify(COMMON_TOASTS.fixValidationErrors('Expenditure amounts must be 0 or more, in ₹ Cr'));
+    if (costs.some((x) => !isAmount(x.cost) || Number(x.cost) > MAX_LAKH)) {
+      notify(COMMON_TOASTS.fixValidationErrors('Expenditure amounts must be 0 or more, in ₹ Lakh'));
       return;
     }
     if (new Set(costs.map((x) => x.year)).size !== costs.length) {
@@ -262,10 +263,10 @@ function ProjectForm({ editData, organisationId, onBack, onSaved, notify }) {
     // Spent can't be more than the project value (QC CSR-41): always for a new project, and on an
     // edit whenever the value or any expenditure was changed (QC R-03)
     const spent = costs.reduce((sum, x) => sum + Number(x.cost), 0);
-    const spendNow = costs.map((x) => `${x.year}:${croreToLakh(x.cost)}`).sort().join('|');
+    const spendNow = costs.map((x) => `${x.year}:${lakhAmount(x.cost)}`).sort().join('|');
     const amountsChanged = !isEdit || values.projectValue !== savedValues.projectValue || spendNow !== (savedSpend ?? '');
     if (amountsChanged && spent > Number(values.projectValue) + 1e-9) {
-      notify(COMMON_TOASTS.fixValidationErrors(`Total expenditure (₹ ${spent.toLocaleString('en-IN')} Cr) is more than the project value (₹ ${Number(values.projectValue).toLocaleString('en-IN')} Cr)`));
+      notify(COMMON_TOASTS.fixValidationErrors(`Total expenditure (₹ ${spent.toLocaleString('en-IN')} Lakh) is more than the project value (₹ ${Number(values.projectValue).toLocaleString('en-IN')} Lakh)`));
       return;
     }
 
@@ -296,7 +297,7 @@ function ProjectForm({ editData, organisationId, onBack, onSaved, notify }) {
         projectReceived: values.receivedFrom.trim(),
         impactproject: values.impact.trim(),
         targetbeneficiaries: values.beneficiaries.trim(),
-        projectvalue: values.projectValue !== '' ? croreToLakh(values.projectValue) : null,
+        projectvalue: values.projectValue !== '' ? lakhAmount(values.projectValue) : null,
         projectstatus: effectiveStatus,
         financialYear: values.financialYear,
         commencedon: values.commencedOn || null,
@@ -306,7 +307,7 @@ function ProjectForm({ editData, organisationId, onBack, onSaved, notify }) {
         remarksoftheproject: values.remarks.trim(),
         expenditures: expenditures
           .filter((x) => x.cost !== '')
-          .map((x) => ({ expenditureFinancialYear: x.year, expenditureCost: croreToLakh(x.cost) })),
+          .map((x) => ({ expenditureFinancialYear: x.year, expenditureCost: lakhAmount(x.cost) })),
       };
 
       let savedId = projectId;
@@ -393,7 +394,7 @@ function ProjectForm({ editData, organisationId, onBack, onSaved, notify }) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center w-full">
           <div className="lg:col-span-3">
             <h3 className="module-form-banner-title">{isEdit ? 'Update CSR Project' : 'Add CSR Project'}</h3>
-            <p className="module-form-banner-subtext">Amounts in ₹ Cr</p>
+            <p className="module-form-banner-subtext">Amounts in ₹ Lakh</p>
           </div>
           <div className="lg:col-span-7">
             <div className="relative w-full max-w-xl mx-auto py-1">
@@ -466,13 +467,13 @@ function ProjectForm({ editData, organisationId, onBack, onSaved, notify }) {
                 {fieldError('receivedFrom')}
               </div>
               <div>
-                <label className="module-form-label" htmlFor="csr-projectValue">Project Value (₹ Cr) <span className="text-red-500">*</span></label>
-                <input type="number" step="0.0001" min="0" placeholder="0.00" id="csr-projectValue" value={values.projectValue}
+                <label className="module-form-label" htmlFor="csr-projectValue">Project Value (₹ Lakh) <span className="text-red-500">*</span></label>
+                <input type="number" step="0.01" min="0" placeholder="0.00" id="csr-projectValue" value={values.projectValue}
                   onChange={(e) => setValue('projectValue', e.target.value)} className={fieldClass('projectValue')} />
                 {fieldError('projectValue')}
-                {!errors.projectValue && Number(values.projectValue) > LARGE_CRORE && (
+                {!errors.projectValue && Number(values.projectValue) > LARGE_LAKH && (
                   <p className="text-[10px] font-bold text-amber-600 dark:text-amber-400 mt-1">
-                    That is more than ₹{LARGE_CRORE} Cr. Check the amount is in crore, not lakh or rupees.
+                    That is more than ₹{LARGE_LAKH.toLocaleString('en-IN')} Lakh (₹100 Cr). Check the amount is in lakh, not rupees.
                   </p>
                 )}
               </div>
@@ -567,7 +568,7 @@ function ProjectForm({ editData, organisationId, onBack, onSaved, notify }) {
                   <tr>
                     <th className="py-2.5 px-4 font-bold w-16 text-center">S.No</th>
                     <th className="py-2.5 px-4 font-bold">Financial Year</th>
-                    <th className="py-2.5 px-4 font-bold">Expenditure (₹ Cr)</th>
+                    <th className="py-2.5 px-4 font-bold">Expenditure (₹ Lakh)</th>
                     <th className="py-2.5 px-4 font-bold w-16 text-center">Action</th>
                   </tr>
                 </thead>
@@ -584,12 +585,12 @@ function ProjectForm({ editData, organisationId, onBack, onSaved, notify }) {
                         </select>
                       </td>
                       <td className="py-2 px-4">
-                        <input type="number" step="0.0001" min="0" placeholder="0.00" value={exp.cost} aria-label={`Expenditure in ₹ Cr for ${exp.year}`}
+                        <input type="number" step="0.01" min="0" placeholder="0.00" value={exp.cost} aria-label={`Expenditure in ₹ Lakh for ${exp.year}`}
                           onChange={(e) => setExpenditures((rows) => rows.map((r, i) => (i === idx ? { ...r, cost: e.target.value } : r)))}
                           className={`module-form-input max-w-sm ${exp.cost !== '' && !isAmount(exp.cost) ? '!border-red-500' : ''}`} />
-                        {isAmount(exp.cost) && Number(exp.cost) > LARGE_CRORE && (
+                        {isAmount(exp.cost) && Number(exp.cost) > LARGE_LAKH && (
                           <p className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 mt-1">
-                            More than ₹{LARGE_CRORE} Cr. Check it is in crore, not lakh or rupees.
+                            More than ₹{LARGE_LAKH.toLocaleString('en-IN')} Lakh (₹100 Cr). Check it is in lakh, not rupees.
                           </p>
                         )}
                       </td>
@@ -695,7 +696,7 @@ export default function InputForm({ formType, editData, permissions, onFormTypeC
           <div className="module-form-banner">
             <div>
               <h3 className="module-form-banner-title">Add CSR Fund Details</h3>
-              <p className="module-form-banner-subtext">Amounts in ₹ Cr</p>
+              <p className="module-form-banner-subtext">Amounts in ₹ Lakh</p>
             </div>
           </div>
           <div className="p-6">
