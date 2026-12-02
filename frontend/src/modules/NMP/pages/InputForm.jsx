@@ -868,8 +868,8 @@ const updateRow = (idx, field, val) =>
       {stage === 3 && (<>
         <Section number={5} title="Financial  Details" id="pl-s3">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div><FLabel label="Upfront Premium in Year of Allotment [A] (INR Cr)" required  /><input type="number" step="any" value={formData.upfront_premium || ''} onChange={e => onChange('upfront_premium', e.target.value)} className={inputCls} /></div>
-            <div><FLabel label="Investment by Private Player [C] (INR Cr)" required  /><input type="number" step="any" value={formData.estimated_private_investment || ''} onChange={e => onChange('estimated_private_investment', e.target.value)} className={inputCls} /></div>
+            <div><FLabel label="Upfront Premium in Year of Allotment [A] (INR Cr)" required  /><input type="number" step="any" value={formData.upfront_premium ?? ''} onChange={e => onChange('upfront_premium', e.target.value)} className={inputCls} /></div>
+            <div><FLabel label="Investment by Private Player [C] (INR Cr)" required  /><input type="number" step="any" value={formData.estimated_private_investment ?? ''} onChange={e => onChange('estimated_private_investment', e.target.value)} className={inputCls} /></div>
           </div>
         </Section>
     
