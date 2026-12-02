@@ -31,12 +31,29 @@ function dateOrNull(val) {
 async function getNmpDashboard(req, res) {
   try {
     const conn = await pool;
-    const result = await conn.request().query(`
-      SELECT
-        (SELECT COUNT(*) FROM tbl_land_abstract) AS land_abstract_count,
-        (SELECT COUNT(*) FROM tbl_nmp_past) AS past_land_count,
-        (SELECT COUNT(*) FROM tbl_nmp) AS future_land_count
-    `);
+    const user = await getUserRoleOrg(conn, req);
+    if (!user) return res.status(401).json({ message: 'User not found.' });
+
+    const request = conn.request();
+    let result;
+
+    if (ALL_ACCESS_ROLE_IDS.includes(user.role_id)) {
+      result = await request.query(`
+        SELECT
+          (SELECT COUNT(*) FROM tbl_land_abstract) AS land_abstract_count,
+          (SELECT COUNT(*) FROM tbl_nmp_past) AS past_land_count,
+          (SELECT COUNT(*) FROM tbl_nmp) AS future_land_count
+      `);
+    } else {
+      request.input('org', sql.Int, user.organisation_id);
+      result = await request.query(`
+        SELECT
+          (SELECT COUNT(*) FROM tbl_land_abstract WHERE organisation_id = @org) AS land_abstract_count,
+          (SELECT COUNT(*) FROM tbl_nmp_past WHERE organisation_id = @org) AS past_land_count,
+          (SELECT COUNT(*) FROM tbl_nmp WHERE organisation_id = @org) AS future_land_count
+      `);
+    }
+
     const row = result.recordset[0] || {};
     row.total_count = (row.land_abstract_count || 0) + (row.past_land_count || 0) + (row.future_land_count || 0);
     res.status(200).json(row);
@@ -623,6 +640,7 @@ async function createNmpEntry(req, res) {
   try {
     const userId = actingUserId(req);
     const orgId = actingOrgId(req);
+    if (!(orgId > 0)) return res.status(400).json({ message: "No organisation in session." });
     const b = req.body;
     const errors = validateNmpBody(b);
     if (errors.length) return res.status(400).json({ message: "Validation failed.", errors });
@@ -1255,12 +1273,19 @@ async function deleteNmpEntry(req, res) {
   }
 }
 async function getnmpCaseNumber(req, res) {
-  const organisationID = req.params.organisationID;
-  const prefix = req.query.prefix; // e.g. "FNMP14" or "NMP14"
+  const prefix = req.query.prefix;
   try {
     const conn = await pool;
+    const user = await getUserRoleOrg(conn, req);
+    if (!user) return res.status(401).json({ message: 'User not found.' });
+
+    const requestedOrg = parseInt(req.params.organisationID, 10);
+    const orgToUse = ALL_ACCESS_ROLE_IDS.includes(user.role_id)
+      ? requestedOrg
+      : user.organisation_id;
+
     const result = await conn.request()
-      .input("org", sql.Int, organisationID)
+      .input("org", sql.Int, orgToUse)
       .input("like", sql.NVarChar(100), `${prefix}%`)
       .query(`
         SELECT TOP 1 sub_unique_nmp_id AS unique_nmp_id
@@ -1270,7 +1295,7 @@ async function getnmpCaseNumber(req, res) {
       `);
     res.json(result.recordset);
   } catch (err) {
-    console.log("error", err);
+    console.error("NMP case number error:", err);
     res.status(500).json({ message: 'Internal Server Error' });
   }
 }
