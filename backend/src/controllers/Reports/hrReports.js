@@ -165,208 +165,126 @@ async function sendNonPortGenderWise(conn, res) {
   const columnDefs = ["GENDER", ...orgs].map((name) => column(name));
   return sendNonPortReport(res, records, columnDefs, rowData);
 }
+
 async function getTotalManpowerSanctionActual(req, res) {
   const departmentID = parseInt(req.params.departmentID, 10);
-  const classID = req.params.classID;
-  const orgCategory = req.params.orgCategory;
+  const orgCategory = parseInt(req.params.orgCategory, 10);
   const deptCategory = parseInt(req.params.deptCategory, 10);
+  const classID = req.params.classID;
 
-  const conn = await pool;
-  const request = await conn.request();
+  if (Number.isNaN(departmentID) || Number.isNaN(orgCategory)) {
+    return res.status(400).json({ error: "Invalid parameters." });
+  }
 
-  request.input("orgCategory", orgCategory);
-  request.input("deptCategory", deptCategory);
-  if (departmentID !== 0) request.input("departmentID", departmentID);
-  if (classID !== 0) request.input("classID", classID);
+  // null means "no filter"; the SQL below handles it with (@x IS NULL OR ...)
+  const departmentParam = departmentID !== 0 ? departmentID : null;
+  const classParam = classID && classID !== "0" ? classID : null;
+  const byCategory = deptCategory > 0;
 
   try {
-    if (Number(orgCategory) === NON_PORT_CATEGORY) {
+    if (orgCategory === NON_PORT_CATEGORY) {
+      const conn = await pool;
       return await sendNonPortSanctionActual(conn, Number(classID), res);
     }
 
-    const departmentFilter =
-      departmentID != 0 ? `AND p.department_id = @departmentID` : "";
-    const classFilter = classID != 0 ? `AND p.class_id = @classID` : "";
-    const departmentFilter2 =
-      departmentID != 0 ? `AND d.department_id = @departmentID` : "";
-    const classFilter2 = classID != 0 ? `AND p.class_id = @classID` : "";
+    const conn = await pool;
+    const request = conn.request();
+    request.input("orgCategory", orgCategory);
+    request.input("departmentID", departmentParam);
+    request.input("classID", classParam);
 
-    let query ='';
+    // Only static, hard-coded SQL fragments are chosen here -- never request data.
+    const groupId = byCategory ? "b.department_category_id" : "b.department_id";
+    const groupName = byCategory ? "b.department_category_name" : "b.department_name";
+    const categoryGuard = byCategory ? "AND dc.department_category_id IS NOT NULL" : "";
 
-    if(!deptCategory || deptCategory == 0){
-      query = `
-        DECLARE @sql NVARCHAR(MAX) = '';
-DECLARE @selectCols NVARCHAR(MAX) = '';
+    const result = await request.query(`
+      WITH base AS (
+        SELECT
+          p.post_id,
+          p.organisation_id,
+          REPLACE(o.organisation_name, '.', ' ') AS organisation_name,
+          p.sanctioned_strength,
+          d.department_id,
+          d.department_name,
+          dc.department_category_id,
+          dc.department_category_name,
+          (SELECT COUNT(*)
+             FROM tbl_hr_post_strength ps
+            WHERE ps.post_id = p.post_id
+              AND ps.vacant_or_filled = 'filled') AS filled
+        FROM mmt_hr_post p
+        JOIN mmt_organisation o  ON o.organisation_id = p.organisation_id
+        JOIN mmt_hr_department d ON d.department_id = p.department_id
+        LEFT JOIN mmt_hr_department_category dc
+               ON dc.department_category_id = d.department_category_id
+        WHERE o.organisation_category_id = @orgCategory
+          AND o.organisation_id <> 4
+          AND (@departmentID IS NULL OR p.department_id = @departmentID)
+          AND (@classID IS NULL OR p.class_id = @classID)
+          ${categoryGuard}
+      )
+      SELECT
+        ${groupId}   AS groupId,
+        ${groupName} AS Department,
+        b.organisation_id,
+        b.organisation_name,
+        ISNULL(SUM(b.sanctioned_strength), 0) AS Sanctioned,
+        ISNULL(SUM(b.filled), 0)              AS Actual
+      FROM base b
+      GROUP BY ${groupId}, ${groupName}, b.organisation_id, b.organisation_name
+      ORDER BY ${groupName}, b.organisation_name;
+    `);
 
-;WITH Orgs AS (
-    SELECT DISTINCT
-        o.organisation_id,
-        REPLACE(o.organisation_name, '.', ' ') AS organisation_name_clean
-    FROM mmt_organisation o
-    JOIN mmt_hr_post p ON o.organisation_id = p.organisation_id
-    WHERE o.organisation_category_id = @orgCategory
-    ${departmentFilter}
-    ${classFilter}
-)
-
-SELECT @selectCols = STRING_AGG(CONVERT(NVARCHAR(MAX),
-    '(SELECT ISNULL(SUM(sanctioned_strength), 0) FROM mmt_hr_post p2 ' +
-    'WHERE p2.department_id = d.department_id AND p2.organisation_id = ' +
-    CAST(organisation_id AS VARCHAR) +
-    ${classID != 0 ? " ' AND p2.class_id = @classID'" : "''"} +
-    ') AS [' + organisation_name_clean + '_Sanctioned], ' +
-    'SUM(CASE WHEN o.organisation_id = ' + CAST(organisation_id AS VARCHAR) +
-    ' AND ps.vacant_or_filled = ''filled'' THEN 1 ELSE 0 END) AS [' +
-    organisation_name_clean + '_Actual]'
-), ', ')
-FROM Orgs;
-
-SET @sql = '
-    SELECT
-        d.department_name AS Department,
-        ' + @selectCols + '
-    FROM mmt_hr_department d
-    LEFT JOIN mmt_hr_post p ON d.department_id = p.department_id
-    LEFT JOIN mmt_organisation o ON p.organisation_id = o.organisation_id
-    LEFT JOIN tbl_hr_post_strength ps ON ps.post_id = p.post_id
-    WHERE o.organisation_category_id = @orgCategory AND o.organisation_id != 4
-    ${departmentFilter2}
-    ${classFilter2}
-    GROUP BY d.department_id, d.department_name
-    ORDER BY d.department_name;
-';
-
-EXEC sp_executesql
-    @sql,
-    N'@orgCategory INT${departmentID != 0 ? ", @departmentID INT" : ""}${classID != 0 ? ", @classID INT" : ""}',
-    @orgCategory = @orgCategory
-    ${departmentID != 0 ? ", @departmentID = @departmentID" : ""}
-    ${classID != 0 ? ", @classID = @classID" : ""};
-        `;
-      } else {
-
-        const orgsResult = await conn.request()
-  .input("orgCategory", orgCategory)
-  .query(`
-    SELECT DISTINCT
-      o.organisation_id,
-      REPLACE(o.organisation_name, '.', ' ') AS organisation_name_clean
-    FROM mmt_organisation o
-    JOIN mmt_hr_post p ON o.organisation_id = p.organisation_id
-    WHERE o.organisation_category_id = @orgCategory
-  `);
-
-const orgs = orgsResult.recordset;
-
-if (!orgs.length) {
-  return res.status(404).json({ error: "No organisations found for the given category." });
-}
-
-// Now dynamically build the @selectCols part
-let selectCols = orgs.map((org) => {
-  const orgId = org.organisation_id;
-  const orgName = org.organisation_name_clean.replace(/]/g, '').replace(/\[/g, ''); // escape square brackets
-
-  const sanctionedCol = `(SELECT ISNULL(SUM(sanctioned_strength), 0)
-      FROM mmt_hr_post p2
-      JOIN mmt_hr_department d2 ON p2.department_id = d2.department_id
-      WHERE d2.department_category_id = d.department_category_id
-      AND p2.organisation_id = ${orgId} ${classID != 0 ? "AND p2.class_id = @classID" : ""})
-      AS [${orgName}_Sanctioned]`;
-
-  const actualCol = `SUM(CASE WHEN o.organisation_id = ${orgId}
-      AND ps.vacant_or_filled = 'filled' THEN 1 ELSE 0 END)
-      AS [${orgName}_Actual]`;
-
-  return `${sanctionedCol}, ${actualCol}`;
-}).join(',\n');
-
-let dynamicSQL = `
-  SELECT
-    dc.department_category_name AS Department,
-    ${selectCols}
-  FROM mmt_hr_department d
-  INNER JOIN mmt_hr_department_category dc ON d.department_category_id = dc.department_category_id
-  LEFT JOIN mmt_hr_post p ON d.department_id = p.department_id
-  LEFT JOIN mmt_organisation o ON p.organisation_id = o.organisation_id
-  LEFT JOIN tbl_hr_post_strength ps ON ps.post_id = p.post_id
-  WHERE o.organisation_category_id = @orgCategory AND o.organisation_id != 4
-  GROUP BY dc.department_category_name, d.department_category_id
-  ORDER BY dc.department_category_name;
-`;
-     query = `
-  DECLARE @sql NVARCHAR(MAX);
-  SET @sql = N'${dynamicSQL.replace(/'/g, "''")}';
-  EXEC sp_executesql @sql, N'@orgCategory INT${classID != 0 ? ", @classID INT" : ""}',
-  @orgCategory = @orgCategory ${classID != 0 ? ", @classID = @classID" : ""};
-`;
-
-const execRequest = await conn.request();
-execRequest.input("orgCategory", orgCategory);
-if (classID != 0) execRequest.input("classID", classID);
-
-
-      }
-
-
-
-    const result = await request.query(query);
-
-    const rowData = result.recordset;
-
-    if (!rowData || rowData.length === 0) {
+    const rows = result.recordset;
+    if (!rows || rows.length === 0) {
       return res.status(404).json({ error: "No data available" });
     }
 
-    const columnNames = Object.keys(rowData[0]);
+    // Pivot long rows -> one row per department, two fields per organisation.
+    // Field names use the numeric org id, so org names never touch SQL or field parsing.
+    const orgs = new Map(); // organisation_id -> display name
+    const depts = new Map(); // groupId -> row
+    for (const r of rows) {
+      orgs.set(r.organisation_id, r.organisation_name);
+      if (!depts.has(r.groupId)) depts.set(r.groupId, { Department: r.Department });
+      const row = depts.get(r.groupId);
+      row[`org${r.organisation_id}_Sanctioned`] = r.Sanctioned;
+      row[`org${r.organisation_id}_Actual`] = r.Actual;
+    }
 
-    const columnDefs = [
-      {
-        headerName: "Department",
-        field: "Department",
-        headerClass: "headerGroup",
-        cellStyle: { textAlign: "center" },
-        pinned: "left",
-      },
-    ];
-
-    const orgMap = {};
-
-    columnNames.forEach((col) => {
-      if (col !== "Department") {
-        const [orgName, type] = col.split("_");
-        if (!orgMap[orgName]) {
-          orgMap[orgName] = [];
-        }
-        orgMap[orgName].push({
-          headerName: type,
-          field: col,
-          headerClass: "headerGroup",
-          cellStyle: { textAlign: "center" },
-        });
+    const rowData = [...depts.values()].map((row) => {
+      for (const id of orgs.keys()) {
+        row[`org${id}_Sanctioned`] ??= 0;
+        row[`org${id}_Actual`] ??= 0;
       }
+      return row;
     });
 
-    for (const org in orgMap) {
-      columnDefs.push({
-        headerName: org,
-        children: orgMap[org].map((child) => ({
-          ...child,
-          width: 150,
-        })),
-      });
-    }
+    const cell = { headerClass: "headerGroup", cellStyle: { textAlign: "center" } };
+    const columnDefs = [
+      { headerName: "Department", field: "Department", pinned: "left", ...cell },
+      ...[...orgs].map(([id, name]) => ({
+        headerName: name,
+        children: [
+          { headerName: "Sanctioned", field: `org${id}_Sanctioned`, width: 150, ...cell },
+          { headerName: "Actual", field: `org${id}_Actual`, width: 150, ...cell },
+        ],
+      })),
+    ];
 
     res.json({ columnDefs, rowData });
   } catch (err) {
     console.error("Error occurred while fetching MIS Manpower Report", err);
-    res.status(500).json({ error: err });
+    res.status(500).json({ error: "Failed to fetch MIS Manpower Report" });
   }
 }
 
 async function getHRGenderWiseCountMajorReport(req, res) {
-  const orgCategory = req.params.orgCategory;
-
+  const orgCategory = Number.parseInt(req.params.orgCategory, 10);
+  if (!Number.isInteger(orgCategory)) {
+    return res.status(400).json({ error: "Invalid organisation category" });
+  }
   const conn = await pool;
   const request = await conn.request();
 
@@ -374,6 +292,8 @@ async function getHRGenderWiseCountMajorReport(req, res) {
     if (Number(orgCategory) === NON_PORT_CATEGORY) {
       return await sendNonPortGenderWise(conn, res);
     }
+
+    request.input("orgCategory", orgCategory);
 
     const query = `
             DECLARE @sql NVARCHAR(MAX) = '';
@@ -387,7 +307,7 @@ FROM (
     JOIN mmt_hr_post mhp ON mhp.post_id = ps.post_id
     JOIN mmt_hr_department d ON mhp.department_id = d.department_id
     JOIN mmt_organisation mo ON mhp.organisation_id = mo.organisation_id
-    WHERE mo.organisation_category_id = ${orgCategory} AND mo.organisation_id != 4
+    WHERE mo.organisation_category_id = @orgCategory AND mo.organisation_id != 4
 ) o;
 
 SET @sql = '
@@ -402,7 +322,7 @@ WITH CTE AS (
     JOIN mmt_hr_post mhp ON mhp.post_id = ps.post_id
     JOIN mmt_hr_department d ON mhp.department_id = d.department_id
     JOIN mmt_organisation mo ON mhp.organisation_id = mo.organisation_id
-    WHERE mo.organisation_category_id = ${orgCategory} AND mo.organisation_id != 4
+    WHERE mo.organisation_category_id = @orgCategory AND mo.organisation_id != 4
       AND em.emp_gender IN (''Male'', ''Female'', ''Transgender'')
     GROUP BY mhp.class_id, mo.organisation_name, em.emp_gender
 ),
@@ -499,7 +419,7 @@ ORDER BY
         ELSE 5
     END;';
 
-EXEC sp_executesql @sql;
+EXEC sp_executesql @sql, N'@orgCategory INT', @orgCategory = @orgCategory;
         `;
 
     const result = await request.query(query);
@@ -694,14 +614,15 @@ async function getTotalManpowerClassWiseReport(req, res) {
   }
 }
 
-
-
-
 async function getHRStaffingOverviewReport(req, res) {
-  const orgCategory = req.params.orgCategory;
-
+  const orgCategory = Number.parseInt(req.params.orgCategory, 10);
+  if (!Number.isInteger(orgCategory)) {
+    return res.status(400).json({ error: "Invalid organisation category" });
+  }
   const conn = await pool;
   const request = await conn.request();
+
+  request.input("orgCategory", orgCategory);
 
   try {
     const query = `
@@ -823,7 +744,7 @@ async function getHRStaffingOverviewReport(req, res) {
     ) AS [Grand Total]
 
 FROM mmt_organisation o
-WHERE o.organisation_category_id = ${orgCategory} AND o.organisation_id != 4
+WHERE o.organisation_category_id = @orgCategory AND o.organisation_id != 4
 ORDER BY o.organisation_name;
         `;
 
