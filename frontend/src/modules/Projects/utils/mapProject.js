@@ -296,6 +296,8 @@ export function mapProjectBasicInfoPayload(form, options = {}) {
     newProjectOutputUnits: normalized.newProjectOutputUnits || '',
     projectOutcome: normalized.projectOutcome,
     newProjectOutcomeUnits: normalized.newProjectOutcomeUnits || '',
+    nameOfPromoter: String(normalized.nameOfPromoter || '').trim() || null,
+    nameOfConcessionaire: String(normalized.nameOfConcessionaire || '').trim() || null,
     capacityAddition: nullIfInvalidNumber(normalized.capacityAddition),
     sourceOfFunding: normalized.sourceOfFunding,
     primaryFundingAgency: normalized.primaryFundingAgency,

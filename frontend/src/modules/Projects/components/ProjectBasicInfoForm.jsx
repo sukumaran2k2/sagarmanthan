@@ -62,6 +62,8 @@ const EMPTY_FORM = {
   projectOutcome: '',
   newProjectOutcome: '',
   newProjectOutcomeUnits: '',
+  nameOfPromoter: '',
+  nameOfConcessionaire: '',
   capacityAddition: '',
   sourceOfFunding: '',
   sagarmalaFunding: '',
@@ -240,6 +242,8 @@ function getInitialForm(initialData) {
     // projectOutcome: firstNumericId(raw.project_outcome_id, initialData.projectOutcome),
     projectOutcome: String(raw.project_outcome_id ?? ""),
     newProjectOutcomeUnits: initialData.newProjectOutcomeUnits || raw.project_outcome_units || '',
+    nameOfPromoter: initialData.nameOfPromoter || raw.promoter_name || '',
+    nameOfConcessionaire: initialData.nameOfConcessionaire || raw.contractor_name || '',
     capacityAddition: initialData.capacityAddition || raw.capacity_addition || '',
     sourceOfFunding,
     sagarmalaFunding: deriveSagarmalaFunding(sourceOfFunding) || (raw.is_sagarmala_funded ? '1' : ''),
@@ -2005,6 +2009,30 @@ export default function ProjectBasicInfoForm({
                 </>
               ) : null}
 
+              <div>
+                <Label>Name of Promoter</Label>
+                <input
+                  type="text"
+                  value={formData.nameOfPromoter}
+                  onChange={(e) => handleInputChange('nameOfPromoter', e.target.value)}
+                  disabled={!canInteract}
+                  placeholder="Enter name of promoter"
+                  className={getInputClass('nameOfPromoter')}
+                />
+              </div>
+
+              <div>
+                <Label>Name of Concessionaire/Contractor</Label>
+                <input
+                  type="text"
+                  value={formData.nameOfConcessionaire}
+                  onChange={(e) => handleInputChange('nameOfConcessionaire', e.target.value)}
+                  disabled={!canInteract}
+                  placeholder="Enter name of concessionaire/contractor"
+                  className={getInputClass('nameOfConcessionaire')}
+                />
+              </div>
+              
               <div>
                 <Label>Capacity Addition (In MTPA)</Label>
                 <input
