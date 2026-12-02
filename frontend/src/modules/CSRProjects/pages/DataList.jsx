@@ -8,7 +8,7 @@ import ExportDropdown from '../../../components/ExportDropdown';
 import { fetchCsrProjectsList, fetchCsrExpenditureCost, fetchCsrGalleryFiles, downloadCsrDocument } from '../api';
 import { CSR_FOCUS_AREAS, CSR_STATUSES, FINANCIAL_YEARS } from '../utils/constants';
 import { exportCsrList, formatDate } from '../utils/listExport';
-import { formatCrore, formatLakh } from '../utils/amounts';
+import { formatLakh } from '../utils/amounts';
 import { useCsrStore, DEFAULT_PROJECT_COLS } from '../store/useCsrStore';
 import { CSR_TOASTS } from '../toastMessages';
 import { COMMON_TOASTS, getErrorMessage } from '../../../utils/notify';
@@ -572,7 +572,7 @@ export default function DataList({ notify, permissions, onEdit }) {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Value</span>
-                    <span className="font-black text-slate-800 dark:text-slate-100">₹{formatCrore(detailProject.project_value)} Cr</span>
+                    <span className="font-black text-slate-800 dark:text-slate-100">₹{formatLakh(detailProject.project_value)} Lakh</span>
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Status</span>
@@ -619,14 +619,14 @@ export default function DataList({ notify, permissions, onEdit }) {
                       <thead className="bg-slate-50 dark:bg-slate-950 text-[10px] font-bold uppercase text-slate-500">
                         <tr>
                           <th className="py-2 px-3">Financial Year</th>
-                          <th className="py-2 px-3 text-right">Expenditure (₹ Cr)</th>
+                          <th className="py-2 px-3 text-right">Expenditure (₹ Lakh)</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {expenditures.map((exp) => (
                           <tr key={exp.csr_expenditure_id ?? exp.year}>
                             <td className="py-2 px-3 font-semibold">{exp.year}</td>
-                            <td className="py-2 px-3 text-right font-black text-slate-800 dark:text-slate-100">{formatCrore(exp.csr_expenditure_cost)}</td>
+                            <td className="py-2 px-3 text-right font-black text-slate-800 dark:text-slate-100">{formatLakh(exp.csr_expenditure_cost)}</td>
                           </tr>
                         ))}
                       </tbody>
