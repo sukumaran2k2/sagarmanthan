@@ -517,39 +517,58 @@ const handlePdf = () => {
         .replace(/[‘’]/g, "'")
         .replace(/[“”]/g, '"');
 
-  
+    const colCount = exportColumns.length;
+    const pageW = colCount > 22 ? 1684 : colCount > 14 ? 1191 : 842;
+    const pageH = pageW === 1684 ? 1191 : pageW === 1191 ? 842 : 595;
+    const margin = 20;
+    const snoW = 28;
+    const fontSize = colCount > 22 ? 6.5 : colCount > 14 ? 6 : 7;
 
-    // Fit every visible column on one page width
-const colCount = exportColumns.length;
-const pageW = colCount > 22 ? 1684 : colCount > 14 ? 1191 : 842;   // A2 / A3 / A4 landscape, in pt
-const pageH = pageW === 1684 ? 1191 : pageW === 1191 ? 842 : 595;
-const margin = 20;
-const snoW = 28;
-const colW = (pageW - margin * 2 - snoW) / Math.max(colCount - 1, 1);
-const fontSize = colCount > 22 ? 6.5 : colCount > 14 ? 6 : 7;
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: [pageW, pageH], compress: true });
+    doc.setFontSize(12);
+    doc.text(safe(fullTitle), margin, 24);
+    doc.setFontSize(8);
+    doc.text(`Generated: ${new Date().toLocaleString()}  |  Records: ${tableRows.length}`, margin, 38);
 
-const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: [pageW, pageH], compress: true });
-doc.setFontSize(12);
-doc.text(safe(fullTitle), margin, 24);
-doc.setFontSize(8);
-doc.text(`Generated: ${new Date().toLocaleString()}  |  Records: ${tableRows.length}`, margin, 38);
+    const NUM_FIELDS = new Set([
+      'area_acres', 'area', 'upfront_premium', 'npv_lease_rentals', 'npv',
+      'estimated_private_investment', 'extimated_private_investment',
+      'total_monetisation_value', 'annual_base_lease_rental',
+      'escalation_rate', 'frequency_of_escalation', 'lease_tenure',
+      'total_land_acres', 'port_operation', 'vacant_land_acres',
+      'land_under_litigation_acres', 'land_not_developable',
+    ]);
+    const isDateField = (f) => /date|created_date|sor_from|sor_to/i.test(f || '');
+    const alignFor = (c) =>
+      c.field === 'sNo' ? 'center'
+      : NUM_FIELDS.has(c.field) ? 'right'
+      : isDateField(c.field) ? 'center'
+      : 'left';
 
-const columnStyles = {};
-exportColumns.forEach((c, i) => {
-  columnStyles[i] = { cellWidth: c.field === 'sNo' ? snoW : colW };
-});
+    const columnStyles = {};
+    exportColumns.forEach((c, i) => {
+      columnStyles[i] = {
+        halign: alignFor(c),
+        ...(c.field === 'sNo' ? { cellWidth: snoW } : {}),
+      };
+    });
 
-autoTable(doc, {
-  startY: 46,
-  head: [exportColumns.map((c) => safe(c.label))],
-  body: tableRows.map((row) => exportColumns.map((c) => safe(c.exportValue(row)))),
-  columnStyles,
-  tableWidth: pageW - margin * 2,
-  styles: { fontSize, cellPadding: 2, overflow: 'linebreak', valign: 'middle' },
-  headStyles: { fillColor: [15, 65, 122], textColor: 255, halign: 'center', fontSize },
-  alternateRowStyles: { fillColor: [245, 247, 250] },
-  margin: { left: margin, right: margin, bottom: 20 },
-});
+    autoTable(doc, {
+      startY: 46,
+      head: [exportColumns.map((c) => safe(c.label))],
+      body: tableRows.map((row) => exportColumns.map((c) => safe(c.exportValue(row)))),
+      columnStyles,
+      styles: { fontSize, cellPadding: 2, overflow: 'linebreak', valign: 'middle' },
+      headStyles: { fillColor: [15, 65, 122], textColor: 255, fontSize, valign: 'middle' },
+      didParseCell: (data) => {
+        if (data.section === 'head') {
+          data.cell.styles.halign = columnStyles[data.column.index]?.halign || 'left';
+        }
+      },
+      alternateRowStyles: { fillColor: [245, 247, 250] },
+      margin: { left: margin, right: margin, bottom: 20 },
+      tableWidth: 'auto',
+    });
 
     doc.save(`${exportBaseName}.pdf`);
     triggerNotification?.(`Downloaded ${exportBaseName}.pdf`, 'success');
