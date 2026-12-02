@@ -1,6 +1,7 @@
 import React from "react";
 import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Handshake, Gavel, Users, FileEdit, FilePieChart } from "lucide-react";
+import InternalNavigation from "../../components/InternalNavigation";
 
 import ArbitrationList from "./pages/ArbitrationList";
 import LitigationList from "./pages/LitigationList";
@@ -16,11 +17,11 @@ import { useCourtCasePermissions } from "./hooks/useCourtCasePermissions";
 export const BASE_PATH = "/legal/court-cases";
 
 const MAIN_TABS = [
-  { key: "arbitration",  label: "Arbitration",  icon: Handshake },
-  { key: "litigation",   label: "Litigation",   icon: Gavel },
-  { key: "conciliation", label: "Conciliation", icon: Users },
-  { key: "input-form",   label: "Input Forms",  icon: FileEdit },
-  { key: "reports",      label: "Reports",      icon: FilePieChart },
+  { id: "arbitration",  label: "Arbitration",  icon: Handshake },
+  { id: "litigation",   label: "Litigation",   icon: Gavel },
+  { id: "conciliation", label: "Conciliation", icon: Users },
+  { id: "input-form",   label: "Input Forms",  icon: FileEdit },
+  { id: "reports",      label: "Reports",      icon: FilePieChart },
 ];
 
 const FORM_TABS = [
@@ -103,7 +104,11 @@ export default function CourtCases({ triggerNotification }) {
   const isForm = section === "input-form";
 
   const { canView, canAdd } = useCourtCasePermissions();
-  const tabs = MAIN_TABS.filter((t) => (t.key === "input-form" ? canAdd : canView));
+  const tabs = MAIN_TABS.filter((t) => (t.id === "input-form" ? canAdd : canView));
+
+  const handleTabChange = (tabId) => {
+    navigate(tabId === "input-form" ? `${BASE_PATH}/input-form/arbitration` : `${BASE_PATH}/${tabId}`);
+  };
 
   // where to send a user who opens the module (or a page they cannot see)
   const noAccess = <NoAccess message="You do not have permission to view Court Cases." />;
@@ -112,31 +117,23 @@ export default function CourtCases({ triggerNotification }) {
   const viewPage = (page) => (canView ? page : addOnly);
 
   return (
-    <div className="p-6">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-6 border-b border-slate-200 pb-5">
-        <div className="max-w-xl">
-          <h1 className="text-2xl font-extrabold uppercase tracking-wide text-[#0f3d7a]">Court Cases</h1>
-          <p className="mt-1 text-sm text-slate-500">
+    <div className="module-page-container space-y-6 animate-fade-in">
+      <div className="module-header-container">
+        <div>
+          <h1 className="module-header-title">Court Cases</h1>
+          <p className="module-header-subtitle">
             Manage arbitration, litigation and conciliation cases, input forms and reports.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-sm">
-          {tabs.map((t) => (
-            <TabButton
-              key={t.key}
-              active={section === t.key}
-              icon={t.icon}
-              label={t.label}
-              onClick={() =>
-                navigate(t.key === "input-form" ? `${BASE_PATH}/input-form/arbitration` : `${BASE_PATH}/${t.key}`)
-              }
-            />
-          ))}
-        </div>
+        <InternalNavigation
+          tabs={tabs}
+          currentTab={section}
+          onTabChange={handleTabChange}
+        />
       </div>
 
-      {!isForm && (
+      {!isForm && TITLES[section] && (
         <h2 className="mb-5 text-xl font-extrabold uppercase tracking-wide text-[#0f3d7a]">
           {TITLES[section]}
         </h2>

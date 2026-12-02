@@ -1,6 +1,4 @@
 import { useMemo } from 'react';
-import { Scale } from 'lucide-react';
-import PageBanner from '../../components/PageBanner';
 import CopyButton from '../../components/CopyButton';
 import ExportDropdown from '../../components/ExportDropdown';
 import { ACTS_AND_RULES, WINGS } from './actsAndRulesData';
@@ -139,29 +137,32 @@ export default function ActsAndRules({ triggerNotification }) {
 
   return (
     <div className="module-page-container space-y-6 animate-fade-in">
-      <PageBanner title="Acts & Rules" icon={Scale} />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {FILTERS.map((filter) => (
-            <button
-              key={filter}
-              onClick={() => setActiveFilter(filter)}
-              className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wide transition border ${
-                activeFilter === filter
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              {filter}
-            </button>
-          ))}
+      <div className="module-header-container">
+        <div>
+          <h1 className="module-header-title">Acts & Rules</h1>
+          <p className="module-header-subtitle">Acts, rules and regulations administered by the Ministry of Ports, Shipping and Waterways.</p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <CopyButton onCopy={handleCopy} color="#0f417a" />
           <ExportDropdown onExportExcel={() => handleExport('Excel')} onExportPdf={() => handleExport('PDF')} color="#0f417a" hoverColor="#1a5ba3" />
         </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {FILTERS.map((filter) => (
+          <button
+            key={filter}
+            onClick={() => setActiveFilter(filter)}
+            className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wide transition border ${
+              activeFilter === filter
+                ? 'bg-emerald-600 text-white border-emerald-600'
+                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+            }`}
+          >
+            {filter}
+          </button>
+        ))}
       </div>
 
       <div className="module-card !p-0 overflow-x-auto">

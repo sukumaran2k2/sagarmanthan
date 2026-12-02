@@ -33,7 +33,6 @@ export default function InboxForms({ triggerNotification, onBackToDirectory }) {
     api.get('/get-inbox-forms')
       .then(res => setInboxForms(Array.isArray(res.data) ? res.data : []))
       .catch((err) => {
-        console.error('Error loading inbox forms:', err);
         setInboxForms([]);
         setLoadError(loadErrorMessage(err, 'your inbox'));
       });
@@ -54,7 +53,6 @@ export default function InboxForms({ triggerNotification, onBackToDirectory }) {
       const res = await api.get(`/get-my-form-response/${form.id}`);
       setSelectedFormToFill({ ...form, initialValues: res.data.values || {} });
     } catch (err) {
-      console.error('Error loading saved response:', err);
       triggerNotification && triggerNotification(err.response?.data?.message || 'Could not load your saved answers', 'error');
     }
   };

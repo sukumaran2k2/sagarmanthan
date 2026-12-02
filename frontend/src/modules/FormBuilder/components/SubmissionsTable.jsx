@@ -55,7 +55,6 @@ export default function SubmissionsTable({ selectedForm, triggerNotification, on
     api.get(`/get-form-submissions/${selectedForm.id}`, { params: { page, limit: PAGE_SIZE, search: debouncedSearch } })
       .then((res) => setRealData(res.data))
       .catch((err) => {
-        console.error('Failed to load submissions', err);
         triggerNotification && triggerNotification(err.response?.data?.message || 'Failed to load submissions', 'error');
       });
   }, [isRealForm, selectedForm?.id, page, debouncedSearch]);
@@ -86,8 +85,7 @@ export default function SubmissionsTable({ selectedForm, triggerNotification, on
       if (type === 'pdf') exportGridToPdf({ ...options, brand: '#4b2424' });
       else exportGridToExcel({ ...options, sheetName: 'Submissions' });
       triggerNotification && triggerNotification(`Exported ${rows.length} rows`, 'success');
-    } catch (err) {
-      console.error('Export failed', err);
+    } catch {
       triggerNotification && triggerNotification('Could not export submissions', 'error');
     }
   };
@@ -118,8 +116,7 @@ export default function SubmissionsTable({ selectedForm, triggerNotification, on
       a.download = fileName || 'download';
       a.click();
       URL.revokeObjectURL(url);
-    } catch (err) {
-      console.error('File download failed', err);
+    } catch {
       triggerNotification && triggerNotification('Could not download the file', 'error');
     }
   };

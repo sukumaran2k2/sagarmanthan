@@ -16,7 +16,6 @@ import {
   AlignLeft, 
   Upload, 
   CheckSquare, 
-  AlertCircle,
   Building2,
   CalendarDays,
   Sparkles,
@@ -108,7 +107,6 @@ export default function FormBuilderStudio({ triggerNotification, onFormPublished
         }
       })
       .catch((err) => {
-        console.error('Error loading organisations and wings:', err);
         setTargetsError(err.response?.data?.message || 'Could not load the organisations and wings');
       });
   }, [formToEdit]);
@@ -132,7 +130,7 @@ export default function FormBuilderStudio({ triggerNotification, onFormPublished
   const loadDrafts = () => {
     api.get('/get-form-drafts')
       .then(res => setDrafts(Array.isArray(res.data) ? res.data : []))
-      .catch(err => console.error('Error loading drafts:', err));
+      .catch(() => {});
   };
 
   useEffect(() => {
@@ -146,7 +144,6 @@ export default function FormBuilderStudio({ triggerNotification, onFormPublished
       if (draftId === currentDraftId) setCurrentDraftId(null);
       triggerNotification && triggerNotification('Draft deleted successfully', 'info');
     } catch (err) {
-      console.error('Error deleting draft:', err);
       triggerNotification && triggerNotification(err.response?.data?.message || 'Could not delete the draft', 'error');
     }
   };
@@ -352,7 +349,6 @@ export default function FormBuilderStudio({ triggerNotification, onFormPublished
       ...(formToEdit?.id ? { formId: formToEdit.id } : {}), // edit -> update, not a duplicate
       formName,
       formattedFormId: formName.replace(/[^a-zA-Z0-9]/g, '_'),
-      content: generateHtmlContent(),
       formFields: fields.map(f => {
         // Dependent dropdown: one option list per parent option (keys follow the
         // parent's current options; stale keys from renamed options are dropped).
@@ -377,8 +373,7 @@ export default function FormBuilderStudio({ triggerNotification, onFormPublished
         organisation: selectedOrgNames,
         wing: payloadWing,
         division: payloadDivision,
-        activeStatus,
-        userID: '1'
+        activeStatus
       }]
     };
 
@@ -388,13 +383,12 @@ export default function FormBuilderStudio({ triggerNotification, onFormPublished
       await api.post('/modify-form-builder-input-form', payload);
       // A published draft has done its job; remove it so it doesn't linger in Load Draft.
       if (currentDraftId) {
-        api.delete(`/delete-form-draft/${currentDraftId}`).catch(err => console.error('Error removing published draft:', err));
+        api.delete(`/delete-form-draft/${currentDraftId}`).catch(() => {});
         setCurrentDraftId(null);
       }
       triggerNotification && triggerNotification(`Form "${formName}" ${formToEdit?.id ? 'updated' : 'published'} successfully!`, 'success');
       onFormPublished && onFormPublished();
     } catch (err) {
-      console.error('Error publishing form:', err);
       const serverMessage = err.response?.data?.message;
       triggerNotification && triggerNotification(
         serverMessage ? `Failed to publish form: ${serverMessage}` : `Failed to publish form "${formName}". Please try again.`,
@@ -419,16 +413,8 @@ export default function FormBuilderStudio({ triggerNotification, onFormPublished
       loadDrafts();
       triggerNotification && triggerNotification(`Draft "${formName}" saved successfully!`, 'success');
     } catch (err) {
-      console.error('Error saving draft:', err);
       triggerNotification && triggerNotification(err.response?.data?.message || 'Could not save the draft', 'error');
     }
-  };
-
-  const generateHtmlContent = () => {
-    return `<div class="form-builder-generated p-4 bg-white rounded-xl shadow-sm">
-      <h3 class="text-lg font-bold mb-2">${formName}</h3>
-      <p class="text-sm text-slate-500 mb-4">${formDescription}</p>
-    </div>`;
   };
 
   const selectedField = fields.find(f => f.id === selectedFieldId);
