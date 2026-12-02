@@ -15,6 +15,7 @@ import {
 export const TAB_USER_MODULE_PERMISSION = 'User/Module Permission';
 export const TAB_USER_LIST = 'User List';
 export const TAB_USER_MASTER_MANAGEMENT = 'Master Management';
+export const TAB_DATA_ENTRY_DASHBOARD = 'Data Entry Dashboard';
 
 const PUBLIC_TABS = new Set(PUBLIC_UI_TABS);
 
@@ -169,6 +170,8 @@ export function canAccessTab(tab) {
   }
 
   if (isSuperAdmin()) return false;
+
+  if (key === TAB_DATA_ENTRY_DASHBOARD) return true;
 
   const code = getModuleCodeForTab(key) || TAB_TO_MODULE[key];
   if (!code) return false;

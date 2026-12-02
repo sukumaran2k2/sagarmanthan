@@ -36,7 +36,8 @@ function LoadError({ message, onRetry }) {
  * upload cards, wing-wise table and organisation table. Loads its own data from
  * GET /home-dashboard, so it can be placed on any page.
  */
-export default function DataEntryStatus({ onNavigate, className = '' }) {
+export default function DataEntryStatus({ onNavigate, className = '', headingTag = 'h2' }) {
+  const Heading = headingTag === 'h1' ? 'h1' : 'h2';
   const { data, loading, error, reload } = useHomeDashboard();
   const ministryView = data?.view === 'MINISTRY';
   // Sections are numbered I, II, III in the order they appear
@@ -53,7 +54,7 @@ export default function DataEntryStatus({ onNavigate, className = '' }) {
     <div className={`space-y-5 ${className}`}>
       <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm dark:border-slate-700 dark:bg-slate-900 md:flex-row md:items-center md:justify-between">
         <div>
-          <h2 className="font-display text-base font-bold text-slate-800 dark:text-slate-100">Data Entry Status</h2>
+          <Heading className="font-display text-base font-bold text-slate-800 dark:text-slate-100">Data Entry Status</Heading>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             When each module was last updated{data?.asOn ? `, as on ${formatDay(data.asOn)}` : ''}. Open a module from its name.
           </p>

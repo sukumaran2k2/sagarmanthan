@@ -12,7 +12,8 @@ import {
   usesOwnPageHeader, 
   TAB_USER_LIST,
   TAB_USER_MODULE_PERMISSION ,
-  TAB_USER_MASTER_MANAGEMENT
+  TAB_USER_MASTER_MANAGEMENT,
+  TAB_DATA_ENTRY_DASHBOARD
 } from '../utils/moduleAccess';
 import { isOrganisationUser } from '../utils/authSession';
 import { signOut } from '../utils/sessionRefresh';
@@ -20,6 +21,7 @@ import { Home } from 'lucide-react';
 
 export const ROUTE_MAP = {
   'landing': '',
+  [TAB_DATA_ENTRY_DASHBOARD]: 'data-entry-dashboard',
   'profile': 'profile',
 
   'projects': 'projects/project/project-list',

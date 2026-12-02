@@ -11,6 +11,7 @@ import { signOut, SESSION_EXPIRED_EVENT } from './utils/sessionRefresh';
 
 // Lazy-loaded feature modules for code splitting and instant initial page load
 const HomeView = lazy(() => import('./modules/Home/HomeView'));
+const DataEntryStatus = lazy(() => import('./modules/Home/components/DataEntryStatus'));
 const Projects = lazy(() => import('./modules/Projects/Projects'));
 const CSRProjectsView = lazy(() => import('./modules/CSRProjects/CSRProjects'));
 const GMISMOUView = lazy(() => import('./modules/GMISMOU/GMISMOU'));
@@ -219,6 +220,14 @@ export default function App() {
     setIsLoggedIn(false);
   };
 
+  const navigateToTab = useCallback((tab, subKpi) => {
+    const norm = normalizeTab(tab);
+    const slug = ROUTE_MAP[norm] !== undefined ? ROUTE_MAP[norm] : norm;
+    // E-Office cards open their own sheet: /governance/e-office/<sheet>
+    const path = slug === 'landing' || slug === '' ? '/' : `/${slug}${subKpi ? `/${subKpi}` : ''}`;
+    navigate(path);
+  }, [navigate]);
+
   // The session could not be renewed: sign out and say so on the login page, instead of
   // staying "signed in" without a token (which showed Access Restricted)
   const [loginNotice, setLoginNotice] = useState('');
@@ -294,19 +303,16 @@ export default function App() {
               />
             }
           >
-            {/* Home: welcome banner and data entry status */}
+            {/* Home: portal dashboard */}
             <Route index element={
-              <HomeView
-                onNavigate={(tab, subKpi) => {
-                  const norm = normalizeTab(tab);
-                  const slug = ROUTE_MAP[norm] !== undefined ? ROUTE_MAP[norm] : norm;
-                  // E-Office cards open their own sheet: /governance/e-office/<sheet>
-                  const path = slug === 'landing' || slug === '' ? '/' : `/${slug}${subKpi ? `/${subKpi}` : ''}`;
-                  navigate(path);
-                }} 
-              />
+              <HomeView onNavigate={navigateToTab} />
             } />
             <Route path="landing" element={<Navigate to="/" replace />} />
+
+            {/* Data Entry Dashboard */}
+            <Route path="data-entry-dashboard" element={
+              <DataEntryStatus className="pb-4" headingTag="h1" onNavigate={navigateToTab} />
+            } />
 
             {/* Profile */}
             <Route path="profile" element={<ProfileView triggerNotification={triggerNotification} />} />

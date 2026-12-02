@@ -6,6 +6,7 @@ import {
   canAccessTab,
   filterMenuByAccess,
   normalizeTab,
+  TAB_DATA_ENTRY_DASHBOARD,
   TAB_USER_MODULE_PERMISSION,
   TAB_USER_LIST,
   TAB_USER_MASTER_MANAGEMENT
@@ -150,6 +151,12 @@ export default function Tabs({ activeTab, setActiveTab }) {
   const MENU_DATA = useMemo(
     () =>
       filterMenuByAccess([
+    {
+      id: 'dataEntryDashboard',
+      label: TAB_DATA_ENTRY_DASHBOARD,
+      icon: ClipboardList,
+      directTab: TAB_DATA_ENTRY_DASHBOARD,
+    },
     {
       id: 'projects',
       label: 'Projects',
@@ -600,7 +607,7 @@ export default function Tabs({ activeTab, setActiveTab }) {
   };
 
   return (
-    <nav className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm select-none">
+    <nav aria-label="Primary" className="bg-white border-b border-slate-200 sticky top-0 z-40 shadow-sm select-none">
       
       {/* 1. Large Screens Navbar - Desktop Layout (hidden on screens below lg) */}
       <div className="hidden lg:block w-full px-4 sm:px-6 lg:px-8">
@@ -608,13 +615,15 @@ export default function Tabs({ activeTab, setActiveTab }) {
           
           {/* Home Tab Button */}
           <button
+            type="button"
+            aria-current={activeTab === 'landing' ? 'page' : undefined}
             onClick={() => setActiveTab('landing')}
-            className={`flex flex-col items-center space-y-0.5 py-1 px-1.5 text-center transition-all duration-205 cursor-pointer rounded-lg hover:bg-slate-50 min-w-16 ${
-              activeTab === 'landing' ? 'text-blue-755 font-bold' : 'text-slate-655 font-semibold hover:text-slate-900'
+            className={`flex flex-col items-center space-y-0.5 py-1 px-1.5 text-center transition-all duration-205 cursor-pointer rounded-lg hover:bg-slate-50 min-w-16 flex-shrink-0 ${
+              activeTab === 'landing' ? 'text-blue-700 font-bold bg-blue-50/80' : 'text-slate-655 font-semibold hover:text-slate-900'
             }`}
           >
-            <Home className={`h-4.5 w-4.5 transition-colors ${
-              activeTab === 'landing' ? 'text-blue-755' : 'text-slate-500'
+            <Home aria-hidden="true" className={`h-4.5 w-4.5 transition-colors ${
+              activeTab === 'landing' ? 'text-blue-700' : 'text-slate-500'
             }`} />
             <span className="text-[9px] tracking-tight uppercase select-none whitespace-nowrap">Home</span>
           </button>
@@ -638,13 +647,14 @@ export default function Tabs({ activeTab, setActiveTab }) {
                 <button
                   key={menu.id}
                   type="button"
+                  aria-current={isMainMenuActive ? 'page' : undefined}
                   onClick={() => handleItemClick(menu.directTab)}
-                  className={`flex flex-col items-center space-y-0.5 py-1 px-1.5 text-center transition-all duration-200 cursor-pointer rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 min-w-16 ${
-                    isMainMenuActive ? 'text-blue-700 dark:text-blue-300 font-bold' : 'text-slate-655 font-semibold hover:text-slate-900 dark:hover:text-white'
+                  className={`flex flex-col items-center space-y-0.5 py-1 px-1.5 text-center transition-all duration-200 cursor-pointer rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 min-w-16 flex-shrink-0 ${
+                    isMainMenuActive ? 'text-blue-700 dark:text-blue-300 font-bold bg-blue-50/80 dark:bg-blue-950/60' : 'text-slate-655 font-semibold hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
-                  <Icon className={`h-4.5 w-4.5 transition-colors ${isMainMenuActive ? 'text-blue-700 dark:text-blue-300' : 'text-slate-500 dark:text-slate-400'}`} />
-                  <span className="text-[9px] tracking-tight uppercase select-none whitespace-nowrap text-center leading-tight max-w-[72px]">
+                  <Icon aria-hidden="true" className={`h-4.5 w-4.5 transition-colors ${isMainMenuActive ? 'text-blue-700 dark:text-blue-300' : 'text-slate-500 dark:text-slate-400'}`} />
+                  <span className="text-[9px] tracking-tight uppercase select-none whitespace-nowrap text-center leading-tight">
                     {menu.label}
                   </span>
                 </button>
@@ -909,6 +919,8 @@ export default function Tabs({ activeTab, setActiveTab }) {
               
               {/* Home item */}
               <button
+                type="button"
+                aria-current={activeTab === 'landing' ? 'page' : undefined}
                 onClick={() => { setActiveTab('landing'); setIsOpen(false); }}
                 className={`w-full flex items-center space-x-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all border ${
                   activeTab === 'landing' 
@@ -916,7 +928,7 @@ export default function Tabs({ activeTab, setActiveTab }) {
                     : 'bg-white border-slate-100 text-slate-700 hover:bg-slate-50'
                 }`}
               >
-                <Home className="h-4.5 w-4.5 text-slate-400" />
+                <Home aria-hidden="true" className="h-4.5 w-4.5 text-slate-400" />
                 <span>Home</span>
               </button>
 
@@ -932,6 +944,7 @@ export default function Tabs({ activeTab, setActiveTab }) {
                     <button
                       key={menu.id}
                       type="button"
+                      aria-current={activeTab === menu.directTab ? 'page' : undefined}
                       onClick={() => { handleItemClick(menu.directTab); setIsOpen(false); }}
                       className={`w-full flex items-center space-x-2.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all border ${
                         activeTab === menu.directTab
@@ -939,7 +952,7 @@ export default function Tabs({ activeTab, setActiveTab }) {
                           : 'bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                     >
-                      <CatIcon className="h-4.5 w-4.5 text-slate-400" />
+                      <CatIcon aria-hidden="true" className="h-4.5 w-4.5 text-slate-400" />
                       <span>{menu.label}</span>
                     </button>
                   );

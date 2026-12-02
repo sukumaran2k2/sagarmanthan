@@ -1,7 +1,9 @@
 /* global describe, it, expect, jest, beforeEach */
 import { getSessionClaims, isSuperAdmin, isViewOnlyAdmin } from '../../authSession';
 import {
+  TAB_DATA_ENTRY_DASHBOARD,
   canAccessMenuItem,
+  canAccessTab,
   filterMenuByAccess,
   hasModuleAccess,
   hasModuleReadAccess,
@@ -89,5 +91,26 @@ describe('menu filtering', () => {
 
     expect(menu.map((m) => m.id)).toEqual(['capex', 'contact']);
     expect(canAccessMenuItem({ moduleCode: 'PROJECTS' })).toBe(false);
+  });
+
+  it('allows Data Entry Dashboard for non-superadmin users and hides it for superadmin', () => {
+    setClaims([], []);
+    expect(canAccessTab(TAB_DATA_ENTRY_DASHBOARD)).toBe(true);
+    expect(
+      filterMenuByAccess([
+        { id: 'dataEntryDashboard', directTab: TAB_DATA_ENTRY_DASHBOARD },
+        { id: 'contact', directTab: 'Contact Us' },
+      ]).map((m) => m.id)
+    ).toEqual(['dataEntryDashboard', 'contact']);
+
+    isSuperAdmin.mockReturnValue(true);
+    expect(canAccessTab(TAB_DATA_ENTRY_DASHBOARD)).toBe(false);
+    expect(
+      filterMenuByAccess([
+        { id: 'dataEntryDashboard', directTab: TAB_DATA_ENTRY_DASHBOARD },
+        { id: 'userList', directTab: 'User List' },
+        { id: 'contact', directTab: 'Contact Us' },
+      ]).map((m) => m.id)
+    ).toEqual(['userList', 'contact']);
   });
 });

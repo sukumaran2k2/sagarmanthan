@@ -483,6 +483,7 @@ export const TAB_TO_MODULE = (() => {
 
 export const IMPLEMENTED_TABS = new Set([
   ...PUBLIC_UI_TABS,
+  'Data Entry Dashboard',
   ...Object.values(MODULE_PAGES).flatMap((def) => def.uiTabs || []),
 ]);
 
