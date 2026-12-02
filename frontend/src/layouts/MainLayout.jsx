@@ -17,6 +17,7 @@ import {
 import { isOrganisationUser } from '../utils/authSession';
 import { signOut } from '../utils/sessionRefresh';
 import { Home } from 'lucide-react';
+import { useLanguage } from '../context/LanguageContext.jsx';
 
 export const ROUTE_MAP = {
   'landing': '',
@@ -499,6 +500,7 @@ export default function MainLayout({
 }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { t } = useLanguage();
 
   // KPI modules switch tabs with a raw history.pushState, which React Router never sees.
   // They fire 'kpi-subtab-change' afterwards; keep the live query string in state so the breadcrumb follows.
@@ -568,14 +570,17 @@ export default function MainLayout({
         {!usesOwnPageHeader(activeTab) && tabAllowed && (
           <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 sm:gap-x-2 text-slate-400 text-[10px] sm:text-xs font-semibold mb-4 sm:mb-6 mt-2 sm:mt-3 animate-fade-in select-none bg-white py-2 sm:py-2.5 px-3 sm:px-4 rounded-lg sm:rounded-xl border border-slate-200 shadow-sm w-fit max-w-full">
             <Home className="h-3.5 w-3.5 shrink-0 text-slate-500 cursor-pointer hover:text-blue-700 transition-colors" onClick={() => goToTab('landing')} />
-            {getBreadcrumbs(activeTab).slice(1).map((crumb, idx, arr) => (
-              <div key={idx} className="flex items-center gap-1.5 sm:gap-2 min-w-0">
-                <span className="text-slate-350 shrink-0">/</span>
-                <span className={`break-words ${idx === arr.length - 1 ? "text-blue-800 font-bold" : "text-slate-550"}`}>
-                  {idx === arr.length - 1 ? (getKpiSubTabCrumb(location.pathname, liveSearch) || crumb) : crumb}
-                </span>
-              </div>
-            ))}
+            {getBreadcrumbs(activeTab).slice(1).map((crumb, idx, arr) => {
+              const label = idx === arr.length - 1 ? (getKpiSubTabCrumb(location.pathname, liveSearch) || crumb) : crumb;
+              return (
+                <div key={idx} className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                  <span className="text-slate-350 shrink-0">/</span>
+                  <span className={`break-words ${idx === arr.length - 1 ? "text-blue-800 font-bold" : "text-slate-550"}`}>
+                    {t(label)}
+                  </span>
+                </div>
+              );
+            })}
           </div>
         )}
 
