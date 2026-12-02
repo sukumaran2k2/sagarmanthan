@@ -22,8 +22,7 @@
 // controllers/Dashboard/dashboard.js in the 2.0 backend), with these fixes:
 //   - a record that was never edited (updated date empty) still counts, using its created date;
 //   - Capex reads the weekly long-format tbl_capex_monthly;
-//   - KPI also counts the DGS 2.3 and CSL update tables, and leaves out what the Ministry
-//     uploads for every port (dwell time, targets, and the entry log that records them);
+//   - KPI reads the same tables as the old portal (DGS, CSL, DGLL, SCI, IMU, port KPI tables);
 //   - OVOD ignores deleted rows; Media Outreach puts Jan-Mar in the right calendar year;
 //   - E-Office cards pick the latest reported period, not the last inserted row.
 
@@ -398,20 +397,18 @@ function gemLatestMonthSql(kind) {
 const kpiTables = (tables) =>
   tables.map((t) => `SELECT MAX(${latest("created_date", "updated_date")}) AS d FROM ${t}`).join("\n UNION ALL ");
 
-// Organisation-specific KPI tables carry no organisation column; the module belongs to one organisation
+// Organisation-specific KPI tables carry no organisation column; the module belongs to one organisation.
+// Same table lists as the old portal (controllers/Dashboard/dashboard.js in the 2.0 backend).
 const KPI_TABLES_BY_ORGANISATION = {
   [KPI_BY_FINANCIAL_YEAR.DGS]: [
     "tbl_kpi_dgs_entry_exit", "tbl_kpi_dgs_entry_exit_log", "tbl_kpi_incident_prev_curr_year",
     "tbl_kpi_incident_year_wise", "tbl_kpi_incident_country_wise", "tbl_kpi_vessel_incident",
-    "tbl_vessel_survey", "mmt_mti", "mmt_mti_course", "tbl_kpi_dgs_2_3_1", "tbl_kpi_dgs_2_3_2",
-    "tbl_kpi_dgs_2_9_approved_intake_capacity", "tbl_kpi_dgs_2_9_capacity_utilisation",
+    "tbl_vessel_survey", "mmt_mti", "mmt_mti_course", "tbl_kpi_dgs_2_9_capacity_utilisation",
     "tbl_kpi_dgs_2_9_placement_record",
   ],
   [KPI_BY_FINANCIAL_YEAR.CSL]: [
-    "tbl_csl_vessels_built", "tbl_csl_ship_building_orders", "tbl_csl_ship_building_orders_update",
-    "tbl_csl_ship_delivery_performance", "tbl_csl_ship_delivery_performance_update",
-    "tbl_csl_capacity_utilization", "tbl_csl_fabrication_of_steels", "tbl_csl_fabrication_of_steels_update",
-    "tbl_csl_ships_repaired", "tbl_csl_ships_repaired_UPDATE",
+    "tbl_csl_vessels_built", "tbl_csl_ship_building_orders", "tbl_csl_ship_delivery_performance",
+    "tbl_csl_capacity_utilization", "tbl_csl_fabrication_of_steels", "tbl_csl_ships_repaired",
   ],
   [KPI_BY_FINANCIAL_YEAR.DGLL]: [
     "tbl_light_house_master", "tbl_nais_uptime", "tbl_vtms_integration",
