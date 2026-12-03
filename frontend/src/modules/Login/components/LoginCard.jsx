@@ -1,8 +1,8 @@
 import React from 'react';
 import { Eye, EyeOff } from 'lucide-react';
-import ReCAPTCHA from 'react-google-recaptcha';
 import sagarmanthanLogo from '../../../assets/sagarmanthan_logo.png';
 import { RECAPTCHA_SITE_KEY } from '../constants';
+import ResponsiveRecaptcha from './ResponsiveRecaptcha';
 
 export default function LoginCard({
   email,
@@ -13,10 +13,11 @@ export default function LoginCard({
   isSubmitting,
   dispatch,
   onSubmit,
-  onForgotPasswordClick
+  onForgotPasswordClick,
+  captchaResetKey
 }) {
   return (
-    <form onSubmit={onSubmit} className="space-y-5">
+    <form onSubmit={onSubmit} className="space-y-3 sm:space-y-5">
       {/* SAGARMANTHAN Portal Branding (Top Center) */}
       <div className="flex items-center justify-center space-x-3 pb-3 select-none border-b border-white/10 w-full">
         <img
@@ -29,7 +30,7 @@ export default function LoginCard({
             SAGARMANTHAN
           </h2>
           <span className="block text-[9px] text-cyan-300 font-mono tracking-widest uppercase mt-0.5">
-            National Database Portal
+            Ministry of Ports, Shipping and Waterways
           </span>
         </div>
       </div>
@@ -100,17 +101,15 @@ export default function LoginCard({
       </div>
 
       {/* Google reCAPTCHA Widget */}
-      <div className="w-full flex justify-center bg-white/5 p-2 rounded-lg border border-white/10 shadow-inner overflow-hidden">
-        <div className="scale-100 sm:scale-105 origin-center flex justify-center w-full py-1">
-          <ReCAPTCHA
-            sitekey={RECAPTCHA_SITE_KEY}
-            onChange={(val) => {
-              dispatch({ type: 'SET_FIELD', field: 'recaptchaToken', value: val || "" });
-              dispatch({ type: 'SET_FIELD', field: 'captchaVerified', value: !!val });
-            }}
-            theme="light"
-          />
-        </div>
+      <div className="w-full bg-white/5 p-2 rounded-lg border border-white/10 shadow-inner overflow-hidden">
+        <ResponsiveRecaptcha
+          sitekey={RECAPTCHA_SITE_KEY}
+          resetKey={captchaResetKey}
+          onChange={(val) => {
+            dispatch({ type: 'SET_FIELD', field: 'recaptchaToken', value: val || "" });
+            dispatch({ type: 'SET_FIELD', field: 'captchaVerified', value: !!val });
+          }}
+        />
       </div>
 
       {/* Error Message */}

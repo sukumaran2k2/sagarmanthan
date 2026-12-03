@@ -5,6 +5,8 @@ import path from 'path';
 import sql from 'mssql';
 import { promisify } from 'util';
 import { fileURLToPath } from 'url';
+import { scanFile } from '../../utils/clamScan.js';
+import { isWideRole } from "../../middleware/dataScope.js";
 
 const uploadDestination = './fileuploads/One_vision_one_doc';
 
@@ -110,14 +112,14 @@ async function getAllResultOVDData(req, res) {
 
         let whereCatgeoryCondition;
 
-         if (role_id == 2 || role_id == 3 || role_id == 4 || role_id == 5 || role_id === 8) {
+         if (await isWideRole(role_id)) {
             whereCatgeoryCondition = whereClause.length > 0 ? 'WHERE tbl_one_vision_doc.delete_status = 0 AND ' + whereClause.join(' AND ') : 'WHERE tbl_one_vision_doc.delete_status = 0';
         } else {
             whereCatgeoryCondition = whereClause.length > 0 ? 'WHERE tbl_one_vision_doc.goal_b1 IS NOT NULL AND tbl_one_vision_doc.imp_agency = @organisation_id AND  tbl_one_vision_doc.delete_status = 0 AND ' + whereClause.join(' AND ') : 'WHERE tbl_one_vision_doc.goal_b1 IS NOT NULL AND tbl_one_vision_doc.imp_agency = @organisation_id AND tbl_one_vision_doc.delete_status = 0';
         }
 
         let result;
-        if (role_id == 2 || role_id == 3 || role_id == 4 || role_id == 5 || role_id === 8) {
+        if (await isWideRole(role_id)) {
             result = await request.query(`
             with cte as (
             SELECT 
@@ -292,7 +294,7 @@ async function getAllResultOVDData(req, res) {
         }
 
         let rowData;
-        if (role_id == 2 || role_id == 3 || role_id == 4 || role_id == 5 || role_id === 8) {
+        if (await isWideRole(role_id)) {
             rowData = rawData.map(item => {
                 return {
                     orgHierarchy: [
@@ -375,31 +377,7 @@ async function getUpdateOVD(req, res) {
         const financeResult = await request.query(`SELECT * FROM tbl_ovod_finance WHERE tbl_ovod_finance.ovod_id = @ID;`);
         
         const progressLogResult = await request.query(`SELECT * FROM tbl_ovod_progress_log WHERE ovod_id = @ID ORDER BY id ASC;`);
-        let finalProgressLogs = progressLogResult.recordset;
-
-        if (finalProgressLogs.length === 0) {
-            const oldLogsResult = await request.query(`SELECT * FROM tbl_ovd_percentage_log WHERE ovd_id = @ID ORDER BY id ASC;`);
-            finalProgressLogs = oldLogsResult.recordset.map(log => {
-                let progressDate = "";
-                if (log.updated_date) {
-                    try {
-                        const dateObj = new Date(log.updated_date);
-                        const month = String(dateObj.getMonth() + 1).padStart(2, '0');
-                        const year = String(dateObj.getFullYear()).slice(-2);
-                        progressDate = `${month}-${year}`;
-                    } catch (e) {
-                        progressDate = "";
-                    }
-                }
-                return {
-                    id: log.id,
-                    ovod_id: log.ovd_id,
-                    physical_progress: log.completed_percentage,
-                    financial_progress: 0,
-                    progress_date: progressDate
-                };
-            });
-        }
+        const finalProgressLogs = progressLogResult.recordset;
 
         const combinedResult = {
             result: result.recordset,
@@ -1004,12 +982,12 @@ async function createOVDData(req, res) {
                 goal_a1, intervention_a2, goal_b1, intervention_b2, action_b3, action_a3,
                 category, wings, priority, vibhas, is_miv, is_makv, is_sgos, is_additional_item, is_gmis,
                 miv_chapter, makv_theme, target_date, expected_date, imp_agency, party_1, party_2,
-                Response, created_by, current_status
+                Response, created_by, current_status, created_date
             ) VALUES (
                 @goalA1, @a2Intervention, @goalB1, @interventionB2, @actionB3ID, @actionableA3ID,
                 @category, @wings, @priority, @ViBhas, @partOfMIV2030, @partOfMAKV2047, @partOfSGoS2, @partOfAddItem, @partOfGMIS,
                 @mivChapterSelect, @makvThemeSelect, @completionDate, @actualDate, @implementingAgency, @party1, @party2,
-                @Remarks, @userID, 'No Update'
+                @Remarks, @userID, 'No Update', GETDATE()
             )
         `);
 
@@ -1144,12 +1122,12 @@ async function createOVDL2Data(req, res) {
                         goal_a1, intervention_a2, goal_b1, intervention_b2, action_b3, action_a3,
                         category, wings, priority, vibhas, is_miv, is_makv, is_sgos, is_additional_item, is_gmis,
                         miv_chapter, makv_theme, target_date, expected_date, imp_agency, party_1, party_2,
-                        Response, created_by, current_status
+                        Response, created_by, current_status, created_date
                     ) VALUES (
                         @goalA1, @a2Intervention, @goalB1, @b2Id, @actionB3ID, @actionableA3ID,
                         @category, @wings, @priority, @ViBhas, @partOfMIV2030, @partOfMAKV2047, @partOfSGoS2, @partOfAddItem, @partOfGMIS,
                         @mivChapterSelect, @makvThemeSelect, @completionDate, @actualDate, @implementingAgency, @party1, @party2,
-                        @Remarks, @userID, 'No Update'
+                        @Remarks, @userID, 'No Update', GETDATE()
                     )
                 `);
 
@@ -1394,60 +1372,24 @@ async function updateOVDData(req, res) {
             
         }
 
-        if (ovodProgressLogData) {
-            const existingLogsResult = await conn.request()
+        if (Array.isArray(ovodProgressLogData)) {
+            const incomingLogs = ovodProgressLogData.filter(row => row.progressDate);
+
+            await conn.request()
                 .input("ID", ID)
-                .query(`
-                    SELECT progress_date, physical_progress, financial_progress 
-                    FROM [tbl_ovod_progress_log] 
-                    WHERE ovod_id = @ID 
-                    ORDER BY id ASC;
-                `);
-            const existingLogs = existingLogsResult.recordset;
+                .query(`DELETE FROM [tbl_ovod_progress_log] WHERE ovod_id = @ID;`);
 
-            const incomingLogs = (ovodProgressLogData || []).filter(row =>
-                row.progressDate
-            );
-
-            let hasChanges = false;
-            if (existingLogs.length !== incomingLogs.length) {
-                hasChanges = true;
-            } else {
-                for (let i = 0; i < existingLogs.length; i++) {
-                    const ext = existingLogs[i];
-                    const inc = incomingLogs[i];
-                    
-                    const extPhys = parseFloat(ext.physical_progress) || 0;
-                    const incPhys = parseFloat(inc.physicalProgress) || 0;
-                    const extFin = parseFloat(ext.financial_progress) || 0;
-                    const incFin = parseFloat(inc.financialProgress) || 0;
-                    
-                    if (ext.progress_date !== inc.progressDate || extPhys !== incPhys || extFin !== incFin) {
-                        hasChanges = true;
-                        break;
-                    }
-                }
-            }
-
-            if (hasChanges) {
+            for (const row of incomingLogs) {
                 await conn.request()
                     .input("ID", ID)
+                    .input("progressDate", row.progressDate)
+                    .input("physicalProgress", parseFloat(row.physicalProgress) || 0)
+                    .input("financialProgress", parseFloat(row.financialProgress) || 0)
                     .query(`
-                        DELETE FROM [tbl_ovod_progress_log] WHERE ovod_id = @ID;
+                        INSERT INTO [tbl_ovod_progress_log]
+                        ([ovod_id], [progress_date], [physical_progress], [financial_progress], [created_date])
+                        VALUES (@ID, @progressDate, @physicalProgress, @financialProgress, GETDATE());
                     `);
-
-                for (const row of incomingLogs) {
-                    await conn.request()
-                        .input("ID", ID)
-                        .input("progressDate", row.progressDate)
-                        .input("physicalProgress", parseFloat(row.physicalProgress) || 0)
-                        .input("financialProgress", parseFloat(row.financialProgress) || 0)
-                        .query(`
-                            INSERT INTO [tbl_ovod_progress_log] 
-                            ([ovod_id], [progress_date], [physical_progress], [financial_progress], [created_date])
-                            VALUES (@ID, @progressDate, @physicalProgress, @financialProgress, GETDATE());
-                        `);
-                }
             }
         }
 
@@ -1579,7 +1521,7 @@ async function getOvdCount(req,res){
 
         let whereCatgeoryCondition;
 
-         if (role_id == 2 || role_id == 3 || role_id == 4 || role_id == 5 || role_id === 8) {
+         if (await isWideRole(role_id)) {
             whereCatgeoryCondition = whereClause.length > 0 ? 'WHERE d.delete_status = 0 AND ' + whereClause.join(' AND ') : 'WHERE d.delete_status = 0 ';
         } else {
             whereCatgeoryCondition = whereClause.length > 0 ? 'WHERE (d.goal_b1 IS NOT NULL OR d.intervention_b2 IS NOT NULL) AND d.imp_agency = @organisation_id AND d.delete_status = 0 AND ' + whereClause.join(' AND ') : 'WHERE (d.goal_b1 IS NOT NULL OR d.intervention_b2 IS NOT NULL) AND d.imp_agency = @organisation_id AND d.delete_status = 0 ';
@@ -1587,7 +1529,7 @@ async function getOvdCount(req,res){
 
         let getQuery;
 
-        if(role_id == 2 || role_id == 3 || role_id == 4 || role_id == 5 || role_id === 8){
+        if(await isWideRole(role_id)){
             getQuery = `SELECT 
                 COUNT(DISTINCT a1.a1_code) AS goals,
                 COUNT(DISTINCT a2.a2_code) AS intervention,
@@ -1650,6 +1592,17 @@ async function ovdUploadDocument(req, res) {
         request.input("fileName", req.uniqueFileName);
         if (!req.file) {
             return res.status(400).json({ error: "No file uploaded" });
+        }
+
+        // ClamAV security scan
+        try {
+            const scanResult = await scanFile(req.file.path);
+            if (!scanResult.clean) {
+                fs.unlinkSync(req.file.path);
+                return res.status(422).json({ error: 'File rejected: malware or threat detected.', threat: scanResult.threat });
+            }
+        } catch (scanErr) {
+            console.warn('[ClamAV] Scanner unavailable, skipping scan:', scanErr.message);
         }
 
         let sqlQuery;
@@ -1841,8 +1794,19 @@ async function ovodFinanceDocument(req, res) {
             return res.status(400).json({ error: "No file uploaded" });
         }
 
+        // ClamAV security scan
+        try {
+            const scanResult = await scanFile(req.file.path);
+            if (!scanResult.clean) {
+                fs.unlinkSync(req.file.path);
+                return res.status(422).json({ error: 'File rejected: malware or threat detected.', threat: scanResult.threat });
+            }
+        } catch (scanErr) {
+            console.warn('[ClamAV] Scanner unavailable, skipping scan:', scanErr.message);
+        }
+
         let sqlQuery;
-   
+
         const checkRecord = await request.query(`
             SELECT COUNT(*) AS recordCount
             FROM tbl_ovod_finance_doc
@@ -1910,11 +1874,15 @@ async function getFinanceDocuments(req, res) {
 
 async function downloadFinanceDocument(req, res) {
     try {
-        const id = req.params.ID;
+        const id = parseInt(req.params.ID, 10);
+        if (isNaN(id)) return res.status(400).send({ message: "Invalid document ID" });
 
         const conn = await pool;
         const request = conn.request();
+        request.input("id", sql.Int, id);
         const result = await request.query(`SELECT file_name FROM tbl_ovod_finance_doc WHERE id = @id`);
+
+        if (!result.recordset.length) return res.status(404).send({ message: "Document record not found" });
 
         const fileName = result.recordset[0].file_name;
 

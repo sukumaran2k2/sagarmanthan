@@ -8,6 +8,7 @@ import mime from 'mime-types';
 import { getDataScope } from '../../middleware/dataScope.js';
 import { checkModulePermission } from '../../middleware/modulePermission.js';
 import { ORG_GROUPS } from './capexDashboard.js';
+import { scanFile } from '../../utils/clamav.js';
 
 // Ministry / master users see every organisation's CSR data; organisation users only their own.
 // Decided from the signed token only (never from URL, query or body values), as in GMIS and CAPEX.
@@ -273,6 +274,22 @@ function hasSignature(filePath) {
 }
 // Removes stored upload files, ignoring ones already gone (QC CSR-28)
 const removeUploads = (files) => (files || []).forEach((f) => fs.rmSync(f.path || path.join(uploadDestination, f), { force: true }));
+// Virus scan of the files just stored by an upload (QC CSR-BE-01). Like the other uploads in the
+// portal it fails closed: if any file is infected, or could not be scanned, all of them are
+// deleted. Returns null when every file is clean, else the { status, error } to reply with.
+async function scanUploads(files, userId) {
+    for (const file of files) {
+        const scan = await scanFile(file.path);
+        if (scan.status === 'clean') continue;
+        removeUploads(files);
+        if (scan.status === 'infected') {
+            console.warn('CSR: infected upload rejected:', file.originalname, scan.threat, '| user:', userId);
+            return { status: 422, error: 'File rejected: a virus was detected.' };
+        }
+        return { status: 503, error: 'File scanning is unavailable. Please try again later.' };
+    }
+    return null;
+}
 
 // The completion document a save may refer to: none, the project's current one, or a PDF this
 // user has just uploaded that no project uses yet (QC CSR-07). Returns { name, isNew } or { error }.
@@ -353,7 +370,6 @@ async function createCsrProjects(req, res)
     const document = await documentForSave(req.body.csrDocumentFileName, req.user.userId);
     if (document.error) return res.status(400).json({ error: document.error });
     const uniqueFileName = document.name;
-    let focusID = req.body.focusID;
     const csrExpenditureTab = req.body.expenditures || [];
     // Gallery files are attached after the save, by /update-csr-gallery-upload: stored names
     // are never taken from the request body (QC CSR-07)
@@ -389,7 +405,6 @@ async function createCsrProjects(req, res)
         request.input("physicalprogresssofar", physicalprogresssofar);
         request.input("remarksoftheproject", remarksoftheproject);
         request.input("userID", userID);
-        request.input("focusID", focusID);
         request.input("uniqueFileName", uniqueFileName);
 
 
@@ -398,13 +413,13 @@ async function createCsrProjects(req, res)
             INSERT INTO tbl_csr_projects (
                 organisation_id, csr_focus, project_name, project_received_from, impact_possible_outcome, target_beneficiaries,
                 project_value, project_status, financial_year, commenced_on, completed_on, financial_progress, physical_progress, remarks,        
-                created_by, created_date, project_completion_doc
+                created_by, created_date, updated_date, project_completion_doc
             )
             OUTPUT INSERTED.csr_project_id
             VALUES (
                 @organisationID, @csrfocus, @nameofproject, @projectReceived, @impactproject, @targetbeneficiaries,
                 @projectvalue, @projectstatus, @financialYear, @commencedon, @completedon, @finiancialprogresssofar, @physicalprogresssofar,
-                @remarksoftheproject, @userID, SYSUTCDATETIME(), @uniqueFileName
+                @remarksoftheproject, @userID, GETDATE(), GETDATE(), @uniqueFileName
             );
         `);
 
@@ -429,7 +444,7 @@ async function createCsrProjects(req, res)
         
                 let query = ` 
                     INSERT INTO tbl_csr_expenditure (csr_project_id, year, csr_expenditure_cost, created_by, created_date) 
-                    VALUES (@csrProjectId, @expenditureFinancialYear, @expenditureCost, @userID, SYSUTCDATETIME());
+                    VALUES (@csrProjectId, @expenditureFinancialYear, @expenditureCost, @userID, GETDATE());
                 `;
         
                 await expenditureRequest.query(query);
@@ -466,6 +481,8 @@ async function csrProjectDocumentUploader(req, res)
             removeUploads([req.file]);
             return res.status(400).json({ error: "The file is not a valid PDF." });
         }
+        const rejected = await scanUploads([req.file], req.user.userId);
+        if (rejected) return res.status(rejected.status).json({ error: rejected.error });
         res.status(200).json({ status: 'success', uniqueFileName: req.file.filename });
         await removeStaleUploads(req.user.userId).catch((err) => console.error('CSR: stale upload clean-up failed', err));
     } catch (err) {
@@ -546,6 +563,8 @@ const STATUS_SQL = "ISNULL(NULLIF(p.project_status, ''), 'Project yet to start')
 const LIST_SORTS = {
     organisation_name: 'o.organisation_name', financial_year: 'p.financial_year', project_name: 'p.project_name',
     project_value: 'p.project_value', project_status: STATUS_SQL, completed_on: 'p.completed_on', remarks: 'p.remarks',
+    updated_date: 'p.updated_date', commenced_on: 'p.commenced_on',
+    physical_progress: 'p.physical_progress', financial_progress: 'p.financial_progress',
 };
 const likeText = (v) => `%${String(v).replace(/[\\%_[]/g, (c) => `\\${c}`)}%`;
 
@@ -563,7 +582,6 @@ async function getCsrProjectslist(req, res)
             request.input("organisationID", scope.orgId);
             where.push('p.organisation_id = @organisationID');
         }
-        const scopeSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
         if (!scope.orgId && /^\d+$/.test(String(q.organisation || ''))) {
             request.input('fOrg', Number(q.organisation));
@@ -577,18 +595,27 @@ async function getCsrProjectslist(req, res)
             request.input('fFocus', Number(q.focus));
             where.push('p.csr_focus = @fFocus');
         }
-        if (q.category === 'completed') where.push(`${STATUS_SQL} = 'Completed'`);
-        else if (q.category === 'active') where.push(`${STATUS_SQL} <> 'Completed'`);
-        if (q.status && q.category !== 'completed') {
-            request.input('fStatus', String(q.status).slice(0, 100));
-            where.push(`${STATUS_SQL} = @fStatus`);
-        }
         const search = String(q.search || '').trim().slice(0, 200);
         if (search) {
             request.input('fSearch', likeText(search));
             where.push(`(${['p.project_name', 'o.organisation_name', 'p.project_received_from', 'p.target_beneficiaries', 'p.remarks']
                 .map((c) => `${c} LIKE @fSearch ESCAPE '\\'`).join(' OR ')})`);
         }
+        // Tab counts: each tab's number is what that tab shows when clicked. They use every filter
+        // and the search; the status filter only where it stays on switching tab (any status on
+        // All, a not-Completed status on Active, Completed on Completed), as the list's store does.
+        const countWhereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
+        const status = String(q.status || '').slice(0, 100);
+        let allMatch = '1 = 1';
+        let activeMatch = `${STATUS_SQL} <> 'Completed'`;
+        if (status) {
+            request.input('fStatus', status);
+            where.push(`${STATUS_SQL} = @fStatus`);
+            allMatch = `${STATUS_SQL} = @fStatus`;
+            if (status !== 'Completed') activeMatch += ` AND ${STATUS_SQL} = @fStatus`;
+        }
+        if (q.category === 'completed') where.push(`${STATUS_SQL} = 'Completed'`);
+        else if (q.category === 'active') where.push(`${STATUS_SQL} <> 'Completed'`);
         const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
 
         const sortColumn = LIST_SORTS[q.sort];
@@ -623,17 +650,19 @@ async function getCsrProjectslist(req, res)
             ${paged ? `
             SELECT COUNT(*) AS total FROM tbl_csr_projects p
             JOIN mmt_organisation o ON o.organisation_id = p.organisation_id ${whereSql};
-            -- Category tab counts: everything the user may see, before filters
-            SELECT COUNT(*) AS [all], ISNULL(SUM(CASE WHEN ${STATUS_SQL} = 'Completed' THEN 1 ELSE 0 END), 0) AS completed
+            -- Category tab counts (see countWhereSql above)
+            SELECT ISNULL(SUM(CASE WHEN ${allMatch} THEN 1 ELSE 0 END), 0) AS [all],
+                ISNULL(SUM(CASE WHEN ${activeMatch} THEN 1 ELSE 0 END), 0) AS active,
+                ISNULL(SUM(CASE WHEN ${STATUS_SQL} = 'Completed' THEN 1 ELSE 0 END), 0) AS completed
             FROM tbl_csr_projects p
-            JOIN mmt_organisation o ON o.organisation_id = p.organisation_id ${scopeSql};` : ''}
+            JOIN mmt_organisation o ON o.organisation_id = p.organisation_id ${countWhereSql};` : ''}
         `);
         if (!paged) return res.json(result.recordsets[0]);
         const counts = result.recordsets[2][0];
         res.json({
             rows: result.recordsets[0],
             total: result.recordsets[1][0].total,
-            counts: { all: counts.all, active: counts.all - counts.completed, completed: counts.completed },
+            counts: { all: counts.all, active: counts.active, completed: counts.completed },
         });
     } catch (err) {
         console.error('Error fetching CSR projects:', err);
@@ -754,7 +783,7 @@ async function updateCsrProjects(req, res)
                 remarks = @remarksoftheproject,
                 project_completion_doc = @uniqueFileName,
                 updated_by = @userID,
-                updated_date = SYSUTCDATETIME()
+                updated_date = GETDATE()
             
             WHERE csr_project_id = @projectID
         `);
@@ -784,7 +813,7 @@ async function updateCsrProjects(req, res)
                 IF OBJECT_ID('dbo.tbl_csr_delete_log', 'U') IS NOT NULL
                     INSERT INTO tbl_csr_delete_log (entity, record_id, csr_project_id, organisation_id, row_json, deleted_by, deleted_date)
                     SELECT 'expenditure', e.csr_expenditure_id, e.csr_project_id, p.organisation_id,
-                           (SELECT e.* FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES), @userID, SYSUTCDATETIME()
+                           (SELECT e.* FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES), @userID, GETDATE()
                     FROM tbl_csr_expenditure e
                     JOIN #gone g ON g.csr_expenditure_id = e.csr_expenditure_id
                     JOIN tbl_csr_projects p ON p.csr_project_id = e.csr_project_id;
@@ -795,18 +824,18 @@ async function updateCsrProjects(req, res)
                 IF OBJECT_ID('dbo.tbl_csr_delete_log', 'U') IS NOT NULL
                     INSERT INTO tbl_csr_delete_log (entity, record_id, csr_project_id, organisation_id, row_json, deleted_by, deleted_date)
                     SELECT 'expenditure_changed', e.csr_expenditure_id, e.csr_project_id, p.organisation_id,
-                           (SELECT e.* FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES), @userID, SYSUTCDATETIME()
+                           (SELECT e.* FOR JSON PATH, WITHOUT_ARRAY_WRAPPER, INCLUDE_NULL_VALUES), @userID, GETDATE()
                     FROM tbl_csr_expenditure e
                     JOIN #wanted w ON w.[year] = e.[year]
                     JOIN tbl_csr_projects p ON p.csr_project_id = e.csr_project_id
                     WHERE e.csr_project_id = @projectID AND ISNULL(e.csr_expenditure_cost, -1) <> w.cost;
 
-                UPDATE e SET csr_expenditure_cost = w.cost, updated_by = @userID, updated_date = SYSUTCDATETIME()
+                UPDATE e SET csr_expenditure_cost = w.cost, updated_by = @userID, updated_date = GETDATE()
                 FROM tbl_csr_expenditure e JOIN #wanted w ON w.[year] = e.[year]
                 WHERE e.csr_project_id = @projectID AND ISNULL(e.csr_expenditure_cost, -1) <> w.cost;
 
                 INSERT INTO tbl_csr_expenditure (csr_project_id, [year], csr_expenditure_cost, created_by, created_date)
-                SELECT @projectID, w.[year], w.cost, @userID, SYSUTCDATETIME()
+                SELECT @projectID, w.[year], w.cost, @userID, GETDATE()
                 FROM #wanted w
                 WHERE NOT EXISTS (SELECT 1 FROM tbl_csr_expenditure e WHERE e.csr_project_id = @projectID AND e.[year] = w.[year]);
 
@@ -821,7 +850,7 @@ async function updateCsrProjects(req, res)
                 .input('rowJson', JSON.stringify({ csr_project_id: Number(projectID), project_completion_doc: currentDocument, replaced_by: uniqueFileName }))
                 .query(`IF OBJECT_ID('dbo.tbl_csr_delete_log', 'U') IS NOT NULL
                     INSERT INTO tbl_csr_delete_log (entity, record_id, csr_project_id, organisation_id, row_json, deleted_by, deleted_date)
-                    SELECT 'completion_document', csr_project_id, csr_project_id, organisation_id, @rowJson, @userID, SYSUTCDATETIME()
+                    SELECT 'completion_document', csr_project_id, csr_project_id, organisation_id, @rowJson, @userID, GETDATE()
                     FROM tbl_csr_projects WHERE csr_project_id = @projectID`);
         }
 
@@ -914,6 +943,8 @@ async function uploadMediaGalleryFile(req,res) {
             removeUploads(req.files);
             return res.status(400).json({ error: 'A file is not a valid JPG, PNG, WebP photo or MP4 video.' });
         }
+        const rejected = await scanUploads(req.files, req.user.userId);
+        if (rejected) return res.status(rejected.status).json({ error: rejected.error });
 
         const conn = await pool;
         const transaction = new mssql.Transaction(conn);
@@ -926,12 +957,12 @@ async function uploadMediaGalleryFile(req,res) {
                     .input('documentType', file.mimetype.split('/')[0])
                     .input('userID', req.user.userId)
                     // created_by / created_date are set once sql/csr/03 has added the columns (QC CSR-11) -
-                    // until then the insert works as before. Times are saved in UTC (QC R-09).
+                    // until then the insert works as before. Times are saved in IST via GETDATE(), like the rest of the backend.
                     .query(`INSERT INTO tbl_csr_image (csr_project_id, document_name, document_type)
                         VALUES (@csrProjectId, @documentName, @documentType);
                         DECLARE @newId INT = SCOPE_IDENTITY();
                         IF COL_LENGTH('dbo.tbl_csr_image', 'created_by') IS NOT NULL
-                            EXEC sp_executesql N'UPDATE tbl_csr_image SET created_by = @u, created_date = SYSUTCDATETIME() WHERE document_id = @id',
+                            EXEC sp_executesql N'UPDATE tbl_csr_image SET created_by = @u, created_date = GETDATE() WHERE document_id = @id',
                                 N'@u INT, @id INT', @u = @userID, @id = @newId;`);
             }
             await transaction.commit();
@@ -1025,7 +1056,7 @@ async function addCsrFundDetails(req, res)
             )
             OUTPUT INSERTED.csr_fund_id
             VALUES (
-                @organisationID, @financialYear, @netProfit, @csrFundAllotedForYear, @openingBalanceCSR, @userID, SYSUTCDATETIME()
+                @organisationID, @financialYear, @netProfit, @csrFundAllotedForYear, @openingBalanceCSR, @userID, GETDATE()
             );
         `);
 
@@ -1146,7 +1177,7 @@ try {
     }
     await request.query(`
         UPDATE tbl_csr_fund  SET financial_year = @financialYear, net_profit = @netProfit, csr_fund_alloted_year = @csrFundAllotedForYear,
-            opening_balance_csr = @openingBalanceCSR, updated_by = @userID, updated_date = SYSUTCDATETIME()
+            opening_balance_csr = @openingBalanceCSR, updated_by = @userID, updated_date = GETDATE()
             WHERE csr_fund_id = @csrFundId
 
     `);
@@ -1244,11 +1275,17 @@ async function getCsrDashboard(req, res) {
         SUM(CASE WHEN project_status = 'Completed' THEN 1 ELSE 0 END) AS completed
       FROM Projects;
 
-      -- Expenditure booked in the year on the filtered projects (any project year)
-      SELECT SUM(e.csr_expenditure_cost) AS expenditure
+      -- Expenditure booked in the year on the filtered projects (any project year). As in Fund
+      -- Details and the fund summary, only years the organisation has a fund entry for count;
+      -- spending in a year with no fund entry is returned apart (CSR retest, 12-Nov-2026)
+      SELECT
+        SUM(CASE WHEN funded.organisation_id IS NOT NULL THEN e.csr_expenditure_cost ELSE 0 END) AS expenditure,
+        SUM(CASE WHEN funded.organisation_id IS NULL THEN e.csr_expenditure_cost ELSE 0 END) AS unfunded_expenditure
       FROM tbl_csr_expenditure e
       INNER JOIN tbl_csr_projects p ON p.csr_project_id = e.csr_project_id
       INNER JOIN mmt_organisation o ON o.organisation_id = p.organisation_id
+      LEFT JOIN (SELECT DISTINCT organisation_id, financial_year FROM tbl_csr_fund) funded
+        ON funded.organisation_id = p.organisation_id AND funded.financial_year = e.year
       WHERE ${inOrgs('p.organisation_id')}
         AND (@focusId = 0 OR p.csr_focus = @focusId)
         AND (@fy IS NULL OR e.year = @fy);
@@ -1377,6 +1414,7 @@ async function getCsrDashboard(req, res) {
         projects: n(kpi[0]?.projects),
         projectValue: n(kpi[0]?.project_value),
         expenditure: n(spent[0]?.expenditure),
+        unfundedExpenditure: n(spent[0]?.unfunded_expenditure),
         underImplementation: n(kpi[0]?.under_implementation),
         completed: n(kpi[0]?.completed),
       },
@@ -1394,10 +1432,17 @@ async function getCsrDashboard(req, res) {
 }
 
 
+// The organisation a ministry user picked in a report URL: a positive whole number, or null for
+// 'all', a missing value or anything else, so a value like 'abc' can't fail the query (QC CSR-BE-02)
+function orgIdParam(value) {
+    const id = Number(value);
+    return /^\d+$/.test(String(value ?? '')) && Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
 async function getCsrProjectsFocusWiseSummary(req, res) {
   try {
     const scope = csrScope(req.user);
-    let organisationId = req.params.orgId && req.params.orgId !== 'all' ? req.params.orgId : null;
+    let organisationId = orgIdParam(req.params.orgId);
 
     // organisationId is optional (NULL = all-org MOPSW view). An
     // organisation user must never get that all-org view -- force their
@@ -1406,7 +1451,7 @@ async function getCsrProjectsFocusWiseSummary(req, res) {
       return res.status(200).json([]);
     }
     if (scope.orgId) {
-      organisationId = String(scope.orgId);
+      organisationId = scope.orgId;
     }
 
     const conn = await pool;
@@ -1459,6 +1504,12 @@ async function getCsrProjectsOrgWiseSummary(req, res) {
       return res.status(200).json([]);
     }
 
+    // Optional filters: ?fy=2024-2025 (the project's financial year) and ?orgId=<id>
+    const fy = typeof req.query.fy === 'string' && req.query.fy !== 'all' ? req.query.fy.trim() : null;
+    const orgId = Number.parseInt(req.query.orgId, 10);
+    request.input("financialYear", fy || null);
+    request.input("organisationId", Number.isInteger(orgId) && orgId > 0 ? orgId : null);
+
     // Report 1.5 - Organisation-wise CSR Projects Summary.
     // One row per organisation with a total project count and the 4
     // stage-wise counts. No fund figures in this report per spec (unlike
@@ -1473,6 +1524,8 @@ async function getCsrProjectsOrgWiseSummary(req, res) {
         SUM(CASE WHEN p.project_status = 'Completed' THEN 1 ELSE 0 END) AS Completed
       FROM tbl_csr_projects p
       INNER JOIN mmt_organisation o ON p.organisation_id = o.organisation_id
+      WHERE (@financialYear IS NULL OR LTRIM(RTRIM(p.financial_year)) = @financialYear)
+        AND (@organisationId IS NULL OR p.organisation_id = @organisationId)
       GROUP BY o.organisation_name
       ORDER BY o.organisation_name;
     `;
@@ -1489,7 +1542,7 @@ async function getCsrProjectsOrgWiseSummary(req, res) {
 async function getCsrProjectsYearWiseSummary(req, res) {
   try {
     const scope = csrScope(req.user);
-    let organisationId = req.params.orgId && req.params.orgId !== 'all' ? req.params.orgId : null;
+    let organisationId = orgIdParam(req.params.orgId);
 
     // organisationId is optional (NULL = all-org MOPSW view). An
     // organisation user must never get that all-org view, even if they
@@ -1498,7 +1551,7 @@ async function getCsrProjectsYearWiseSummary(req, res) {
       return res.status(200).json([]);
     }
     if (scope.orgId) {
-      organisationId = String(scope.orgId);
+      organisationId = scope.orgId;
     }
 
     const conn = await pool;
@@ -1514,9 +1567,11 @@ async function getCsrProjectsYearWiseSummary(req, res) {
     // no projects yet, or vice versa.
     // organisationId scopes both sides when provided (used for the
     // Organisation-sheet's auto-scoped version of this same report).
+    // A project saved without a financial year is counted under "Not specified" (last row);
+    // it used to make a blank row of zeros and was missing from the total.
     const sqlQuery = `
       WITH AllYears AS (
-        SELECT DISTINCT financial_year FROM tbl_csr_projects
+        SELECT DISTINCT ISNULL(NULLIF(LTRIM(RTRIM(financial_year)), ''), 'Not specified') AS financial_year FROM tbl_csr_projects
         WHERE (@organisationId IS NULL OR organisation_id = @organisationId)
         UNION
         SELECT DISTINCT financial_year FROM tbl_csr_fund
@@ -1524,7 +1579,7 @@ async function getCsrProjectsYearWiseSummary(req, res) {
       ),
       ProjectCounts AS (
         SELECT
-          financial_year,
+          ISNULL(NULLIF(LTRIM(RTRIM(financial_year)), ''), 'Not specified') AS financial_year,
           COUNT(*) AS total_projects,
           SUM(CASE WHEN project_status = 'Approved by Board' THEN 1 ELSE 0 END) AS approved_count,
           SUM(CASE WHEN project_status = 'Project yet to start' THEN 1 ELSE 0 END) AS yet_to_start_count,
@@ -1532,7 +1587,7 @@ async function getCsrProjectsYearWiseSummary(req, res) {
           SUM(CASE WHEN project_status = 'Completed' THEN 1 ELSE 0 END) AS completed_count
         FROM tbl_csr_projects
         WHERE (@organisationId IS NULL OR organisation_id = @organisationId)
-        GROUP BY financial_year
+        GROUP BY ISNULL(NULLIF(LTRIM(RTRIM(financial_year)), ''), 'Not specified')
       ),
       FundByYear AS (
         SELECT financial_year, SUM(csr_fund_alloted_year) AS total_allotted
@@ -1551,7 +1606,7 @@ async function getCsrProjectsYearWiseSummary(req, res) {
       FROM AllYears ay
       LEFT JOIN ProjectCounts pc ON pc.financial_year = ay.financial_year
       LEFT JOIN FundByYear fby ON fby.financial_year = ay.financial_year
-      ORDER BY ay.financial_year DESC;
+      ORDER BY CASE WHEN ay.financial_year = 'Not specified' THEN 1 ELSE 0 END, ay.financial_year DESC;
     `;
 
     const { recordset } = await request.query(sqlQuery);
@@ -1566,7 +1621,7 @@ async function getCsrProjectsYearWiseSummary(req, res) {
 async function getCsrFundOrgTrendReport(req, res) {
   try {
     const scope = csrScope(req.user);
-    let organisationId = req.params.orgId && req.params.orgId !== 'all' ? req.params.orgId : null;
+    let organisationId = orgIdParam(req.params.orgId);
 
     // Report 1.3 is org-facing (matches Organisation-sheet report 1.1) --
     // an organisation user can request any org via the URL param, so we
@@ -1576,7 +1631,7 @@ async function getCsrFundOrgTrendReport(req, res) {
       return res.status(200).json([]);
     }
     if (scope.orgId) {
-      organisationId = String(scope.orgId);
+      organisationId = scope.orgId;
     }
 
     if (!organisationId) {

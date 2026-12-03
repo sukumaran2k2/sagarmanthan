@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { fetchAllTrainingData, getHRTrainingDataByID } from '../../api';
 import { ArrowLeft, ChevronDown, Building2, BookOpen, Users, IndianRupee, Filter } from 'lucide-react';
 import Table from '../../../../components/Table';
-import { getCurrentUserId } from '../../../../utils/authSession';
+import { getCurrentUserId, getSessionOrganisationId } from '../../../../utils/authSession';
+import { formatDateYYYYMMDD, formatExpenditureInLakh, getParticipantCount, isCountOnlyOrganisation , readParticipantCount} from './trainingConfig';
 import { createTableExporter } from '../../utils/exportTable';
 import ParticipantsView from './components/ParticipantsView';
 import { formatDateYYYYMMDD, formatExpenditureInLakh, getParticipantCount } from './trainingConfig';
@@ -46,7 +47,12 @@ export default function TrainingDetailView({
     .then(res => {
       if (!isMounted) return;
 
-      const rawData = Array.isArray(res.data) ? res.data : [];
+        const rawData = Array.isArray(res.data) ? res.data : [];
+        const rowsPerTraining = {};
+        rawData.forEach((r) => {
+          const id = r['Training ID'];
+          rowsPerTraining[id] = (rowsPerTraining[id] || 0) + 1;
+        });
 
       const filtered = rawData.filter(row => {
         const rowOrg = (row['Organisation Name'] || '')
@@ -79,8 +85,21 @@ export default function TrainingDetailView({
           year === 'N/A' ||
           rowYear === String(year);
 
-        return matchOrg && matchYear;
-      });
+          return matchOrg && matchYear;
+        });
+        const seen = new Set();
+        const withCounts = [];
+        filtered.forEach((row) => {
+          const id = row['Training ID'];
+          if (id != null) {
+            if (seen.has(id)) return;
+            seen.add(id);
+          }
+          withCounts.push({
+            ...row,
+            NO_OF_PARTICIPANTS: readParticipantCount(row) ?? rowsPerTraining[id] ?? 0,
+          });
+        });
 
       setTrainings(filtered);
     })

@@ -24,6 +24,7 @@ const DEFAULT_VISIBLE = {
   'Financial Year': true,
   'Total for officers level': true,
   'Total for Non-officers level': true,
+  'Date Updated': false, // Last Updated Date: offered in Visibility, unticked (as in 2.0)
   'Actions': true
 };
 
@@ -60,10 +61,9 @@ export default function ContractualEmployment({ notify }) {
   }, [navigate]);
 
   const getRowIds = (row) => ({
-  contractId: row.contract_id ?? row.contractId ?? row.ContractId ?? row.id,
-  organisationID: row.organisation_id ?? row.organisationID ?? row.organisationId ?? row.OrganisationID,
-});
-
+    contractId: row['Contract ID'] ?? row.contract_id ?? row.contractId ?? row.ContractId ?? row.id,
+    organisationID: row.organisation_id ?? row.organisationID ?? row.organisationId ?? row.OrganisationID,
+  });
   // Delete asks in a popup (as other modules), then removes the row
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
@@ -71,7 +71,6 @@ export default function ContractualEmployment({ notify }) {
 
   const confirmDelete = async () => {
     const { contractId, organisationID: rowOrgId } = getRowIds(pendingDelete || {});
-    // The record's organisation, else the signed-in user's organisation (never the user id)
     const organisationID = rowOrgId ?? getSessionOrganisationId();
     if (!contractId || !organisationID) {
       console.error('Missing ids for delete. Row was:', pendingDelete);
@@ -81,8 +80,18 @@ export default function ContractualEmployment({ notify }) {
     }
     setDeleting(true);
     try {
-      await deleteContractualData(contractId, organisationID);
-      setStaff(prev => prev.filter(r => getRowIds(r).contractId !== contractId));
+      const res = await deleteContractualData(contractId, organisationID);
+      console.log('Delete response:', res?.status, res?.data); // check this in the browser console
+
+      // The server said no: don't pretend it worked
+      if (res?.data?.success === false) {
+        notify?.(HR_TOASTS.contractualDeleteFailed(res.data?.message));
+        return;
+      }
+
+      // Reload from the database so the list shows what is really saved
+      const fresh = await fetchAllContractualData(getCurrentUserId());
+      setStaff(fresh.data || []);
       notify?.(HR_TOASTS.contractualDeleted());
       setPendingDelete(null);
     } catch (err) {
@@ -131,7 +140,11 @@ export default function ContractualEmployment({ notify }) {
       { field: 'Organisation Name', headerName: 'Organisation', minWidth: 250, pinned: 'left', cellClass: 'font-extrabold text-slate-900 text-center flex justify-center', headerClass: 'text-center' },
       { field: 'Financial Year', headerName: 'Financial Year', minWidth: 150, cellClass: 'text-center flex justify-center', headerClass: 'text-center' },
       { field: 'Total for officers level', headerName: 'Total Contractual Employees at Officer level', minWidth: 250, cellClass: 'text-center font-bold text-blue-600', headerClass: 'text-center' },
-      { field: 'Total for Non-officers level', headerName: 'Total Contractual Employees at Non Officer level', minWidth: 250, cellClass: 'text-center font-bold text-blue-600', headerClass: 'text-center' }
+      { field: 'Total for Non-officers level', headerName: 'Total Contractual Employees at Non Officer level', minWidth: 250, cellClass: 'text-center font-bold text-blue-600', headerClass: 'text-center' },
+      {
+        field: 'Date Updated', headerName: 'Last Updated Date', minWidth: 150, cellClass: 'text-center flex justify-center', headerClass: 'text-center',
+        valueFormatter: (p) => (p.value ? String(p.value).slice(0, 10) : '--'),
+      },
     ];
 
     if (!isMinistryView && (canUseInputForm || canDelete)) {
@@ -240,18 +253,18 @@ export default function ContractualEmployment({ notify }) {
     });
   }, [columnDefs, visibleCols]);
 
-  // Copy / Export: the rows on the current page, visible data columns only
-  const pageStart = (currentPage - 1) * pageSize;
+  // Copy / Export: every row matching the filters/search, visible data columns only
   const runExport = (kind) => createTableExporter({
-    loadRows: () => filteredStaff.slice(pageStart, pageStart + pageSize),
-    serialStart: pageStart,
+    loadRows: () => filteredStaff
+      .map((r) => ({ ...r, 'Date Updated': r['Date Updated'] ? String(r['Date Updated']).slice(0, 10) : '--' })),
+    serialStart: 0,
     getColumns: () => activeColumnDefs
       .filter((c) => c.field && c.field !== 'Actions')
       .map((c) => ({ field: c.field, label: c.headerName })),
     notify,
     isBusy: loading,
-    title: `Contractual Employment (Page ${currentPage})`,
-    fileName: `Contractual_Employment_Page_${currentPage}`,
+    title: 'Contractual Employment',
+    fileName: 'Contractual_Employment',
     label: 'Contractual employment',
   })[kind]();
 
@@ -278,7 +291,7 @@ export default function ContractualEmployment({ notify }) {
             <HrTotalBadge count={filteredStaff.length} />
             <HrColumnPicker
               capitalize
-              columns={Object.keys(visibleCols).map((col) => ({ key: col, label: col, visible: visibleCols[col] }))}
+              columns={Object.keys(visibleCols).map((col) => ({ key: col, label: col === 'Date Updated' ? 'Last Updated Date' : col, visible: visibleCols[col] }))}
               onToggle={toggleColumn}
             />
             <HrCopyExport onCopy={() => runExport('copy')} onExcel={() => runExport('excel')} onPdf={() => runExport('pdf')} />

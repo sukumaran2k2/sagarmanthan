@@ -1,10 +1,11 @@
 import axios from 'axios';
 import { decodeAccessToken } from '../../utils/authSession';
+import { getAccessToken } from '../../utils/tabSession';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://sagarmanthan.ntcpwc.net:8443/api';
 
 const getAuthHeaders = () => {
-  const token = localStorage.getItem('token') || localStorage.getItem('accessToken');
+  const token = getAccessToken();
   return {
     headers: {
       Authorization: token ? `Bearer ${token}` : '',
@@ -13,7 +14,7 @@ const getAuthHeaders = () => {
 };
 
 export const getUserIdFromToken = () => {
-  const token = localStorage.getItem('token') || localStorage.getItem('accessToken');
+  const token = getAccessToken();
   if (!token) return '1';
   try {
     const decoded = decodeAccessToken(token);
@@ -90,6 +91,24 @@ export const fetchOvdMinistryChartB2 = async ({
   makvThemeSelect = '0'
 } = {}) => {
   const url = `${API_BASE_URL}/OVD-ministry-b2-chart/${wingID}/${orgID}/${vision}/${priority}/${vibhasID}/${mivChapterSelect}/${makvThemeSelect}`;
+  const response = await axios.get(url, getAuthHeaders());
+  return response.data;
+};
+
+/**
+ * Organisation dashboard analytics - B level, scoped to the logged-in organisation.
+ * The backend resolves the organisation from userID (imp_agency), so no wingID/orgID is sent.
+ * Returns the same { total, categories } shape as the ministry B2 chart.
+ */
+export const fetchOvdOrganisationChart = async ({
+  vision = 0,
+  priority = 0,
+  vibhasID = 0,
+  userID = '1',
+  mivChapterSelect = '0',
+  makvThemeSelect = '0'
+} = {}) => {
+  const url = `${API_BASE_URL}/OVD-organisation-chart/${userID}/${vision}/${priority}/${vibhasID}/${mivChapterSelect}/${makvThemeSelect}`;
   const response = await axios.get(url, getAuthHeaders());
   return response.data;
 };
@@ -228,7 +247,7 @@ export const updateOvdFullItem = async (payload) => {
  */
 export const uploadOvdDocument = async (formData) => {
   const url = `${API_BASE_URL}/ovd-document`;
-  const token = localStorage.getItem('token') || localStorage.getItem('accessToken');
+  const token = getAccessToken();
   const response = await axios.post(url, formData, {
     headers: {
       Authorization: token ? `Bearer ${token}` : '',
@@ -245,5 +264,39 @@ export const fetchOvdDocuments = async (id) => {
   const url = `${API_BASE_URL}/get-intervention-documents/${id}`;
   const response = await axios.get(url, getAuthHeaders());
   return response.data;
+};
+
+/**
+ * Upload Finance Row Annexure Document
+ * POST /ovod-finance-document — keyed by ovod_id + sourceOfFund
+ */
+export const uploadOvdFinanceDocument = async (formData) => {
+  const url = `${API_BASE_URL}/ovod-finance-document`;
+  const token = getAccessToken();
+  const response = await axios.post(url, formData, {
+    headers: {
+      Authorization: token ? `Bearer ${token}` : '',
+      'Content-Type': 'multipart/form-data',
+    },
+  });
+  return response.data;
+};
+
+/**
+ * Fetch Finance Row Annexure Doc Info (returns [{id, file_name, ...}])
+ */
+export const fetchOvdFinanceDocument = async (ovdId, sourceOfFund) => {
+  const url = `${API_BASE_URL}/get-ovod-finance-documents/${ovdId}/${encodeURIComponent(sourceOfFund)}`;
+  const response = await axios.get(url, getAuthHeaders());
+  return response.data;
+};
+
+/**
+ * Download Finance Row Annexure — returns blob response
+ */
+export const downloadOvdFinanceDocument = async (docId) => {
+  const url = `${API_BASE_URL}/download-ovod-finance-document/${docId}`;
+  const response = await axios.get(url, { ...getAuthHeaders(), responseType: 'blob' });
+  return response;
 };
 

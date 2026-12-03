@@ -10,7 +10,9 @@ import ExportDropdown from '../../../../components/ExportDropdown';
 import CopyButton from '../../../../components/CopyButton';
 import ChartExportMenu from '../../../../components/ChartExportMenu';
 import { exportReportToPdf } from '../../../../utils/exportReportPdf';
+import { keepValueLabelsApart } from '../../../../utils/chartValueLabels';
 import { COMMON_TOASTS } from '../../../../utils/notify';
+import { exportGridToExcel } from '../../../../utils/exportGridReport';
 
 // Confirmed from the legacy site: only 2 of the 4 stored metrics are
 // charted (Number of Ships Managed as a column, Cost to Revenue Ratio as
@@ -139,6 +141,8 @@ export default function ShipManagementBusinessReports({ notify }) {
     legend.data.setAll(chart.series.values);
 
     chart.set('cursor', am5xy.XYCursor.new(root, { behavior: 'none', xAxis }));
+    // Numbers that would land on one another are moved apart
+    keepValueLabelsApart(root, chart);
     chart.appear(800, 100);
 
     return () => { root.dispose(); setChartRoot(null); };
@@ -160,15 +164,16 @@ export default function ShipManagementBusinessReports({ notify }) {
     let tsv = columnDefs.map((c) => c.headerName).join('\t') + '\n';
     filteredRowData.forEach((row) => { tsv += columnDefs.map((c) => row[c.field] ?? '').join('\t') + '\n'; });
     navigator.clipboard.writeText(tsv).then(
-      () => notify?.(COMMON_TOASTS.copySuccess(filteredRowData.length)),
+      () => notify?.(COMMON_TOASTS.copySuccess(filteredRowData.length, 'from the report')),
       () => notify?.(COMMON_TOASTS.copyFailed()),
     );
   };
 
   const handleExport = (type) => {
-    if (type === 'Excel' && gridRef.current?.api) {
-      gridRef.current.api.exportDataAsCsv({ fileName: 'sci_ship_management_business_report.csv' });
-      notify?.(COMMON_TOASTS.excelExported('sci_ship_management_business_report.csv'));
+    if (type === 'Excel') {
+      // Works in Chart view too: the table (and its grid) only exists in Table view
+      const file = exportGridToExcel({ title, columns: columnDefs, rows: filteredRowData, fileName: 'sci_ship_management_business_report' });
+      notify?.(COMMON_TOASTS.excelExported(file, 'The report'));
     }
     else if (type === 'PDF') {
       exportReportToPdf({
@@ -177,8 +182,8 @@ export default function ShipManagementBusinessReports({ notify }) {
         columnDefs,
         rowData: filteredRowData,
         fileName: 'sci_ship_management_business_report',
-      });
-      notify?.(COMMON_TOASTS.downloadStarted('sci_ship_management_business_report.pdf'));
+      }).then((file) => notify?.(COMMON_TOASTS.excelExported(file, 'The report')))
+        .catch((err) => { console.error('PDF export failed:', err); notify?.(COMMON_TOASTS.exportFailed()); });
     }
   };
 

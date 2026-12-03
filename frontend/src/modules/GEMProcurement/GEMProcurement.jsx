@@ -19,8 +19,8 @@ import {
   updateGemTarget,
 } from './api';
 import { useGemStore } from './store/useGemStore';
-import { GEM_TOASTS } from './toastMessages';
 import { COMMON_TOASTS, useNotifier } from '../../utils/notify';
+import { exportRowsToFile } from '../../utils/exportGridReport';
 import {
   getGemRecordId,
   getGemFinancialYear,
@@ -412,6 +412,8 @@ export default function GEMProcurementView({
     if (activeTab !== 'total') {
       allDefs.push({
         headerName: 'Last Updated Date',
+        // Hidden at first; shown when ticked in Visibility
+        initialHide: true,
         flex: 1.4,
         minWidth: 150,
         ...getWrapColumnProps('text-slate-600 font-semibold text-center'),
@@ -492,26 +494,40 @@ export default function GEMProcurementView({
     await updateGemTarget(category, payload);
   };
 
-  const handleCopyData = () => {
+  // Fetches every row matching the current filters, not just the page on screen.
+  const fetchAllGemRows = useCallback(async () => {
+    const category = listCategoryForTab(activeTab);
+    const res = await fetchGemList(category, { ...buildFilterParams(), all: true, limit: 2000 });
+    const payload = res.data || {};
+    return Array.isArray(payload.data) ? payload.data : Array.isArray(payload) ? payload : [];
+  }, [activeTab, buildFilterParams]);
+
+  const handleCopyData = async () => {
     if (!rows.length) {
       notify(COMMON_TOASTS.nothingToCopy());
       return;
     }
-    const text = rows
-      .map((r) => {
-        const category = listCategoryForTab(activeTab);
-        return [
-          r.organisation_name || '',
-          getGemFinancialYear(r),
-          getGemPotential(r, category),
-          proportionalTarget(getGemPotential(r, category), elapsedMonths),
-          r.total_procurement_through_gem || 0,
-          r.total_procurement_outside_gem || 0,
-        ].join('\t');
-      })
+    const category = listCategoryForTab(activeTab);
+    let allRows;
+    try {
+      allRows = await fetchAllGemRows();
+    } catch (err) {
+      console.error('Failed to fetch GEM rows for copy:', err);
+      notify(COMMON_TOASTS.loadFailed('GEM procurement data'));
+      return;
+    }
+    const text = allRows
+      .map((r) => [
+        r.organisation_name || '',
+        getGemFinancialYear(r),
+        getGemPotential(r, category),
+        proportionalTarget(getGemPotential(r, category), elapsedMonths),
+        r.total_procurement_through_gem || 0,
+        r.total_procurement_outside_gem || 0,
+      ].join('\t'))
       .join('\n');
     navigator.clipboard.writeText(text).then(
-      () => notify(COMMON_TOASTS.copySuccess(rows.length)),
+      () => notify(COMMON_TOASTS.copySuccess(allRows.length)),
       () => notify(COMMON_TOASTS.copyFailed()),
     );
   };
@@ -522,12 +538,9 @@ export default function GEMProcurementView({
       return;
     }
     const category = listCategoryForTab(activeTab);
-    // Export every row matching the filters, not just the page on screen.
     let allRows;
     try {
-      const res = await fetchGemList(category, { ...buildFilterParams(), all: true, limit: 2000 });
-      const payload = res.data || {};
-      allRows = Array.isArray(payload.data) ? payload.data : Array.isArray(payload) ? payload : [];
+      allRows = await fetchAllGemRows();
     } catch (err) {
       console.error('Failed to fetch GEM rows for export:', err);
       notify(COMMON_TOASTS.loadFailed('GEM procurement data'));
@@ -551,6 +564,42 @@ export default function GEMProcurementView({
     XLSX.utils.book_append_sheet(wb, ws, categoryTitle);
     XLSX.writeFile(wb, fileName);
     notify(COMMON_TOASTS.excelExported(fileName));
+  };
+
+  const handleExportPdf = async () => {
+    if (!rows.length) {
+      notify(COMMON_TOASTS.nothingToExport());
+      return;
+    }
+    const category = listCategoryForTab(activeTab);
+    let allRows;
+    try {
+      allRows = await fetchAllGemRows();
+    } catch (err) {
+      console.error('Failed to fetch GEM rows for export:', err);
+      notify(COMMON_TOASTS.loadFailed('GEM procurement data'));
+      return;
+    }
+    const sheet = allRows.map((r, idx) => ({
+      'Sl.No': idx + 1,
+      Organisation: r.organisation_name || '',
+      'Financial Year': getGemFinancialYear(r),
+      'Planned Procurement': Number(getGemPotential(r, category)).toFixed(2),
+      [`${elapsedMonths} Months Proportional Target`]: proportionalTarget(
+        getGemPotential(r, category),
+        elapsedMonths
+      ).toFixed(2),
+      'Through GEM': Number(r.total_procurement_through_gem || 0).toFixed(2),
+      'Outside GEM': Number(r.total_procurement_outside_gem || 0).toFixed(2),
+    }));
+    exportRowsToFile('pdf', {
+      title: `GEM Procurement — ${categoryTitle}`,
+      subtitle: `Financial Year: ${filterYear || 'All'}`,
+      headers: Object.keys(sheet[0] || {}),
+      rows: sheet.map((row) => Object.values(row)),
+      fileName: `GEM_${categoryTitle}_${filterYear || 'all'}`,
+      brand: '#0f417a',
+    });
   };
 
   if (!permissions.canView) {
@@ -579,7 +628,7 @@ export default function GEMProcurementView({
         onOpenAddPage={openAddPage}
         handleCopyData={handleCopyData}
         handleExportExcel={handleExportExcel}
-        handleExportPdf={() => notify(GEM_TOASTS.pdfComingSoon())}
+        handleExportPdf={handleExportPdf}
         organisations={organisations}
         filterYear={filterYear}
         setFilterYear={setFilterYear}

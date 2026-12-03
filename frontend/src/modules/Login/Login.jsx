@@ -8,6 +8,7 @@ import BackgroundRotator from "./components/BackgroundRotator";
 import LeftBranding from "./components/LeftBranding";
 import LoginCard from "./components/LoginCard";
 import ForgotCard from "./components/ForgotCard";
+import { setAccessToken } from '../../utils/tabSession';
 
 const initialState = {
   email: "",
@@ -26,7 +27,10 @@ const initialState = {
   forgotError: "",
   loginError: "",
   isSubmitting: false,
-  forgotRecaptchaToken: ""
+  forgotRecaptchaToken: "",
+  // Goes up after every failed attempt so the captcha is redrawn unticked
+  // (a reCAPTCHA answer works only once)
+  captchaResetKey: 0
 };
 
 function loginReducer(state, action) {
@@ -53,11 +57,23 @@ function loginReducer(state, action) {
     case 'SUBMIT_SUCCESS':
       return { ...state, isSubmitting: false };
     case 'SUBMIT_FAILURE':
-      return { ...state, isSubmitting: false, loginError: action.error };
+      return {
+        ...state,
+        isSubmitting: false,
+        loginError: action.error,
+        recaptchaToken: "",
+        captchaVerified: false,
+        captchaResetKey: state.captchaResetKey + 1
+      };
     case 'SEND_OTP_SUCCESS':
       return { ...state, forgotStep: 2, forgotError: "" };
     case 'SEND_OTP_FAILURE':
-      return { ...state, forgotError: action.error };
+      return {
+        ...state,
+        forgotError: action.error,
+        forgotRecaptchaToken: "",
+        captchaResetKey: state.captchaResetKey + 1
+      };
     case 'VERIFY_OTP_SUCCESS':
       return { ...state, forgotStep: 3, forgotError: "" };
     case 'VERIFY_OTP_FAILURE':
@@ -88,7 +104,8 @@ export default function LoginView({ onLogin, notice = '' }) {
     forgotError,
     loginError,
     isSubmitting,
-    forgotRecaptchaToken
+    forgotRecaptchaToken,
+    captchaResetKey
   } = state;
 
   const handleSubmit = (e) => {
@@ -121,9 +138,7 @@ export default function LoginView({ onLogin, notice = '' }) {
       .then((res) => {
         dispatch({ type: 'SUBMIT_SUCCESS' });
         if (res.data.accessToken) {
-          localStorage.setItem("accessToken", res.data.accessToken);
-          // The refresh token is only in the httpOnly cookie now; drop any old stored copy
-          localStorage.removeItem("refreshToken");
+          setAccessToken(res.data.accessToken);
           onLogin();
         } else {
           let errMsg = res.data.message || "Invalid credentials.";
@@ -234,15 +249,31 @@ export default function LoginView({ onLogin, notice = '' }) {
   };
 
   return (
-    <div className="relative min-h-screen w-full flex items-center justify-center overflow-hidden font-sans">
+    <div className="relative min-h-screen w-full flex items-center justify-center overflow-y-auto font-sans py-6 lg:py-0">
       <BackgroundRotator />
 
       {/* Main Container */}
-      <div className="relative w-full max-w-7xl mx-auto pl-1 pr-6 sm:pl-2 sm:pr-12 lg:pl-0 lg:pr-16 flex flex-col lg:flex-row items-center justify-between gap-12 z-10">
-        <LeftBranding />
+      <div className="relative w-full max-w-7xl mx-auto px-5 sm:px-10 lg:pl-0 lg:pr-16 flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-12 z-10">
+
+        {/* Mobile compact header — hidden on lg+ where LeftBranding shows */}
+        <div className="flex lg:hidden flex-col items-center text-center text-white select-none w-full mb-1">
+          <div className="flex items-center gap-2.5 mb-2">
+            <img src="/emblem.svg" alt="Emblem of India" className="h-9 w-auto object-contain brightness-0 invert" />
+            <div className="text-left leading-tight">
+              <p className="text-[9px] uppercase tracking-wider text-slate-300 font-extrabold">Government of India</p>
+              <p className="text-xs font-black text-white tracking-tight mt-0.5">Ministry of Ports, Shipping and Waterways</p>
+            </div>
+          </div>
+          <p className="text-sm font-black text-cyan-300 tracking-wide">Sagarmanthan 3.0</p>
+        </div>
+
+        {/* Left branding — only on lg+ */}
+        <div className="hidden lg:block">
+          <LeftBranding />
+        </div>
 
         {/* Floating Glassmorphism Input Card */}
-        <div className="w-full max-w-md bg-white/10 backdrop-blur-md rounded-3xl p-8 border border-white/20 shadow-2xl animate-fade-in">
+        <div className="w-full max-w-md bg-white/10 backdrop-blur-md rounded-3xl p-5 sm:p-8 border border-white/20 shadow-2xl animate-fade-in">
           {view === "forgot" ? (
             <ForgotCard
               forgotStep={forgotStep}
@@ -256,6 +287,7 @@ export default function LoginView({ onLogin, notice = '' }) {
               handleSendOtp={handleSendOtp}
               handleResetFlow={handleResetFlow}
               handleVerifyOtpAndReset={handleVerifyOtpAndReset}
+              captchaResetKey={captchaResetKey}
             />
           ) : (
             <LoginCard
@@ -268,17 +300,25 @@ export default function LoginView({ onLogin, notice = '' }) {
               dispatch={dispatch}
               onSubmit={handleSubmit}
               onForgotPasswordClick={() => dispatch({ type: 'SWITCH_VIEW', view: 'forgot' })}
+              captchaResetKey={captchaResetKey}
             />
           )}
 
           {/* Footer Host Agency Reference */}
           <div className="flex flex-col items-center justify-center text-center text-[10px] text-slate-300 font-semibold pt-4 border-t border-white/10 mt-4 select-none">
             <span className="mb-1 text-slate-400">Developed and hosted by</span>
-            <div className="flex items-center space-x-1.5">
+            <div className="flex items-center gap-3">
+              <img
+                src="/iitm-logo.png"
+                alt="IIT Madras"
+                className="h-16 w-auto object-contain"
+              />
+              <span className="h-9 w-px bg-white/20" aria-hidden="true" />
+              {/* logo-01.png carries ~half its width as empty space, so pull it back to keep the pair visually centred */}
               <img
                 src="/logo-01.png"
-                alt="Logo"
-                className="h-14 w-auto object-contain"
+                alt="NTCPWC"
+                className="h-14 w-auto object-contain -mr-14"
               />
             </div>
           </div>

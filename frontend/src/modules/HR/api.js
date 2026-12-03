@@ -237,6 +237,10 @@ export function fetchEmployeeList(roleId, orgId, depId = 'None', postId = 'None'
   return api.get(`/get-employee-list-by-organisation-dep-post/${roleId}/${orgId}/${depId}/${postId}`);
 }
 
+export function getAllEmployeeData(roleId, orgId) {
+  return api.get(`/get-hr-all-employee-data/${roleId}/${orgId}`);
+}
+
 // Vacant post codes of a post for a method of appointment (Add Employee)
 export function fetchPostCodesByPost(postId, methodOfAppointment) {
   return api.get(`/get-post-code-by-postId/${postId}/${methodOfAppointment}`);
@@ -262,25 +266,27 @@ export const fetchAbolishedPostsPage = listGet('/hr/abolished-posts');
 // orgCategory: 1 = Major Ports, 3 = Non-Major Ports.
 // deptCategory: 1 = departments grouped by cluster, 0 = without cluster.
 // The MIS reports answer { columnDefs, rowData } and 404 when there is no data.
-// period: { year, month } for a monthly snapshot
 
-export function fetchHrStaffingOverviewReport(orgCategory, period) {
-  return api.get(`/get-hr-staffing-overview-report/${orgCategory}`, { params: period ?? undefined });
+export function fetchHrStaffingOverviewReport(orgCategory) {
+  return api.get(`/get-hr-staffing-overview-report/${orgCategory}`);
 }
 
-export function fetchTotalManpowerSanctionActual(departmentId, classId, orgCategory, deptCategory, period) {
+export function fetchHrNonPortStaffingOverview(orgCategory) {
+  return api.get(`/get-hr-non-port-staffing-overview/${orgCategory}`);
+}
+
+export function fetchTotalManpowerSanctionActual(departmentId, classId, orgCategory, deptCategory) {
   return api.get(
-    `/get-hr-mis-total-manpower-actual/${departmentId}/${classId}/${orgCategory}/${deptCategory}`,
-    { params: period ?? undefined }
+    `/get-hr-mis-total-manpower-actual/${departmentId}/${classId}/${orgCategory}/${deptCategory}`
   );
 }
 
-export function fetchHrGenderWiseReport(orgCategory, period) {
-  return api.get(`/get-hr-mis-gender-wise-major-port/${orgCategory}`, { params: period ?? undefined });
+export function fetchHrGenderWiseReport(orgCategory) {
+  return api.get(`/get-hr-mis-gender-wise-major-port/${orgCategory}`);
 }
 
-export function fetchTotalManpowerClassWiseReport(orgCategory, deptCategory, period) {
-  return api.get(`/get-total-manpower-class-wise-report/${orgCategory}/${deptCategory}`, { params: period ?? undefined });
+export function fetchTotalManpowerClassWiseReport(orgCategory, deptCategory) {
+  return api.get(`/get-total-manpower-class-wise-report/${orgCategory}/${deptCategory}`);
 }
 
 export function fetchContractDetailsReport(roleId, orgId) {
@@ -300,11 +306,6 @@ export function fetchDepartmentWisePostStatusFiltered(clusterId, orgId, year, mo
   return api.get(
     `/get-department-wise-emp-count-by-org-data-filter/${clusterId}/${orgId}/${year}/${month}`
   );
-}
-
-// Months with an HR snapshot; scope 'mis' skips backfilled months
-export function fetchVacancyLogYearsAndMonths(orgId, scope) {
-  return api.get(`/get-year-and-month/${orgId}`, { params: scope ? { scope } : undefined });
 }
 
 export function fetchOrganisationsByCluster(clusterId) {
@@ -375,5 +376,22 @@ export function deleteOrganisationStructurePost(postId, reason) {
 export function addNewEmployee(payload) {
   return afterWrite(api.post('/add-new-emplyee', payload));
 }
+
+  export function checkContractualFiscalYearExist(orgorganisationID, financialYearId) {
+  return api.get(`/get-financial-year-by-organisation/${orgorganisationID}/${financialYearId}`);
+}
+
+export function deleteTrainingData(trainingID, organisationID) {
+  return api.delete(`/delete-training-data/${trainingID}/${organisationID}`);
+}
+
+export function fetchSeparatedEmployees() {
+  return api.get('/get-emp-details-by-reference-id');
+}
+
+export function getEmployeeDetailsByReferenceIdOnly(referenceID) {
+  return api.get(`/get-emp-details-by-reference-id-and-emp-name/${referenceID}`);
+}
+
 
 export default api;

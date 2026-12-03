@@ -5,6 +5,8 @@ import TablePagination from '../../../components/TablePagination';
 import DataListToolbar from '../../../components/DataListToolbar';
 import { exportDataListToPdf } from '../../../utils/exportReportPdf';
 import { COMMON_TOASTS } from '../../../utils/notify';
+import { cellText, lastUpdatedText } from '../../../utils/cellText';
+import { exportGridApiToExcel, exportRowsToFile } from '../../../utils/exportGridReport';
 
 const COLUMN_LABELS = {
   organisation_name: 'Organisation Name',
@@ -15,6 +17,7 @@ const COLUMN_LABELS = {
   operating_costs: 'Operating Costs (Head: 3051)',
   capital_expenditure: 'Capital Expenditure (Head: 5051)',
   tourism_develop_cost: 'Tourism Development Costs (included in 5051)',
+  updated_date: 'Last Updated Date',
 };
 
 const DEFAULT_VISIBLE_COLS = {
@@ -26,10 +29,12 @@ const DEFAULT_VISIBLE_COLS = {
   operating_costs: true,
   capital_expenditure: true,
   tourism_develop_cost: true,
+  updated_date: false, // offered in Visibility, unticked (as in 2.0)
 };
 
 export default function FinancialPerformanceDataList({
   rowData = [],
+  fetchAllRows,
   loading = false,
   onEdit,
   onDelete,
@@ -57,30 +62,34 @@ export default function FinancialPerformanceDataList({
   const moneyFmt = (params) => params.value != null ? `₹${Number(params.value).toLocaleString('en-IN')} Cr` : '';
   const MONEY_FIELDS = ['revenue_light_dues_collection', 'revenue_from_tourism', 'subsidies_from_govt', 'operating_costs', 'capital_expenditure', 'tourism_develop_cost'];
 
-  const handleExport = (type) => {
+  const handleExport = async (type) => {
+    const allData = fetchAllRows ? await fetchAllRows() : rowData;
     if (type === 'Copy') {
       const cols = Object.keys(visibleCols).filter((c) => visibleCols[c]);
       let tsv = ['S.No', ...cols.map((c) => COLUMN_LABELS[c])].join('\t') + '\n';
-      rowData.forEach((row, i) => {
-        const line = [i + 1, ...cols.map((c) => MONEY_FIELDS.includes(c) && row[c] != null ? `₹${Number(row[c]).toLocaleString('en-IN')} Cr` : (row[c] ?? ''))];
+      allData.forEach((row, i) => {
+        const line = [i + 1, ...cols.map((c) => MONEY_FIELDS.includes(c) && row[c] != null ? `₹${Number(row[c]).toLocaleString('en-IN')} Cr` : cellText(row[c]))];
         tsv += line.join('\t') + '\n';
       });
       navigator.clipboard.writeText(tsv).then(
-        () => notify?.(COMMON_TOASTS.copySuccess(rowData.length)),
+        () => notify?.(COMMON_TOASTS.copySuccess(allData.length)),
         () => notify?.(COMMON_TOASTS.copyFailed()),
       );
     } else if (type === 'Excel') {
-      gridRef.current?.api?.exportDataAsCsv({ fileName: 'financial_performance' });
-      notify?.(COMMON_TOASTS.excelExported('financial_performance.csv'));
+      const cols = Object.keys(visibleCols).filter((c) => visibleCols[c]);
+      const headers = ['S.No', ...cols.map((c) => COLUMN_LABELS[c])];
+      const excelRows = allData.map((row, i) => [i + 1, ...cols.map((c) => MONEY_FIELDS.includes(c) && row[c] != null ? `₹${Number(row[c]).toLocaleString('en-IN')} Cr` : cellText(row[c]))]);
+      const file = exportRowsToFile('excel', { title: 'Financial Performance Data List', headers, rows: excelRows, fileName: 'financial_performance' });
+      notify?.(COMMON_TOASTS.excelExported(file));
     } else if (type === 'PDF') {
-      exportDataListToPdf({
+      const file = exportDataListToPdf({
         title: 'Financial Performance Data List',
         columnLabels: COLUMN_LABELS,
         visibleCols,
-        rowData: rowData,
+        rowData: allData,
         fileName: 'financial_performance',
       });
-      notify?.(COMMON_TOASTS.downloadStarted('financial_performance.pdf'));
+      notify?.(COMMON_TOASTS.excelExported(file));
     }
   };
 
@@ -95,6 +104,12 @@ export default function FinancialPerformanceDataList({
     ...(visibleCols.capital_expenditure ? [{ headerName: 'Capital Expenditure (Head: 5051)', field: 'capital_expenditure', wrapText: true, autoHeight: true, flex: 1, minWidth: 190, valueFormatter: moneyFmt, cellClass: 'text-center text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold border-r border-slate-100 dark:border-slate-700' }] : []),
     ...(visibleCols.tourism_develop_cost ? [{ headerName: 'Tourism Development Costs (included in 5051)', field: 'tourism_develop_cost', wrapText: true, autoHeight: true, flex: 1, minWidth: 210, valueFormatter: moneyFmt, cellClass: 'text-center text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold border-r border-slate-100 dark:border-slate-700' }] : []),
 
+    ...(visibleCols.updated_date ? [{
+      headerName: 'Last Updated Date', field: 'updated_date', minWidth: 140,
+      cellClass: 'text-center text-slate-600 dark:text-slate-300 flex items-center justify-center border-r border-slate-100 dark:border-slate-700',
+      valueFormatter: (params) => lastUpdatedText(params.value),
+      useValueFormatterForExport: true,
+    }] : []),
     ...(canEdit || canRemove ? [{
       headerName: 'Actions', field: 'financial_id', pinned: 'right', minWidth: canEdit && canRemove ? 110 : 70,
       cellClass: 'text-center flex items-center justify-center gap-1',

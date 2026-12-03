@@ -322,6 +322,33 @@ async function editUserProfileData(req, res) {
 }
 
 
+// Tells the user their account was deactivated. The account is already deactivated, so a
+// failed email is logged and does not fail the request.
+async function sendDeactivationEmail(email) {
+    try {
+        await supportMailer().sendMail({
+            from: "sagarmanthansupport@ntcpwc.iitm.ac.in",
+            to: email,
+            subject: "Sagarmanthan Portal – User Account Deactivated",
+            html: `<strong>Dear User</strong>,
+                <br><br>
+                This is to inform you that your <strong>Sagarmanthan Portal</strong> user account (${email}) has been deactivated, and you will no longer be able to log in.
+                <br><br>
+                If you believe this has been done in error, or you need access again, please contact your organisation's Senior Officer or the support team at support@ntcpwc.iitm.ac.in.
+                <br><br>
+                Warm regards,
+                <br><br>
+                <strong>Sagarmanthan Portal Team</strong><br>
+                <strong>Ministry of Ports, Shipping and Waterways</strong><br>
+                <strong>Government of India</strong>
+            `,
+        });
+        console.log("Account deactivation email sent");
+    } catch (emailError) {
+        console.error("Error sending account deactivation email:", emailError);
+    }
+}
+
 async function toggleUserStatusData(req, res) {
     const userID = req.body.userID;
     const userStatus = req.body.userStatus;
@@ -335,9 +362,18 @@ async function toggleUserStatusData(req, res) {
     request.input("loginUser", loginUser);
 
     try {
+        // Status before the change, so the email goes out only when an active account is deactivated
+        const result = await request.query(`
+            DECLARE @before TABLE (status INT, email NVARCHAR(255));
+            UPDATE tbl_user SET status = @userStatus, updated_on = GETDATE(), updated_by = @loginUser
+            OUTPUT DELETED.status, DELETED.email INTO @before
+            WHERE user_id = @userID;
+            SELECT status, email FROM @before;`);
 
-        const result = await request.query(`UPDATE tbl_user SET status = @userStatus, updated_on = GETDATE(), updated_by = @loginUser
-            WHERE user_id = @userID`);
+        const before = result.recordset?.[0];
+        if (before && Number(before.status) === 1 && Number(userStatus) === 0 && before.email) {
+            await sendDeactivationEmail(before.email);
+        }
 
         res.sendStatus(200);
     }

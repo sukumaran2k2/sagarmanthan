@@ -4,20 +4,24 @@ import path from 'path';
 import fs from 'fs';
 import cors from "cors";
 import cookieParser from 'cookie-parser';
-import bodyParser from 'body-parser';
 import cron from 'node-cron';
 import { sendEmail } from './src/controllers/Dashboard/emailService.js';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import {generalMailAlertForHR,pendingMailAlertForHR,resetAlertDate,checkLastUpdateOfEntryInHR,checkOrganisationsLastDataUpload,PendingMailOrgOrganisations} from './src/controllers/sendNotification.js';
-import { scheduleHrMonthlySnapshot } from './src/jobs/hrMonthlySnapshot.js';
+
+// Express 4 does not catch an error thrown inside an async route handler; without this, one such
+// error (e.g. a report called with a value it does not expect) stopped the whole server.
+// The error is logged and the server keeps running.
+process.on('unhandledRejection', (reason) => {
+  console.error('Unhandled error in a request handler:', reason);
+});
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const app = express();
 
-// Enable CORS as the first middleware.
 // Credentials: true is required so the browser sends the httpOnly refreshToken cookie.
 // ALLOWED_ORIGIN must not be "*" when credentials are enabled.
 const ALLOWED_ORIGIN = process.env.FRONTEND_URL || 'http://localhost:5173';
@@ -30,10 +34,10 @@ const corsOptions = {
 };
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
-app.use(cookieParser());
 
 app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true, parameterLimit: 50000 }));
+app.use(cookieParser());
 
 // cron.schedule('0 9 * * *', async () => {
 //   const today = new Date();
@@ -80,21 +84,12 @@ cron.schedule('0 1 * * *', async () => {
   }
 });
 
-// HR monthly snapshot (10th, 23:00 IST)
-scheduleHrMonthlySnapshot();
-
 
 app.get("/", (req, res) => {
   res.status(200).json({ status: "ok", message: "Sagarmanthan API is running" });
 });
 
 app.use(router);
-
-const port = process.env.PORT || 3000;
-app.listen(port, () => console.log(`Sagarmanthan Backend started successfully on port ${port}`));
-
-// chatbot email
-app.use(bodyParser.json());
 
 app.post('/send-email', async (req, res) => {
     const { to, subject, text, cc } = req.body;
@@ -108,6 +103,9 @@ app.post('/send-email', async (req, res) => {
         res.status(500).send('Failed to send email');
     }
 });
+
+const port = process.env.PORT || 3000;
+app.listen(port, () => console.log(`Sagarmanthan Backend started successfully on port ${port}`));
 
 const mainProjectDir = path.join(__dirname, 'fileuploads', 'Project_Documents', 'project_images', 'mainProject');
 const subProjectDir = path.join(__dirname, 'fileuploads', 'Project_Documents', 'project_images', 'subProject');

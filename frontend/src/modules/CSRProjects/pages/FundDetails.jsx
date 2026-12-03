@@ -9,16 +9,16 @@ import FundForm from '../components/FundForm';
 import { fetchCsrFundList } from '../api';
 import { FINANCIAL_YEARS } from '../utils/constants';
 import { exportCsrList } from '../utils/listExport';
-import { formatCrore } from '../utils/amounts';
+import { formatCrore, formatLakh } from '../utils/amounts';
 import { useCsrStore, DEFAULT_FUND_COLS } from '../store/useCsrStore';
 import { COMMON_TOASTS } from '../../../utils/notify';
 
 const AMOUNT_COLUMNS = [
-  { key: 'net_profit', label: 'Net Profit (₹ Cr)' },
-  { key: 'csr_fund_alloted_year', label: 'CSR Allotted (₹ Cr)' },
-  { key: 'opening_balance_csr', label: 'Opening Balance (₹ Cr)' },
-  { key: 'project_expenditure', label: 'Expenditure (₹ Cr)' },
-  { key: 'csr_fund_balance', label: 'Fund Balance (₹ Cr)' },
+  { key: 'net_profit', label: 'Net Profit (₹ Lakh)' },
+  { key: 'csr_fund_alloted_year', label: 'CSR Allotted (₹ Lakh)' },
+  { key: 'opening_balance_csr', label: 'Opening Balance (₹ Lakh)' },
+  { key: 'project_expenditure', label: 'Expenditure (₹ Lakh)' },
+  { key: 'csr_fund_balance', label: 'Fund Balance (₹ Lakh)' },
 ];
 const AMOUNT_COLOURS = {
   csr_fund_alloted_year: 'font-extrabold text-[#0f417a] dark:text-blue-400',
@@ -130,6 +130,7 @@ export default function FundDetails({ notify, permissions }) {
     ...(!isOrgUser ? [{ key: 'org', label: 'Organisation' }] : []),
     { key: 'financial_year', label: 'Financial Year' },
     ...AMOUNT_COLUMNS,
+    { key: 'updated_date', label: 'Last Updated Date' },
     ...(canEdit ? [{ key: 'actions', label: 'Actions' }] : []),
   ], [isOrgUser, canEdit]);
 
@@ -149,8 +150,12 @@ export default function FundDetails({ notify, permissions }) {
       ...AMOUNT_COLUMNS.map((c) => ({
         headerName: c.label, field: c.key, minWidth: 140, flex: 1.3, hide: !show(c.key), ...centered,
         cellClass: `text-center flex items-center justify-center ${AMOUNT_COLOURS[c.key] || 'font-semibold'}`,
-        valueFormatter: (p) => formatCrore(p.value),
+        valueFormatter: (p) => formatLakh(p.value),
       })),
+      {
+        headerName: 'Last Updated Date', field: 'updated_date', minWidth: 130, flex: 1.1, hide: !show('updated_date'), ...centered,
+        valueFormatter: (p) => (p.value ? String(p.value).slice(0, 10) : '-'),
+      },
       {
         headerName: 'Actions', width: 90, minWidth: 80, flex: 0.8, pinned: 'right', hide: !show('actions'), sortable: false, ...centered,
         cellRenderer: (p) => p.data && (
@@ -174,7 +179,8 @@ export default function FundDetails({ notify, permissions }) {
         ...c,
         value: c.key === 'org' ? (f) => f.organisation_name
           : c.key === 'financial_year' ? (f) => f.financial_year
-            : (f) => formatCrore(f[c.key]),
+            : c.key === 'updated_date' ? (f) => (f.updated_date ? String(f.updated_date).slice(0, 10) : '-')
+              : (f) => formatLakh(f[c.key]),
       })),
     rows: filteredFunds,
     fileName: 'CSR_Fund_Details',
@@ -378,7 +384,7 @@ export default function FundDetails({ notify, permissions }) {
                 <h3 className="text-sm font-black uppercase tracking-wider font-display">
                   {formState.fund ? 'Update CSR Fund Allocation' : 'Register CSR Fund Details'}
                 </h3>
-                <p className="text-[10px] text-blue-200 font-semibold mt-0.5">Amounts in ₹ Cr</p>
+                <p className="text-[10px] text-blue-200 font-semibold mt-0.5">Amounts in ₹ Lakh</p>
               </div>
               <button aria-label="Close" type="button" onClick={() => setFormState(null)} className="text-white/80 hover:text-white p-1 rounded-lg hover:bg-white/10 transition cursor-pointer">
                 <X className="h-4 w-4" />

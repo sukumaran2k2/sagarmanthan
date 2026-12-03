@@ -4,8 +4,9 @@ import Table from '../../../../components/Table';
 import TablePagination from '../../../../components/TablePagination';
 import DataListToolbar from '../../../../components/DataListToolbar';
 import { exportDataListToPdf } from '../../../../utils/exportReportPdf';
-import { exportDataListToCsv } from '../../../../utils/exportDataListCsv';
+import { exportDataListToExcel } from '../../../../utils/exportDataListCsv';
 import { COMMON_TOASTS } from '../../../../utils/notify';
+import { cellText, lastUpdatedText } from '../../../../utils/cellText';
 
 const COLUMN_LABELS = {
   financial_year: 'Financial Year',
@@ -13,6 +14,7 @@ const COLUMN_LABELS = {
   total_management_cost: 'Total Management Cost (Rs. in Crores)',
   revenue_from_managing_ships: 'Revenue from Managing Ships (Rs. in Crores)',
   cost_to_revenue_ratio: 'Cost to Revenue Ratio (%)',
+  updated_date: 'Last Updated Date',
 };
 
 const DEFAULT_VISIBLE_COLS = {
@@ -21,6 +23,7 @@ const DEFAULT_VISIBLE_COLS = {
   total_management_cost: true,
   revenue_from_managing_ships: true,
   cost_to_revenue_ratio: true,
+  updated_date: false, // offered in Visibility, unticked (as in 2.0)
 };
 
 export default function ShipManagementBusinessDataList({
@@ -72,7 +75,7 @@ export default function ShipManagementBusinessDataList({
       const cols = Object.keys(visibleCols).filter((c) => visibleCols[c]);
       let tsv = ['S.No', ...cols.map((c) => COLUMN_LABELS[c])].join('\t') + '\n';
       filteredData.forEach((row, i) => {
-        const line = [i + 1, ...cols.map((c) => row[c] ?? '')];
+        const line = [i + 1, ...cols.map((c) => cellText(row[c]))];
         tsv += line.join('\t') + '\n';
       });
       navigator.clipboard.writeText(tsv).then(
@@ -81,28 +84,34 @@ export default function ShipManagementBusinessDataList({
       );
     } else if (type === 'Excel') {
       // Every filtered row, not just the page on show
-      exportDataListToCsv({ columnLabels: COLUMN_LABELS, visibleCols, rowData: filteredData, fileName: 'sci_ship_management_business' });
-      notify?.(COMMON_TOASTS.excelExported('sci_ship_management_business.csv'));
+      const file = exportDataListToExcel({ columnLabels: COLUMN_LABELS, visibleCols, rowData: filteredData, fileName: 'sci_ship_management_business', title: 'SCI Ship Management Business Data List' });
+      notify?.(COMMON_TOASTS.excelExported(file));
     } else if (type === 'PDF') {
-      exportDataListToPdf({
+      const file = exportDataListToPdf({
         title: 'SCI Ship Management Business Data List',
         columnLabels: COLUMN_LABELS,
         visibleCols,
         rowData: filteredData,
         fileName: 'sci_ship_management_business',
       });
-      notify?.(COMMON_TOASTS.downloadStarted('sci_ship_management_business.pdf'));
+      notify?.(COMMON_TOASTS.excelExported(file));
     }
   };
 
   const colDefs = useMemo(() => [
-    { headerName: 'S.No', pinned: 'left', valueGetter: (params) => params.node.rowIndex + 1 + (page - 1) * pageSize, width: 70, cellClass: 'text-center font-bold text-slate-500 dark:text-slate-400 flex items-center justify-center border-r border-slate-100 dark:border-slate-700' },
+    { headerName: 'S.No', pinned: 'left', valueGetter: (params) => params.node.rowIndex + 1 + (page - 1) * pageSize, width: 90, minWidth: 90, cellClass: 'text-center font-bold text-slate-500 dark:text-slate-400 flex items-center justify-center border-r border-slate-100 dark:border-slate-700' },
     ...(visibleCols.financial_year ? [{ headerName: 'Financial Year', field: 'financial_year', flex: 1, minWidth: 140, cellClass: 'text-center font-bold text-[#0f417a] dark:text-blue-400 flex items-center justify-center border-r border-slate-100 dark:border-slate-700' }] : []),
     ...(visibleCols.no_of_ships_managed_by_sci ? [{ headerName: 'Number of Ships Managed by SCI', field: 'no_of_ships_managed_by_sci', flex: 1.3, minWidth: 220, cellClass: 'text-center text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold border-r border-slate-100 dark:border-slate-700' }] : []),
     ...(visibleCols.total_management_cost ? [{ headerName: 'Total Management Cost (Rs. in Crores)', field: 'total_management_cost', flex: 1.3, minWidth: 230, cellClass: 'text-center text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold border-r border-slate-100 dark:border-slate-700' }] : []),
     ...(visibleCols.revenue_from_managing_ships ? [{ headerName: 'Revenue from Managing Ships (Rs. in Crores)', field: 'revenue_from_managing_ships', flex: 1.4, minWidth: 250, cellClass: 'text-center text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold border-r border-slate-100 dark:border-slate-700' }] : []),
     ...(visibleCols.cost_to_revenue_ratio ? [{ headerName: 'Cost to Revenue Ratio (%)', field: 'cost_to_revenue_ratio', flex: 1.1, minWidth: 190, cellClass: 'text-center text-slate-700 dark:text-slate-200 flex items-center justify-center font-semibold border-r border-slate-100 dark:border-slate-700', valueFormatter: (p) => p.value != null ? `${p.value}%` : '' }] : []),
 
+    ...(visibleCols.updated_date ? [{
+      headerName: 'Last Updated Date', field: 'updated_date', minWidth: 140,
+      cellClass: 'text-center text-slate-600 dark:text-slate-300 flex items-center justify-center border-r border-slate-100 dark:border-slate-700',
+      valueFormatter: (params) => lastUpdatedText(params.value),
+      useValueFormatterForExport: true,
+    }] : []),
     ...(canEdit || canRemove ? [{
       headerName: 'Actions', field: 'sci_ship_management_id', pinned: 'right', width: canEdit && canRemove ? 90 : 60,
       cellClass: 'text-center flex items-center justify-center gap-1',

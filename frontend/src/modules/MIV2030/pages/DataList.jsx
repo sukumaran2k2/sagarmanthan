@@ -9,12 +9,27 @@ import ExportDropdown from '../../../components/ExportDropdown';
 import CopyButton from '../../../components/CopyButton';
 import MIVDetailView from '../components/MIVDetailView';
 import { fetchMIVData, fetchOrganisations } from '../api';
+import { getCurrentUserId } from '../../../utils/authSession';
+import { exportRowsToFile, exportGridApiToExcel } from '../../../utils/exportGridReport';
+import { CATEGORY_OPTIONS } from '../categories';
+
+// Column chooser labels for the columns brought over from the 2.0 list
+const MIV_EXTRA_LABELS = {
+  fundingSource: 'Source of Funding',
+  actualDate: 'Expected / Actual Date of Completion',
+  projectDetail: 'Sub Activity / Sub Project Details',
+  outcomes: 'Output / Outcome',
+  targetDate: 'Target Date of Completion (MIV 2030)',
+  statusOn: 'Status as on 1st April 2023',
+  startDate: 'Start Date of Initiative',
+};
 
 const STATUS_COLORS = {
   'Under Implementation': '#0284c7',
   'Completed': '#10b981',
   'Yet to be Started': '#f59e0b',
   'Dropped': '#ef4444',
+  'Not Applicable': '#94a3b8',
 };
 
 export default function MIVDataList({
@@ -28,7 +43,7 @@ export default function MIVDataList({
   const [pageSize, setPageSize] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-  const [counts, setCounts] = useState({ all: 0, ui: 0, completed: 0, yetToStart: 0, dropped: 0 });
+  const [counts, setCounts] = useState({ all: 0, ui: 0, completed: 0, yetToStart: 0, dropped: 0, notApplicable: 0 });
 
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -63,7 +78,17 @@ export default function MIVDataList({
     progress: true,
     status: true,
     updatedDate: true,
+    // 2.0 columns 3.0 lacked: the two 2.0 showed are ticked, the rest offered unticked
+    fundingSource: true,
+    actualDate: true,
+    projectDetail: false,
+    outcomes: false,
+    targetDate: false,
+    statusOn: false,
+    startDate: false,
   });
+
+  const userId = getCurrentUserId() || 1;
 
   // Debounce search input
   useEffect(() => {
@@ -108,9 +133,11 @@ export default function MIVDataList({
 
   // Fetch paginated initiatives from server
   const fetchData = useCallback(async () => {
+    if (!userId) return;
     setLoading(true);
     try {
       const res = await fetchMIVData({
+        userId,
         page: currentPage,
         limit: pageSize,
         search: debouncedSearch,
@@ -150,12 +177,45 @@ export default function MIVDataList({
     fetchData();
   }, [fetchData]);
 
+  // Fetch EVERY row matching the current filters (ignores on-screen pagination).
+  // Used only by the Excel and PDF exports. Loops page by page so it still
+  // works if the backend caps the `limit` value.
+  const fetchAllForExport = async () => {
+    const all = [];
+    let page = 1;
+    let pages = 1;
+
+    do {
+      const res = await fetchMIVData({
+        userId,
+        page,
+        limit: 500,
+        search: debouncedSearch,
+        organisation: selectedOrg,
+        category: selectedCategory,
+        status: activeStatusTab === 'all' ? '' : activeStatusTab
+      });
+
+      const payload = res.data;
+
+      if (payload && payload.data && payload.pagination) {
+        const batch = payload.data || [];
+        all.push(...batch);
+        pages = payload.pagination.totalPages || 1;
+        if (batch.length === 0) break;
+      } else {
+        // API returned a plain array (no pagination) -> it is already everything
+        all.push(...(Array.isArray(payload) ? payload : []));
+        break;
+      }
+
+      page += 1;
+    } while (page <= pages);
+
+    return all.map((item, idx) => ({ ...item, sNo: idx + 1 }));
+  };
+
   // Categories list
-  const CATEGORIES = [
-    'General', 'Infrastructure', 'Digital / IT', 'Policy & Regulatory',
-    'Green & Sustainability', 'Port Modernization', 'Operations & Logistics',
-    'Capacity Expansion', 'Maritime Security', 'Coastal Shipping'
-  ];
 
   // Format date helper
   const formatDate = (val) => {
@@ -290,6 +350,80 @@ export default function MIVDataList({
       valueFormatter: (params) => formatDate(params.value || params.data.actual_date || params.data.completion_date),
     },
     {
+      headerName: 'Source of Funding',
+      field: 'source_of_funding',
+      minWidth: 200,
+      wrapText: true,
+      autoHeight: true,
+      cellClass: 'text-slate-600 dark:text-slate-400 text-xs text-center',
+      headerClass: 'text-center',
+      hide: !visibleCols.fundingSource,
+      valueFormatter: (params) => params.value || '-',
+    },
+    {
+      headerName: 'Expected / Actual Date of Completion',
+      field: 'actual_date',
+      minWidth: 140,
+            cellClass: 'text-slate-600 dark:text-slate-400 text-xs text-center',
+      headerClass: 'text-center',
+      hide: !visibleCols.actualDate,
+      valueFormatter: (params) => formatDate(params.value),
+      useValueFormatterForExport: true,
+    },
+    {
+      headerName: 'Sub Activity / Sub Project Details',
+      field: 'project_detail',
+      minWidth: 200,
+      wrapText: true,
+      autoHeight: true,
+      cellClass: 'text-slate-600 dark:text-slate-400 text-xs text-center',
+      headerClass: 'text-center',
+      hide: !visibleCols.projectDetail,
+      valueFormatter: (params) => params.value || '-',
+    },
+    {
+      headerName: 'Output / Outcome',
+      field: 'outcomes',
+      minWidth: 200,
+      wrapText: true,
+      autoHeight: true,
+      cellClass: 'text-slate-600 dark:text-slate-400 text-xs text-center',
+      headerClass: 'text-center',
+      hide: !visibleCols.outcomes,
+      valueFormatter: (params) => params.value || '-',
+    },
+    {
+      headerName: 'Target Date of Completion (MIV 2030)',
+      field: 'completion_date',
+      minWidth: 140,
+            cellClass: 'text-slate-600 dark:text-slate-400 text-xs text-center',
+      headerClass: 'text-center',
+      hide: !visibleCols.targetDate,
+      valueFormatter: (params) => formatDate(params.value),
+      useValueFormatterForExport: true,
+    },
+    {
+      headerName: 'Status as on 1st April 2023',
+      field: 'status_on',
+      minWidth: 200,
+      wrapText: true,
+      autoHeight: true,
+      cellClass: 'text-slate-600 dark:text-slate-400 text-xs text-center',
+      headerClass: 'text-center',
+      hide: !visibleCols.statusOn,
+      valueFormatter: (params) => params.value || '-',
+    },
+    {
+      headerName: 'Start Date of Initiative',
+      field: 'start_date',
+      minWidth: 140,
+            cellClass: 'text-slate-600 dark:text-slate-400 text-xs text-center',
+      headerClass: 'text-center',
+      hide: !visibleCols.startDate,
+      valueFormatter: (params) => formatDate(params.value),
+      useValueFormatterForExport: true,
+    },
+    {
       headerName: 'Action',
       minWidth: 110,
       pinned: 'right',
@@ -323,138 +457,176 @@ export default function MIVDataList({
       { name: 'Under Implementation', count: counts.ui, fill: STATUS_COLORS['Under Implementation'] },
       { name: 'Yet to be Started', count: counts.yetToStart, fill: STATUS_COLORS['Yet to be Started'] },
       { name: 'Dropped', count: counts.dropped, fill: STATUS_COLORS['Dropped'] },
+      { name: 'Not Applicable', count: counts.notApplicable, fill: STATUS_COLORS['Not Applicable'] },
     ];
   }, [counts]);
 
-  const handleExport = (type) => {
+  const handleExport = async (type) => {
+    // Columns included in Excel / PDF exports (visible columns, without the Action column)
+    const exportCols = columnDefs.filter(col => col.headerName && col.headerName !== 'Action' && !col.hide);
+    const getCell = (col, row) => {
+      const raw = row[col.field];
+      return typeof col.valueFormatter === 'function'
+        ? col.valueFormatter({ value: raw, data: row })
+        : (raw ?? '');
+    };
+
     if (type === 'Copy') {
-      if (gridApi) {
-        let tsv = '';
-        const headers = [];
-        columnDefs.forEach(col => {
-          if (col.headerName && col.headerName !== 'Action') {
-            headers.push(col.headerName);
-          }
+      const fallbackCopy = (text) => {
+        try {
+          const textArea = document.createElement('textarea');
+          textArea.value = text;
+          textArea.style.position = 'fixed';
+          textArea.style.top = '-9999px';
+          textArea.style.left = '-9999px';
+          document.body.appendChild(textArea);
+          textArea.focus();
+          textArea.select();
+          const success = document.execCommand('copy');
+          document.body.removeChild(textArea);
+          if (success) return Promise.resolve();
+          return Promise.reject(new Error('execCommand failed'));
+        } catch (err) {
+          return Promise.reject(err);
+        }
+      };
+
+      const copyText = (text) => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
+        }
+        return fallbackCopy(text);
+      };
+
+      try {
+        // Copy ALL records (not only the current page), matching Excel/PDF export
+        const allRows = await fetchAllForExport();
+        if (!allRows.length) {
+          if (triggerNotification) triggerNotification('No data available to copy.', 'warning');
+          return;
+        }
+
+        let tsv = exportCols.map(col => col.headerName).join('\t') + '\n';
+        allRows.forEach((row) => {
+          tsv += exportCols.map(col => getCell(col, row)).join('\t') + '\n';
         });
-        tsv += headers.join('\t') + '\n';
-        
-        data.forEach((row, rowIndex) => {
-          const line = [];
-          columnDefs.forEach(col => {
-            if (col.headerName && col.headerName !== 'Action') {
-              const val = row[col.field] !== undefined ? row[col.field] : '';
-              line.push(val);
-            }
-          });
-          tsv += line.join('\t') + '\n';
-        });
 
-        const copyText = (text) => {
-          if (navigator.clipboard && navigator.clipboard.writeText) {
-            return navigator.clipboard.writeText(text).catch(() => fallbackCopy(text));
-          }
-          return fallbackCopy(text);
-        };
-
-        const fallbackCopy = (text) => {
-          try {
-            const textArea = document.createElement('textarea');
-            textArea.value = text;
-            textArea.style.position = 'fixed';
-            textArea.style.top = '-9999px';
-            textArea.style.left = '-9999px';
-            document.body.appendChild(textArea);
-            textArea.focus();
-            textArea.select();
-            const success = document.execCommand('copy');
-            document.body.removeChild(textArea);
-            if (success) return Promise.resolve();
-            return Promise.reject(new Error('execCommand failed'));
-          } catch (err) {
-            return Promise.reject(err);
-          }
-        };
-
-        copyText(tsv)
-          .then(() => {
-            if (triggerNotification) triggerNotification('Current page data copied to clipboard!', 'success');
-          })
-          .catch((err) => {
-            console.error('Clipboard copy error:', err);
-            if (triggerNotification) triggerNotification('Failed to copy table data.', 'error');
-          });
-      } else {
-        if (triggerNotification) triggerNotification('No data available to copy.', 'warning');
+        await copyText(tsv);
+        if (triggerNotification) triggerNotification(`Copied ${allRows.length} records to clipboard!`, 'success');
+      } catch (err) {
+        console.error('Clipboard copy error:', err);
+        if (triggerNotification) triggerNotification('Failed to copy table data.', 'error');
       }
     } else if (type === 'Excel') {
-      if (gridApi) {
-        gridApi.exportDataAsCsv({
-          fileName: `MIV_2030_Initiatives_Page_${currentPage}.csv`
-        });
+      try {
         if (triggerNotification) {
-          triggerNotification(`Exported to CSV successfully!`);
+          triggerNotification('Preparing Excel file with all records...');
         }
-      } else {
-        alert("Grid is not ready for export yet.");
+
+        // Get ALL records (not only the current page)
+        const allRows = await fetchAllForExport();
+
+        if (!allRows.length) {
+          if (triggerNotification) triggerNotification('No data available to export.', 'warning');
+          return;
+        }
+
+        const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const csv = [
+          exportCols.map(col => esc(col.headerName)).join(','),
+          ...allRows.map(row => exportCols.map(col => esc(getCell(col, row))).join(','))
+        ].join('\n');
+
+        // \uFEFF keeps the ₹ symbol and other special characters correct in Excel
+        const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'MIV_2030_Initiatives_All.csv';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        if (triggerNotification) {
+          triggerNotification(`Exported ${allRows.length} records to CSV successfully!`);
+        }
+      } catch (err) {
+        console.error('Excel export error:', err);
+        if (triggerNotification) triggerNotification('Failed to export Excel.', 'error');
       }
     } else if (type === 'PDF') {
-      if (triggerNotification) {
-        triggerNotification(`Preparing PDF document...`);
-      }
-
+      // Open the window FIRST (before any await), otherwise the browser blocks it as a popup
       const printWindow = window.open('', '_blank');
-      const title = 'Maritime India Vision 2030 - Initiatives';
+      if (!printWindow) {
+        if (triggerNotification) triggerNotification('Popup blocked. Please allow popups and try again.', 'error');
+        return;
+      }
+      printWindow.document.write('<p style="font-family:sans-serif;padding:20px">Preparing PDF with all records...</p>');
 
-      let headersHtml = '';
-      columnDefs.forEach(col => {
-        if (col.headerName && col.headerName !== 'Action') {
-          headersHtml += `<th style="border: 1px solid #cbd5e1; padding: 10px; text-align: left; background-color: #f8fafc; font-size: 11px; font-weight: bold; text-transform: uppercase;">${col.headerName}</th>`;
+      try {
+        if (triggerNotification) {
+          triggerNotification(`Preparing PDF document with all records...`);
         }
-      });
 
-      let rowsHtml = '';
-      data.forEach((row, rowIndex) => {
-        rowsHtml += '<tr>';
-        columnDefs.forEach(col => {
-          if (col.headerName && col.headerName !== 'Action') {
-            const val = row[col.field] !== undefined ? row[col.field] : '';
-            rowsHtml += `<td style="border: 1px solid #e2e8f0; padding: 8px; font-size: 11px;">${val}</td>`;
-          }
+        // Get ALL records (not only the current page)
+        const allRows = await fetchAllForExport();
+        const title = 'Maritime India Vision 2030 - Initiatives';
+        const safe = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+        let headersHtml = '';
+        exportCols.forEach(col => {
+          headersHtml += `<th style="border: 1px solid #cbd5e1; padding: 10px; text-align: left; background-color: #f8fafc; font-size: 11px; font-weight: bold; text-transform: uppercase;">${safe(col.headerName)}</th>`;
         });
-        rowsHtml += '</tr>';
-      });
 
-      printWindow.document.write(`
-        <html>
-          <head>
-            <title>${title}</title>
-            <style>
-              body { font-family: system-ui, -apple-system, sans-serif; color: #1e293b; padding: 20px; }
-              h1 { font-size: 18px; margin-bottom: 5px; color: #0f417a; }
-              table { width: 100%; border-collapse: collapse; margin-top: 15px; }
-            </style>
-          </head>
-          <body>
-            <h1>${title}</h1>
-            <p style="font-size: 11px; color: #64748b; margin-top: 0; margin-bottom: 20px;">Generated on: ${new Date().toLocaleDateString()}</p>
-            <table>
-              <thead>
-                <tr>${headersHtml}</tr>
-              </thead>
-              <tbody>
-                ${rowsHtml}
-              </tbody>
-            </table>
-            <script>
-              window.onload = function() {
-                window.print();
-                window.close();
-              };
-            </script>
-          </body>
-        </html>
-      `);
-      printWindow.document.close();
+        let rowsHtml = '';
+        allRows.forEach((row) => {
+          rowsHtml += '<tr>';
+          exportCols.forEach(col => {
+            rowsHtml += `<td style="border: 1px solid #e2e8f0; padding: 8px; font-size: 11px;">${safe(getCell(col, row))}</td>`;
+          });
+          rowsHtml += '</tr>';
+        });
+
+        printWindow.document.open();
+        printWindow.document.write(`
+          <html>
+            <head>
+              <title>${title}</title>
+              <style>
+                body { font-family: system-ui, -apple-system, sans-serif; color: #1e293b; padding: 20px; }
+                h1 { font-size: 18px; margin-bottom: 5px; color: #0f417a; }
+                table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+                thead { display: table-header-group; }
+                tr { page-break-inside: avoid; }
+              </style>
+            </head>
+            <body>
+              <h1>${title}</h1>
+              <p style="font-size: 11px; color: #64748b; margin-top: 0; margin-bottom: 20px;">Generated on: ${new Date().toLocaleDateString()} | Total records: ${allRows.length}</p>
+              <table>
+                <thead>
+                  <tr>${headersHtml}</tr>
+                </thead>
+                <tbody>
+                  ${rowsHtml}
+                </tbody>
+              </table>
+              <script>
+                window.onload = function() {
+                  window.print();
+                  window.close();
+                };
+              </script>
+            </body>
+          </html>
+        `);
+        printWindow.document.close();
+      } catch (err) {
+        console.error('PDF export error:', err);
+        printWindow.close();
+        if (triggerNotification) triggerNotification('Failed to export PDF.', 'error');
+      }
     }
   };
 
@@ -530,6 +702,17 @@ export default function MIVDataList({
             }`}
           >
             DROPPED ({counts.dropped})
+          </button>
+
+          <button
+            onClick={() => handleStatusTabChange('not_applicable')}
+            className={`px-4 py-2.5 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer whitespace-nowrap ${
+              activeStatusTab === 'not_applicable'
+                ? 'border-[#0f417a] text-[#0f417a] bg-blue-100/70 dark:bg-blue-900/30 dark:text-blue-400 dark:border-blue-400 rounded-t-lg'
+                : 'border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
+            }`}
+          >
+            NOT APPLICABLE ({counts.notApplicable ?? 0})
           </button>
         </div>
       </div>
@@ -683,7 +866,8 @@ export default function MIVDataList({
                          col === 'category' ? 'Category' :
                          col === 'progress' ? 'Progress' :
                          col === 'status' ? 'Status' :
-                         col === 'updatedDate' ? 'Updated Date' : col}
+                         col === 'updatedDate' ? 'Updated Date' :
+                         (MIV_EXTRA_LABELS[col] || col)}
                       </span>
                     </label>
                   ))}
@@ -762,8 +946,8 @@ export default function MIVDataList({
                   className="w-full px-3 py-2 text-xs font-semibold bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none text-slate-800 dark:text-slate-200 cursor-pointer capitalize"
                 >
                   <option value="">All Categories</option>
-                  {CATEGORIES.map((cat, i) => (
-                    <option key={i} value={cat}>{cat}</option>
+                  {CATEGORY_OPTIONS.map((cat) => (
+                    <option key={cat.value} value={cat.value}>{cat.label}</option>
                   ))}
                 </select>
               </div>

@@ -1,4 +1,5 @@
-import { RefreshCw } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronDown, RefreshCw } from 'lucide-react';
 import TableExportMenu from '../../../../components/TableExportMenu';
 import { CARD_THEME, cellText, tableExport } from './dashboardTheme';
 
@@ -71,15 +72,33 @@ export function FilterSelect({ label, value, onChange, options, disabled = false
 }
 
 // Card with the gradient header; actions sit on the right of the header.
-export function Section({ title, actions, note, children, className = '' }) {
+// collapsible: clicking the title shows / hides the body (open on first load).
+export function Section({ title, actions, note, children, className = '', collapsible = false }) {
+  const [open, setOpen] = useState(true);
   return (
     <div className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden flex flex-col ${className}`}>
       <div className="bg-gradient-to-r from-[#1e1b4b] to-[#6366f1] px-5 py-3 flex items-center justify-between gap-3 flex-shrink-0">
-        <h3 className="text-xs font-black text-white uppercase tracking-wider">{title}</h3>
+        {collapsible ? (
+          <button
+            type="button"
+            onClick={() => setOpen((v) => !v)}
+            aria-expanded={open}
+            className="flex items-center gap-2 text-left cursor-pointer"
+          >
+            <ChevronDown className={`h-4 w-4 text-white transition-transform ${open ? '' : '-rotate-90'}`} />
+            <h3 className="text-xs font-black text-white uppercase tracking-wider">{title}</h3>
+          </button>
+        ) : (
+          <h3 className="text-xs font-black text-white uppercase tracking-wider">{title}</h3>
+        )}
         {actions ? <div className="flex items-center gap-1 flex-shrink-0">{actions}</div> : null}
       </div>
-      <div className="p-4 flex-1 min-h-0 flex flex-col">{children}</div>
-      {note ? <p className="text-[9px] text-slate-600 dark:text-slate-400 px-5 pb-2">{note}</p> : null}
+      {open ? (
+        <>
+          <div className="p-4 flex-1 min-h-0 flex flex-col">{children}</div>
+          {note ? <p className="text-[9px] text-slate-600 dark:text-slate-400 px-5 pb-2">{note}</p> : null}
+        </>
+      ) : null}
     </div>
   );
 }
@@ -220,11 +239,12 @@ export function DataTable({ columns, rows, totals, rowKey = 'key', maxHeight = 4
 }
 
 // Table section with its export menu in the header.
-export function TableSection({ title, columns, rows, totals, fileName, note, maxHeight, rowKey, actions }) {
+export function TableSection({ title, columns, rows, totals, fileName, note, maxHeight, rowKey, actions, collapsible }) {
   return (
     <Section
       title={title}
       note={note}
+      collapsible={collapsible}
       actions={(
         <>
           {actions}

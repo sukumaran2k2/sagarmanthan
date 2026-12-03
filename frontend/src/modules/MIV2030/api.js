@@ -1,48 +1,8 @@
-import axios from 'axios';
-import { refreshAccessToken } from '../../utils/sessionRefresh';
+import { API_BASE, createApiClient } from '../../api';
 
-export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+export { API_BASE };
 
-const api = axios.create({ baseURL: API_BASE });
-
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('accessToken');
-  if (token) {
-    config.headers = config.headers || {};
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
-
-let refreshPromise = null;
-
-// A new access token comes from the shared session refresh (cookie-based)
-
-api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const original = error.config;
-    if (error.response?.status !== 401 || !original || original._retry) {
-      return Promise.reject(error);
-    }
-    original._retry = true;
-    try {
-      if (!refreshPromise) {
-        refreshPromise = refreshAccessToken().finally(() => {
-          refreshPromise = null;
-        });
-      }
-      const token = await refreshPromise;
-      original.headers = original.headers || {};
-      original.headers.Authorization = `Bearer ${token}`;
-      return api(original);
-    } catch {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      return Promise.reject(error);
-    }
-  }
-);
+const api = createApiClient();
 
 // MIV Initiatives CRUD
 export function fetchMIVData(params = {}) {
@@ -50,7 +10,7 @@ export function fetchMIVData(params = {}) {
 }
 
 export function fetchMIVById(id) {
-  return api.get(`/miv-datas/${id}`);
+  return api.get(`/miv-data/${id}`);
 }
 
 export function createMIVData(payload) {
@@ -72,6 +32,12 @@ export function fetchMIVDashboard(params = {}) {
   return api.get('/get-miv-dashboard', { params });
 }
 
+// The dashboard: themes, statuses, organisations and overdue initiatives in one call
+// (params: themeId, organisationId; organisation users always get their own organisation)
+export function fetchMivDashboardSummary(params = {}) {
+  return api.get('/miv-dashboard', { params });
+}
+
 export function fetchMIVActivityStatusWise(params = {}) {
   return api.get('/get-miv-activity-status-wise', { params });
 }
@@ -85,8 +51,8 @@ export function fetchMIVCategoryCountWise(params = {}) {
 }
 
 // MIV Meetings
-export function fetchMIVMeetingsData() {
-  return api.get('/miv-meetingsdata');
+export function fetchMIVMeetingsData(userId) {
+  return api.get(`/miv-meetingsdata/${userId}`);
 }
 
 export function fetchMeetingLogsByOrg(orgId) {
@@ -120,18 +86,6 @@ export function fetchOrganisations() {
   return api.get('/mmt-dropdown/mmt_organisation');
 }
 
-export function fetchMIVDetailedReport(payload) {
-  return api.post('/mivdetailed-report/', payload);
-}
-
-export function fetchThemeValues() {
-  return api.get('/get-mmt-Theme-Values/');
-}
-
-export function fetchThemeWiseMIVDetailedReport(payload) {
-  return api.post('/mivdetailed-report/', payload);
-}
-
 // Report 1.1
 // Organisation-wise Performance Ranking
 export function getMIVOrgWisePerformanceReport(userId) {
@@ -162,6 +116,11 @@ export function getSummaryReportOverdueInitiatives(userId) {
 // Detailed - Delayed / Overdue Initiatives
 export function detailedReportDelayedOverdueInitiatives(userId) {
   return api.get(`/detailed-report-delayed-overdue-initiatives/${userId}`);
+}
+
+
+export function downloadMOMFile(id) {
+  return `/meeting/download/${id}`;
 }
 
 export default api;

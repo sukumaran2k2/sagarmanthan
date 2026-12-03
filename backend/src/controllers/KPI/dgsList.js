@@ -1,139 +1,120 @@
 import { pool } from "../../db.js";
-import path from 'path';
-import fs from 'fs';
-
+import sql from 'mssql';
 
 async function createDgsKpi2_1_1Data(req, res) {
-    const year = req.body.year;
-    const month = req.body.month;
-    const shipAndTonnageTab = JSON.parse(req.body.shipAndTonnageTab);
-
-    const conn = await pool;
-    console.log(year, shipAndTonnageTab)
     try {
+        const year = Number(req.body.year);
+        const month = Number(req.body.month);
 
-        for (let p = 0; p < shipAndTonnageTab.length; p++) {
-        const type = shipAndTonnageTab[p].type
-        let additionApplicationReceived = Number(shipAndTonnageTab[p].additionApplicationReceived) || 0;
-        let additionRegisteredShips = Number(shipAndTonnageTab[p].additionRegisteredShips) || 0;
-        let additionApplicationPending = Number(shipAndTonnageTab[p].additionApplicationPending) || 0;
-        let additionTotalTonnage = Number(shipAndTonnageTab[p].additionTotalTonnage) || 0;
+        if (!Number.isInteger(year) || !Number.isInteger(month) || month < 1 || month > 12) {
+            return res.status(400).json({ message: "Valid year and month are required" });
+        }
 
-        let deletionApplicationReceived = Number(shipAndTonnageTab[p].deletionApplicationReceived) || 0;
-        let deletionRegisteredShips = Number(shipAndTonnageTab[p].deletionRegisteredShips) || 0;
-        let deletionApplicationPending = Number(shipAndTonnageTab[p].deletionApplicationPending) || 0;
-        let deletionTotalTonnage = Number(shipAndTonnageTab[p].deletionTotalTonnage) || 0;
+        let shipAndTonnageTab = req.body.shipAndTonnageTab;
 
-        // let networthRegisteredShips = Number(shipAndTonnageTab[p].networthRegisteredShips) || 0;
-        // let networthTotalTonnage = Number(shipAndTonnageTab[p].networthTotalTonnage) || 0;
+        if (typeof shipAndTonnageTab === "string") {
+            shipAndTonnageTab = JSON.parse(shipAndTonnageTab);
+        }
 
-        // let cumulativeRegisteredShips = Number(shipAndTonnageTab[p].cumulativeRegisteredShips) || 0;
-        // let cumulativeTotalTonnage = Number(shipAndTonnageTab[p].cumulativeTotalTonnage) || 0;
+        if (!Array.isArray(shipAndTonnageTab) || shipAndTonnageTab.length === 0) {
+            return res.status(400).json({ message: "Invalid ship and tonnage data" });
+        }
 
-            // console.log(type, 'type')
-            // console.log(additionRegisteredShips, 'additionRegisteredShips')
+        const conn = await pool;
+
+        for (const row of shipAndTonnageTab) {
+            const type = String(row.type || "").trim();
+
+            if (!type) {
+                return res.status(400).json({ message: "Ship type is required" });
+            }
+
+            const additionApplicationReceived = Number(row.additionApplicationReceived) || 0;
+            const additionRegisteredShips = Number(row.additionRegisteredShips) || 0;
+            const additionApplicationPending = Number(row.additionApplicationPending) || 0;
+            const additionTotalTonnage = Number(row.additionTotalTonnage) || 0;
+
+            const deletionApplicationReceived = Number(row.deletionApplicationReceived) || 0;
+            const deletionRegisteredShips = Number(row.deletionRegisteredShips) || 0;
+            const deletionApplicationPending = Number(row.deletionApplicationPending) || 0;
+            const deletionTotalTonnage = Number(row.deletionTotalTonnage) || 0;
 
             const request = conn.request();
-            request.input("year", year);
-            request.input("month", month);
 
-            request.input("type", type);
+            request.input("year", sql.Int, year);
+            request.input("month", sql.Int, month);
+            request.input("type", sql.NVarChar(255), type);
 
-            request.input("additionApplicationReceived", additionApplicationReceived);
-            request.input("additionRegisteredShips", additionRegisteredShips);
-            request.input("additionApplicationPending", additionApplicationPending);
-            request.input("additionTotalTonnage", additionTotalTonnage);
-            request.input("deletionApplicationReceived", deletionApplicationReceived);
-            request.input("deletionRegisteredShips", deletionRegisteredShips);
-            request.input("deletionApplicationPending", deletionApplicationPending);
-            request.input("deletionTotalTonnage", deletionTotalTonnage);
-            // request.input("networthRegisteredShips", networthRegisteredShips);
-            // request.input("networthTotalTonnage", networthTotalTonnage);
-            // request.input("cumulativeRegisteredShips", cumulativeRegisteredShips);
-            // request.input("cumulativeTotalTonnage", cumulativeTotalTonnage);
+            request.input("additionApplicationReceived", sql.Int, additionApplicationReceived);
+            request.input("additionRegisteredShips", sql.Int, additionRegisteredShips);
+            request.input("additionApplicationPending", sql.Int, additionApplicationPending);
+            request.input("additionTotalTonnage", sql.Int, additionTotalTonnage);
 
+            request.input("deletionApplicationReceived", sql.Int, deletionApplicationReceived);
+            request.input("deletionRegisteredShips", sql.Int, deletionRegisteredShips);
+            request.input("deletionApplicationPending", sql.Int, deletionApplicationPending);
+            request.input("deletionTotalTonnage", sql.Int, deletionTotalTonnage);
 
-            const query = ` IF NOT EXISTS (SELECT tbl_kpi_dgs_2_1.flagging_ship_2_1_id FROM tbl_kpi_dgs_2_1 
-                WHERE year = @year and month =  @month and tbl_kpi_dgs_2_1.type = @type)
-
+            const query = `
+                IF NOT EXISTS (
+                    SELECT 1
+                    FROM tbl_kpi_dgs_2_1
+                    WHERE year = @year AND month = @month AND type = @type
+                )
                 BEGIN
-                    INSERT INTO tbl_kpi_dgs_2_1 (year, month, type, 
-                    addition_application_received, addition_registered_ship, addition_pending_application, addition_total_tonnage,
-                    deletion_application_received, deletion_registered_ship, deletion_pending_application, deletion_total_tonnage) 
-                    VALUES (@year, @month, @type, @additionApplicationReceived, @additionRegisteredShips, @additionApplicationPending,
-                    @additionTotalTonnage, @deletionApplicationReceived, @deletionRegisteredShips, @deletionApplicationPending,
-                    @deletionTotalTonnage)
-                End
-
-            ELSE
+                    INSERT INTO tbl_kpi_dgs_2_1 (
+                        year, month, type,
+                        addition_application_received,
+                        addition_registered_ship,
+                        addition_pending_application,
+                        addition_total_tonnage,
+                        deletion_application_received,
+                        deletion_registered_ship,
+                        deletion_pending_application,
+                        deletion_total_tonnage
+                    )
+                    VALUES (
+                        @year, @month, @type,
+                        @additionApplicationReceived,
+                        @additionRegisteredShips,
+                        @additionApplicationPending,
+                        @additionTotalTonnage,
+                        @deletionApplicationReceived,
+                        @deletionRegisteredShips,
+                        @deletionApplicationPending,
+                        @deletionTotalTonnage
+                    );
+                END
+                ELSE
                 BEGIN
                     UPDATE tbl_kpi_dgs_2_1
-                        SET addition_application_received = @additionApplicationReceived,
-                            addition_registered_ship = @additionRegisteredShips,
-                            addition_pending_application = @additionApplicationPending,
-                            addition_total_tonnage = @additionTotalTonnage,
-                            deletion_application_received = @deletionApplicationReceived,
-                            deletion_registered_ship = @deletionRegisteredShips,
-                            deletion_pending_application = @deletionApplicationPending,
-                            deletion_total_tonnage = @deletionTotalTonnage
-                          
-                        WHERE year = @year AND month = @month AND type = @type;
-                END `;
+                    SET
+                        addition_application_received = @additionApplicationReceived,
+                        addition_registered_ship = @additionRegisteredShips,
+                        addition_pending_application = @additionApplicationPending,
+                        addition_total_tonnage = @additionTotalTonnage,
+                        deletion_application_received = @deletionApplicationReceived,
+                        deletion_registered_ship = @deletionRegisteredShips,
+                        deletion_pending_application = @deletionApplicationPending,
+                        deletion_total_tonnage = @deletionTotalTonnage
+                    WHERE year = @year AND month = @month AND type = @type;
+                END
+            `;
 
-                const result = await request.query(query);
+            await request.query(query);
         }
-        res.sendStatus(201);
+
+        return res.status(201).json({ message: "Flagging - Ships & Tonnage saved successfully" });
+
+    } catch (err) {
+        console.error("Error saving K-2.1.1:", err);
+        return res.status(500).json({ message: "Error saving Flagging - Ships & Tonnage" });
     }
-    catch (err) {
-        console.log(err);
-        return res.sendStatus(500);
-    }
-};
-
-// DECLARE @year INT = @inputYear;
-//                 DECLARE @month INT = @inputMonth;
-
-//                 DECLARE @numericMonth INT = @month;
-//                 DECLARE @numericYear INT = @year;
-
-//                 DECLARE @fyStartYear INT;
-//                 DECLARE @fyEndYear INT;
-//                 DECLARE @yearEntered INT;
-
-//                 IF @numericMonth >= 4 AND @numericMonth <= 12
-//                 BEGIN
-//                     SET @fyStartYear = @numericYear;
-//                     SET @fyEndYear = @numericYear + 1;
-//                     SET @yearEntered = @numericYear;
-//                 END
-//                 ELSE
-//                 BEGIN
-//                     SET @fyStartYear = @numericYear - 1;
-//                     SET @fyEndYear = @numericYear;
-//                     SET @yearEntered = @numericYear + 1;
-//                 END
-
-//                 -- Final result query
-//                 SELECT 
-//                     type,
-//                     SUM(addition_registered_ship - deletion_registered_ship) AS cummulativeRegisteredShips,
-//                     SUM(addition_total_tonnage - deletion_total_tonnage) AS cummulativeTonnage
-//                 FROM tbl_kpi_dgs_2_1
-//                 WHERE 
-//                 (
-//                     (@numericMonth >= 4 AND month >= 4 AND month < @numericMonth AND year = @fyStartYear)
-//                     OR
-//                     (@numericMonth < 4 AND (
-//                         (month >= 4 AND year = @fyStartYear) OR
-//                         (month < @numericMonth AND year = @fyEndYear)
-//                     ))
-//                 )
-//                 GROUP BY type;
+}
 
 async function getPreviousCumulativeData(req, res) {
     const year = req.params.year;
     const month = req.params.month;
-    console.log(year)
     if (!year || !month) {
         return res.status(400).json({ message: "Year and month are required" });
     }
@@ -184,7 +165,6 @@ async function getPreviousCumulativeData(req, res) {
  
                 `)
                 const result = await request.query(query);
-                console.log("END", result, result.recordset);
 
         const data = {};
         for (let row of result.recordset) {
@@ -203,44 +183,8 @@ async function getPreviousCumulativeData(req, res) {
 
 async function getKpi2_1_List(req, res) {
     const conn = await pool;
-    // const userID = req.params.userID;
 
     try {
-        // const userResult = await conn.query(` SELECT role_id FROM tbl_user WHERE user_id = ${userID} `);
-        // const { role_id } = userResult.recordset[0];
-
-    //     SELECT 
-    //     [year],
-    //     [month],
-
-    //     -- Sum of Addition of Ships & Tonnage
-    //     SUM([addition_application_received]) AS addition_application_received,
-    //     SUM([addition_registered_ship]) AS addition_registered_ship,
-    //     (SUM([addition_application_received]) - SUM([addition_registered_ship])) AS addition_pending_application,
-
-    //     SUM([addition_total_tonnage]) AS addition_total_tonnage,
-
-    //     -- Sum of Deletion of Ships & Tonnage
-    //     SUM([deletion_application_received]) AS deletion_application_received,
-    //     SUM([deletion_registered_ship]) AS deletion_registered_ship,
-    //     (SUM([deletion_application_received]) - SUM([deletion_registered_ship])) AS deletion_pending_application,
-    //     SUM([deletion_total_tonnage]) AS deletion_total_tonnage,
-
-    //     -- Net Worth Calculated Dynamically
-    //     (SUM([addition_registered_ship]) - SUM([deletion_registered_ship])) AS networth_registered_ship,
-    //     (SUM([addition_total_tonnage]) - SUM([deletion_total_tonnage])) AS networth_total_tonnage,
-
-    //     -- Sum of Cumulative Active Ships & Tonnage
-    //     SUM([cumulative_registered_ship]) AS cumulative_registered_ship,
-    //     SUM([cumulative_total_tonnage]) AS cumulative_total_tonnage
-
-    // FROM 
-    //     [sagarmanthan_revamp].[dbo].[tbl_kpi_dgs_2_1]
-    // GROUP BY 
-    //     [year], [month]
-    // ORDER BY 
-    //     [year] DESC, [month] DESC;
-
         const result = await conn.query(` WITH MonthlyData AS (
             SELECT 
                 [year],
@@ -297,10 +241,9 @@ async function getKpi2_1_List(req, res) {
         ;`);
 
         res.json(result.recordset);
-        // }
-
+     
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -314,145 +257,79 @@ async function getUpdateMmd_2_1Data(req, res) {
     const request = conn.request();
     request.input("year", year);
     request.input("month", month);
-    // SELECT * FROM tbl_kpi_dgs_2_1 
-    // WHERE year = @year AND month = @month;
-
-
-
-    // DECLARE @selectedYear INT = CAST(@year AS INT);
-    // DECLARE @selectedMonth INT = CAST(@month AS INT);
-
-    // -- Main data for selected year and month
-    // WITH CurrentMonthData AS (
-    //     SELECT
-    //         flagging_ship_2_1_id,
-    //         year,
-    //         month,
-    //         type,
-    //         addition_application_received,
-    //         addition_registered_ship,
-    //         (addition_application_received - addition_registered_ship) AS addition_pending_application,
-    //         addition_total_tonnage,
-
-    //         deletion_application_received,
-    //         deletion_registered_ship,
-    //         (deletion_application_received - deletion_registered_ship) AS deletion_pending_application,
-    //         deletion_total_tonnage,
-
-    //         (addition_registered_ship - deletion_registered_ship) AS networth_registered_ship,
-    //         (addition_total_tonnage - deletion_total_tonnage) AS networth_total_tonnage
-    //     FROM tbl_kpi_dgs_2_1
-    //     WHERE year = @selectedYear AND month = @selectedMonth
-    // ),
-
-    // -- Cumulative data up to previous month
-    // CumulativeData AS (
-    //     SELECT 
-    //         type,
-    //         SUM(addition_registered_ship - deletion_registered_ship) AS cumulative_registered_ship,
-    //         SUM(addition_total_tonnage - deletion_total_tonnage) AS cumulative_total_tonnage
-    //     FROM tbl_kpi_dgs_2_1
-    //     WHERE 
-    //     (year < @selectedYear OR (year = @selectedYear AND month = @selectedMonth))
-    //     -- (year < @selectedYear OR (year = @selectedYear AND month < @selectedMonth))
-    //     GROUP BY type
-    // )
-
-    // -- Join current and cumulative
-    // SELECT 
-    //     c.flagging_ship_2_1_id,
-    //     c.year,
-    //     c.month,
-    //     c.type,
-    //     c.addition_application_received,
-    //     c.addition_registered_ship,
-    //     c.addition_pending_application,
-    //     c.addition_total_tonnage,
-    //     c.deletion_application_received,
-    //     c.deletion_registered_ship,
-    //     c.deletion_pending_application,
-    //     c.deletion_total_tonnage,
-    //     c.networth_registered_ship,
-    //     c.networth_total_tonnage,
-    //     ISNULL(cd.cumulative_registered_ship, 0) AS cumulative_registered_ship,
-    //     ISNULL(cd.cumulative_total_tonnage, 0) AS cumulative_total_tonnage
-    // FROM CurrentMonthData c
-    // LEFT JOIN CumulativeData cd ON c.type = cd.type
-    // ORDER BY c.flagging_ship_2_1_id;
-
-
+  
     try {
         const result = await request.query(`
         DECLARE @selectedYear INT = CAST(@year AS INT);
-DECLARE @selectedMonth INT = CAST(@month AS INT);
+                DECLARE @selectedMonth INT = CAST(@month AS INT);
 
--- Main data for selected year and month
-WITH AllData AS (
-    SELECT
-        flagging_ship_2_1_id,
-        year,
-        month,
-        type,
-        addition_application_received,
-        addition_registered_ship,
-        (addition_application_received - addition_registered_ship) AS addition_pending_application,
-        addition_total_tonnage,
+                -- Main data for selected year and month
+                WITH AllData AS (
+                    SELECT
+                        flagging_ship_2_1_id,
+                        year,
+                        month,
+                        type,
+                        addition_application_received,
+                        addition_registered_ship,
+                        (addition_application_received - addition_registered_ship) AS addition_pending_application,
+                        addition_total_tonnage,
 
-        deletion_application_received,
-        deletion_registered_ship,
-        (deletion_application_received - deletion_registered_ship) AS deletion_pending_application,
-        deletion_total_tonnage,
+                        deletion_application_received,
+                        deletion_registered_ship,
+                        (deletion_application_received - deletion_registered_ship) AS deletion_pending_application,
+                        deletion_total_tonnage,
 
-        (addition_registered_ship - deletion_registered_ship) AS networth_registered_ship,
-        (addition_total_tonnage - deletion_total_tonnage) AS networth_total_tonnage
-    FROM tbl_kpi_dgs_2_1
-),
-CumulativeData AS (
-    SELECT
-        *,
-        SUM(addition_registered_ship - deletion_registered_ship) OVER (
-            PARTITION BY type
-            ORDER BY year, month
-            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-        ) AS cumulative_registered_ship,
+                        (addition_registered_ship - deletion_registered_ship) AS networth_registered_ship,
+                        (addition_total_tonnage - deletion_total_tonnage) AS networth_total_tonnage
+                    FROM tbl_kpi_dgs_2_1
+                ),
+                CumulativeData AS (
+                    SELECT
+                        *,
+                        SUM(addition_registered_ship - deletion_registered_ship) OVER (
+                            PARTITION BY type
+                            ORDER BY year, month
+                            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                        ) AS cumulative_registered_ship,
 
-        SUM(addition_total_tonnage - deletion_total_tonnage) OVER (
-            PARTITION BY type
-            ORDER BY year, month
-            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
-        ) AS cumulative_total_tonnage
-    FROM AllData
-),
-FinalData AS (
-    SELECT * 
-    FROM CumulativeData 
-    WHERE year = @selectedYear AND month = @selectedMonth
-)
-SELECT 
-    flagging_ship_2_1_id,
-    year,
-    month,
-    type,
-    addition_application_received,
-    addition_registered_ship,
-    addition_pending_application,
-    addition_total_tonnage,
-    deletion_application_received,
-    deletion_registered_ship,
-    deletion_pending_application,
-    deletion_total_tonnage,
-    networth_registered_ship,
-    networth_total_tonnage,
-    cumulative_registered_ship,
-    cumulative_total_tonnage
-FROM FinalData
-ORDER BY flagging_ship_2_1_id;
+                        SUM(addition_total_tonnage - deletion_total_tonnage) OVER (
+                            PARTITION BY type
+                            ORDER BY year, month
+                            ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+                        ) AS cumulative_total_tonnage
+                    FROM AllData
+                ),
+                FinalData AS (
+                    SELECT * 
+                    FROM CumulativeData 
+                    WHERE year = @selectedYear AND month = @selectedMonth
+                )
+                SELECT 
+                    flagging_ship_2_1_id,
+                    year,
+                    month,
+                    type,
+                    addition_application_received,
+                    addition_registered_ship,
+                    addition_pending_application,
+                    addition_total_tonnage,
+                    deletion_application_received,
+                    deletion_registered_ship,
+                    deletion_pending_application,
+                    deletion_total_tonnage,
+                    networth_registered_ship,
+                    networth_total_tonnage,
+                    cumulative_registered_ship,
+                    cumulative_total_tonnage
+                FROM FinalData
+                ORDER BY flagging_ship_2_1_id;
 
             `);
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -460,10 +337,12 @@ ORDER BY flagging_ship_2_1_id;
 async function editDgsKpi2_1Data(req, res) {
     const year = req.body.year;
     const month = req.body.month;
-    const shipAndTonnageTab = JSON.parse(req.body.shipAndTonnageTab);
+    let shipAndTonnageTab = req.body.shipAndTonnageTab;
+    if (typeof shipAndTonnageTab === "string") {
+        shipAndTonnageTab = JSON.parse(shipAndTonnageTab);
+    }
 
     const conn = await pool;
-    console.log(year, shipAndTonnageTab)
     try {
 
         for (let p = 0; p < shipAndTonnageTab.length; p++) {
@@ -483,9 +362,6 @@ async function editDgsKpi2_1Data(req, res) {
 
             let cumulativeRegisteredShips = shipAndTonnageTab[p].cumulativeRegisteredShips
             let cumulativeTotalTonnage = shipAndTonnageTab[p].cumulativeTotalTonnage
-
-            // console.log(type, 'type')
-            // console.log(additionRegisteredShips, 'additionRegisteredShips')
 
             const request = conn.request();
             request.input("year", year);
@@ -520,15 +396,16 @@ async function editDgsKpi2_1Data(req, res) {
                     deletion_pending_application = @deletionApplicationPending,
                     deletion_total_tonnage = @deletionTotalTonnage
                    
-                WHERE year = @year AND month = @month AND type = @type;`);
+                WHERE year = @year AND month = @month
+                    AND LTRIM(RTRIM(REPLACE(REPLACE(type, CHAR(13), ''), CHAR(10), '')))
+                        = LTRIM(RTRIM(REPLACE(REPLACE(@type, CHAR(13), ''), CHAR(10), '')))  ;`);
 
-            console.log(result, "result")
-
+                
         }
         res.sendStatus(201);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -566,7 +443,7 @@ async function getKpi2_6_1_List(req, res) {
         res.json(result.recordset);
 
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -590,7 +467,7 @@ async function getUpdateMmd_2_6_1Data(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -618,7 +495,7 @@ async function editDgsKpi2_6_1Data(req, res)
         res.sendStatus(200);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -646,7 +523,7 @@ async function deleteDgsKpi2_6_1Data(req, res)
         res.sendStatus(200);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -693,7 +570,7 @@ async function getKpi2_6_2_List(req, res) {
         res.json(result.recordset);
 
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -713,7 +590,7 @@ async function getUpdate_2_6_2Data(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -721,15 +598,16 @@ async function getUpdate_2_6_2Data(req, res) {
 async function editDgsKpi2_6_2Data(req, res) {
     const year = req.body.year;
     const month = req.body.month;
-    const flagStateInspectionTab = JSON.parse(req.body.flagStateInspectionTab);
+    let flagStateInspectionTab = req.body.flagStateInspectionTab;
+    if (typeof flagStateInspectionTab === "string") {
+        flagStateInspectionTab = JSON.parse(flagStateInspectionTab);
+    }
 
     const conn = await pool;
 
-    // console.log(year, flagStateInspectionTab)
     try {
 
         for (let p = 0; p < flagStateInspectionTab.length; p++) {
-            // let status	    = flagStateInspectionTab[p]["status"]  
             const shipType = flagStateInspectionTab[p].shipType
 
             let upto5YrsInspection = flagStateInspectionTab[p].upto5YrsInspection
@@ -751,9 +629,6 @@ async function editDgsKpi2_6_2Data(req, res) {
             let above25YrsDetentions = flagStateInspectionTab[p].above25YrsDetentions
             let above25YrsDeficiencies = flagStateInspectionTab[p].above25YrsDeficiencies
             let above25YrsNilDeficiencies = flagStateInspectionTab[p].above25YrsNilDeficiencies
-
-            // console.log(shipType, 'shipType')
-            // console.log(upto5YrsDetentions, 'upto5YrsDetentions')
 
             const request = conn.request();
             request.input("year", year);
@@ -810,7 +685,7 @@ async function editDgsKpi2_6_2Data(req, res) {
         res.sendStatus(201);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -833,7 +708,7 @@ async function deleteDgsKpi2_6_2Data(req, res)
         res.sendStatus(200);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -873,7 +748,7 @@ async function getKpi2_7_1_List(req, res) {
         // }
 
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -898,7 +773,7 @@ async function getUpdateMmd_2_7_1Data(req, res)
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -928,7 +803,7 @@ async function editDgsKpi2_7_1Data(req, res)
         res.sendStatus(200);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -955,7 +830,7 @@ async function deleteMmd_2_7_1Data(req, res)
         res.sendStatus(200);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -997,7 +872,7 @@ async function getKpi2_7_2_List(req, res) {
         res.json(result.recordset);
  
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -1018,7 +893,7 @@ async function getUpdate_2_7_2Data(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -1026,11 +901,12 @@ async function getUpdate_2_7_2Data(req, res) {
 async function editDgsKpi2_7_2Data(req, res) {
     const year = req.body.year;
     const month = req.body.month;
-    const portStateInspectionTab = JSON.parse(req.body.portStateInspectionTab);
+    let portStateInspectionTab = req.body.portStateInspectionTab;
+    if (typeof portStateInspectionTab === "string") {
+        portStateInspectionTab = JSON.parse(portStateInspectionTab);
+    }
 
     const conn = await pool;
-
-    console.log(year, portStateInspectionTab)
 
     try {
         var total10YrsInspection = 0, total10to20YrsInspection = 0, total20YrsInspection = 0;
@@ -1125,7 +1001,7 @@ async function editDgsKpi2_7_2Data(req, res) {
         res.sendStatus(201);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -1149,7 +1025,7 @@ async function deleteDgsKpi2_7_2Data(req, res)
         res.sendStatus(200);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };

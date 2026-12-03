@@ -16,7 +16,6 @@ import {
   Tag
 } from 'lucide-react';
 import ReportTable from '../../../components/ReportTable';
-import { useAICopilot } from '../../../context/AICopilotContext';
 import { fetchOvdOrgListData, getUserIdFromToken } from '../api';
 import { OVOD_VISIONS } from '../utils/constants';
 import { useShallow } from 'zustand/react/shallow';
@@ -249,39 +248,215 @@ const BASELINE_WINGS_REPORT = [
   }
 ];
 
-const MAJOR_PORTS_NAMES = [
-  'Chennai Port Authority',
-  'Cochin Port Authority',
-  'Deendayal Port Authority (Kandla)',
-  'Jawaharlal Nehru Port Authority (JNPA)',
-  'Kamarajar Port Limited',
-  'Kolkata Port (SMPA)',
-  'Mormugao Port Authority',
-  'Mumbai Port Authority',
-  'New Mangalore Port Authority',
-  'Paradip Port Authority',
-  'V.O. Chidambaranar Port Authority (VOC Port)',
-  'Visakhapatnam Port Authority'
+// Canonical list of Major Ports shown in Report 1.2. Each entry carries aliases
+// so matching is robust against the DB's spelling variations (e.g. the SMPK
+// subsidiaries are stored as "SMPA - Haldia Dock Complex" / "SMPA - Kolkata
+// Dock System"). Kolkata Port (SMPA) was replaced by its component rows —
+// HDC - SMPK, KDS - SMPK, and the umbrella Syama Prasad Mookeerjii Port — on
+// the 2026-11-24 revision. Each alias list is disjoint so a DB row is counted
+// under exactly one port row.
+const MAJOR_PORTS = [
+  { label: 'Chennai Port Authority', aliases: ['chennai port authority'] },
+  { label: 'Cochin Port Authority', aliases: ['cochin port authority'] },
+  { label: 'Deendayal Port Authority (Kandla)', aliases: ['deendayal port authority'] },
+  { label: 'HDC - SMPK', aliases: ['hdc smpk', 'smpa haldia dock complex', 'haldia dock complex'] },
+  { label: 'Jawaharlal Nehru Port Authority (JNPA)', aliases: ['jawaharlal nehru port authority'] },
+  { label: 'Kamarajar Port Limited', aliases: ['kamarajar port limited'] },
+  { label: 'KDS - SMPK', aliases: ['kds smpk', 'smpa kolkata dock system', 'kolkata dock system'] },
+  { label: 'Mormugao Port Authority', aliases: ['mormugao port authority'] },
+  { label: 'Mumbai Port Authority', aliases: ['mumbai port authority'] },
+  { label: 'New Mangalore Port Authority', aliases: ['new mangalore port authority'] },
+  { label: 'Paradip Port Authority', aliases: ['paradip port authority'] },
+  { label: 'Syama Prasad Mookeerjii Port', aliases: ['syama prasad mookeerjii port'] },
+  { label: 'V.O. Chidambaranar Port Authority (VOC Port)', aliases: ['v o chidambaranar port authority'] },
+  { label: 'Visakhapatnam Port Authority', aliases: ['visakhapatnam port authority'] }
 ];
 
-const OTHER_ORGS_NAMES = [
-  'Inland Waterways Authority of India (IWAI)',
-  'Shipping Corporation of India (SCI)',
-  'Indian Maritime University (IMU)',
-  'Cochin Shipyard Limited (CSL)',
-  'Directorate General of Lighthouses and Lightships (DGLL)',
-  'Sagarmala Development Company Limited (SDCL)',
-  'Directorate General of Shipping (DGS)',
-  'Indian Port Rail & Ropeway Corporation Limited (IPRCL)',
-  'Indian Register of Shipping (IRS)',
-  'Andaman Lakshadweep Harbour Works (ALHW)',
-  'Hooghly Cochin Shipyard Limited (HCSL)',
-  'Central Inland Water Transport Corporation (CIWTC)'
+// Normalize an organisation name for robust matching across spelling variations
+// (acronym suffix in parens, '&' vs 'and', commas, extra whitespace). Used for
+// both Major Ports and Other Organisations.
+const normalizeOrgName = (name) =>
+  String(name || '')
+    .toLowerCase()
+    .replace(/&/g, 'and')
+    .replace(/\s*\([^)]*\)\s*/g, ' ')   // strip "(SCI)" style acronyms
+    .replace(/[-.,'"`]/g, ' ')          // hyphens → space so "HDC - SMPK" and "HDC-SMPK" collapse the same way
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const matchesAliases = (dbName, aliases) => {
+  const n = normalizeOrgName(dbName);
+  if (!n) return false;
+  return aliases.some(
+    (a) => n === a || n.startsWith(a + ' ') || a.startsWith(n + ' ')
+  );
+};
+
+// Canonical list of "Other Organisations" per the Ministry 2.0 Drishti Portal
+// baseline (Report 1.3). Each entry carries aliases so we catch spelling
+// variations in the implementing-agency table. Using an explicit allowlist
+// also prevents Major Port subsidiaries (KDS-SMPK, HDC-SMPK, …) from leaking
+// into this report.
+const OTHER_ORGS = [
+  {
+    label: 'Shipping Corporation of India',
+    aliases: [
+      'shipping corporation of india',
+      'shipping corporation of india limited',
+      'sci'
+    ]
+  },
+  {
+    label: 'Cochin Shipyard Limited',
+    aliases: ['cochin shipyard limited', 'cochin shipyard', 'csl']
+  },
+  {
+    label: 'Directorate General of Lighthouses and Lightships',
+    aliases: ['directorate general of lighthouses and lightships', 'dgll']
+  },
+  {
+    label: 'Directorate General of Shipping',
+    aliases: [
+      'directorate general of shipping',
+      'director general of shipping',
+      'dgs'
+    ]
+  },
+  {
+    label: 'Indian Maritime University',
+    aliases: ['indian maritime university', 'imu']
+  },
+  {
+    label: 'Dredging Corporation of India',
+    aliases: [
+      'dredging corporation of india',
+      'dredging corporation of india limited',
+      'dci'
+    ]
+  },
+  {
+    label: 'Andaman, Lakshadweep Harbour Works',
+    aliases: [
+      'andaman lakshadweep harbour works',
+      'andaman and lakshadweep harbour works',
+      'alhw'
+    ]
+  },
+  {
+    label: 'Inland Waterways Authority of India',
+    aliases: ['inland waterways authority of india', 'iwai']
+  },
+  {
+    label: 'Indian Port Rail & Ropeway Corporation Limited',
+    aliases: [
+      'indian port rail and ropeway corporation limited',
+      'indian port rail and ropeway corporation',
+      'iprcl'
+    ]
+  },
+  {
+    label: 'Indian Port Association',
+    aliases: ['indian port association', 'indian ports association', 'ipa']
+  },
+  {
+    label: 'Sagarmala Finance Corporation Limited',
+    aliases: ['sagarmala finance corporation limited', 'sfcl']
+  },
+  {
+    label: 'Ministry Of Ports, Shipping and Waterways',
+    aliases: [
+      'ministry of ports shipping and waterways',
+      'mopsw',
+      'mops and w'
+    ]
+  },
+  {
+    label: 'NTCPWC, IITM',
+    aliases: [
+      'ntcpwc iitm',
+      'ntcpwc',
+      'national technology centre for ports waterways and coasts iitm',
+      'national technology centre for ports waterways and coasts'
+    ]
+  }
 ];
+
+// Classify a DB row's Current Status into one of the seven report buckets.
+// Matches 2.0's behaviour: explicit "Yet to be Updated" rows, NULL / blank
+// statuses, and any other unrecognised string all fall through to the YTU
+// bucket. (The earlier DGS issue — YTU=4 vs 2.0's YTU=0 — was NOT null-status
+// rows; it was A3-only rows with no Action (B3) that the Port/Org branches
+// should never have been counting. The B3 filter in those branches excludes
+// them now, so this classifier can safely catch MoPSW's 1 legitimate YTU row
+// without re-introducing DGS's 4 phantoms.)
+const classifyStatus = (status) => {
+  const s = String(status || '').toLowerCase().trim();
+  if (s.includes('completed')) return 'completed';
+  if (s.includes('on time') || s.includes('on track')) return 'on_time';
+  if (s.includes('delayed')) return 'delayed';
+  if (s.includes('yet to be started') || s.includes('yet to start')) return 'yet_to_start';
+  if (s.includes('not applicable')) return 'not_applicable';
+  if (s.includes('dropped')) return 'dropped';
+  return 'yet_to_update';
+};
+
+// Aggregate status counts + total cost for a set of rows, applying the
+// null-status exclusion above.
+const aggregateCounts = (rows) => {
+  const acc = {
+    yet_to_start: 0,
+    on_time: 0,
+    delayed: 0,
+    completed: 0,
+    not_applicable: 0,
+    dropped: 0,
+    yet_to_update: 0,
+    total_cost: 0
+  };
+  rows.forEach((item) => {
+    const bucket = classifyStatus(item['Current Status'] ?? item.current_status);
+    acc[bucket]++;
+    // The backend query aliases the column as [Total Cost], so the row key
+    // has a space; fall back to a snake_case form just in case.
+    const c = Number(item['Total Cost'] ?? item.total_cost ?? 0);
+    if (!isNaN(c)) acc.total_cost += c;
+  });
+  return acc;
+};
+
+// Weighted Implementation Score (Ministry 2.0 weights, verified against the
+// official Drishti Portal Report 1.3 snapshot on 23-11-2026):
+//   Completed 100, On Time 75, Delayed 50, Yet to Start 25, Yet to Update 10
+// Not Applicable and Dropped are excluded from both numerator and denominator.
+// Spot-checks that pin the weights down:
+//   MoPSW  (C=1, OT=1, YTS=3, YTU=1)        → 260/6   = 43.33%
+//   IWAI   (C=235,OT=61,D=5,YTS=125,YTU=2)  → 31470/428 = 73.53%
+//   Cochin (C=106,OT=7,YTS=4)               → 11225/117 = 95.94%
+const weightedScore = (counts) => {
+  const denom =
+    counts.completed +
+    counts.on_time +
+    counts.delayed +
+    counts.yet_to_start +
+    counts.yet_to_update;
+  if (denom <= 0) return 0;
+  const num =
+    counts.completed * 100 +
+    counts.on_time * 75 +
+    counts.delayed * 50 +
+    counts.yet_to_start * 25 +
+    counts.yet_to_update * 10;
+  return num / denom;
+};
+
+// Rank a list of computed report rows by weighted score (descending) and
+// re-assign the Rank column so the leader board matches 2.0's ordering.
+const rankByScoreDesc = (rows) =>
+  [...rows]
+    .sort((a, b) => Number(b.score || 0) - Number(a.score || 0))
+    .map((r, idx) => ({ ...r, rank: idx + 1 }));
 
 export default function Reports({ triggerNotification }) {
-  const { registerReport, clearReport } = useAICopilot();
-
   const notify = useNotifier(triggerNotification);
 
   // Active sub-tab ('wing' | 'port' | 'org'), vision filter and panel state live in the OVOD
@@ -349,44 +524,33 @@ export default function Reports({ triggerNotification }) {
     if (activeTab === 'wing') {
       return BASELINE_WINGS_REPORT.map((w) => {
         const matched = allRows.filter((r) => {
-          const rw = String(r.Wing || r.wing || '').toLowerCase();
-          const target = w.name.toLowerCase();
-          if (!rw.includes(target) && !target.includes(rw)) return false;
+          const a3 = r['Action (A3)'] || r.action_a3;
+          if (!a3) return false;
 
-          if (selectedVision === '1' && r.is_miv !== 1 && !String(r.goal_a1 || '').includes('MIV')) return false;
-          if (selectedVision === '2' && r.is_makv !== 1 && !String(r.goal_a1 || '').includes('MAKV')) return false;
-          if (selectedVision === '3' && r.is_sgos !== 1 && !String(r.goal_a1 || '').includes('SGOS')) return false;
-          if (selectedVision === '4' && r.is_additional_item !== 1) return false;
+          const rw = String(r.Wing || r.wing || '').toLowerCase().trim();
+          if (!rw) return false;
+          const target = w.name.toLowerCase();
+          if (rw !== target) return false;
+
+          const miv = String(r['Part of MIV'] ?? r.is_miv ?? '').toLowerCase();
+          const makv = String(r['Part of MAKV'] ?? r.is_makv ?? '').toLowerCase();
+          const sgos = String(r['Part of SGOS'] ?? r.is_sgos ?? '').toLowerCase();
+          const addItem = String(r.is_additional_item ?? '').toLowerCase();
+          if (selectedVision === '1' && miv !== 'yes' && miv !== '1' && !String(r['Goal (A1)'] || r.goal_a1 || '').includes('MIV')) return false;
+          if (selectedVision === '2' && makv !== 'yes' && makv !== '1' && !String(r['Goal (A1)'] || r.goal_a1 || '').includes('MAKV')) return false;
+          if (selectedVision === '3' && sgos !== 'yes' && sgos !== '1' && !String(r['Goal (A1)'] || r.goal_a1 || '').includes('SGOS')) return false;
+          if (selectedVision === '4' && addItem !== '1' && addItem !== 'yes') return false;
 
           return true;
         });
 
-        if (matched.length > 0 && selectedVision !== '0') {
-          let yts = 0, onTime = 0, del = 0, comp = 0, na = 0, drop = 0, ytu = 0, cost = 0;
-          matched.forEach((item) => {
-            const st = String(item['Current Status'] || item.current_status || '').toLowerCase();
-            const c = Number(item.total_cost || 0);
-            cost += isNaN(c) ? 0 : c;
-            if (st.includes('completed')) comp++;
-            else if (st.includes('on time')) onTime++;
-            else if (st.includes('delayed')) del++;
-            else if (st.includes('yet to be started')) yts++;
-            else if (st.includes('not applicable')) na++;
-            else if (st.includes('dropped')) drop++;
-            else ytu++;
-          });
-          const totalValid = comp + onTime + del + yts + ytu;
-          const sc = totalValid > 0 ? ((comp * 100 + onTime * 70 + del * 30) / totalValid) : 0;
+        if (matched.length > 0) {
+          const counts = aggregateCounts(matched);
+          const sc = weightedScore(counts);
           return {
             ...w,
-            yet_to_start: yts,
-            on_time: onTime,
-            delayed: del,
-            completed: comp,
-            not_applicable: na,
-            dropped: drop,
-            yet_to_update: ytu,
-            total_cost: Math.round(cost * 100) / 100,
+            ...counts,
+            total_cost: Math.round(counts.total_cost * 100) / 100,
             score: Math.round(sc * 100) / 100,
             matchedItems: matched
           };
@@ -400,87 +564,62 @@ export default function Reports({ triggerNotification }) {
     }
 
     if (activeTab === 'port') {
-      return MAJOR_PORTS_NAMES.map((portName, idx) => {
+      const portRows = MAJOR_PORTS.map((port) => {
+        // Report 1.2 is scoped to Action (B3) items (organisation-level
+        // actions), matching 2.0's "Major Ports-wise Action Items (B3) & Status"
+        // report. A row with no Action (B3) belongs to the A3 wing report
+        // (Report 1.1) and must not be counted here.
         const matched = allRows.filter((r) => {
-          const org = String(r.ia_name || r.organisation_name || '').toLowerCase();
-          return org.includes(portName.toLowerCase().split(' ')[0]);
+          const b3 = r['Action (B3)'] || r.action_b3;
+          if (!b3) return false;
+          return matchesAliases(r.ia_name || r.organisation_name, port.aliases);
         });
 
-        let yts = 0, onTime = 0, del = 0, comp = 0, na = 0, drop = 0, ytu = 0, cost = 0;
-        matched.forEach((item) => {
-          const st = String(item['Current Status'] || item.current_status || '').toLowerCase();
-          const c = Number(item.total_cost || 0);
-          cost += isNaN(c) ? 0 : c;
-          if (st.includes('completed')) comp++;
-          else if (st.includes('on time')) onTime++;
-          else if (st.includes('delayed')) del++;
-          else if (st.includes('yet to be started')) yts++;
-          else if (st.includes('not applicable')) na++;
-          else if (st.includes('dropped')) drop++;
-          else ytu++;
-        });
-
-        const totalValid = comp + onTime + del + yts + ytu;
-        const defaultScore = 65 - idx * 4;
-        const sc = totalValid > 0 ? ((comp * 100 + onTime * 70 + del * 30) / totalValid) : Math.max(0, defaultScore);
+        const counts = aggregateCounts(matched);
+        const sc = weightedScore(counts);
 
         return {
-          rank: idx + 1,
-          name: portName,
-          yet_to_start: yts,
-          on_time: onTime,
-          delayed: del,
-          completed: comp,
-          not_applicable: na,
-          dropped: drop,
-          yet_to_update: ytu,
-          total_cost: Math.round(cost * 100) / 100,
+          name: port.label,
+          ...counts,
+          total_cost: Math.round(counts.total_cost * 100) / 100,
           score: Math.round(sc * 100) / 100,
           matchedItems: matched
         };
       });
+
+      // Rank by weighted score (descending) to match 2.0's leader-board ordering
+      return rankByScoreDesc(portRows);
     }
 
     if (activeTab !== 'org') return [];
-    return OTHER_ORGS_NAMES.map((orgName, idx) => {
+
+    const orgRows = OTHER_ORGS.map((org) => {
+      // Report 1.3 is scoped to Action (B3) items only, matching 2.0's
+      // "Non-Port Organisations & PSUs-wise Action Items (B3) & Status" report.
+      // Without this filter, orgs like MoPSW pick up their Wing-level A3
+      // items too (seen as 203 items / ₹49,119 Cr instead of 6 items on the
+      // 23-11-2026 snapshot), which inflates the ranking.
       const matched = allRows.filter((r) => {
-        const org = String(r.ia_name || r.organisation_name || '').toLowerCase();
-        return org.includes(orgName.toLowerCase().split(' ')[0]);
+        const b3 = r['Action (B3)'] || r.action_b3;
+        if (!b3) return false;
+        return matchesAliases(r.ia_name || r.organisation_name, org.aliases);
       });
 
-      let yts = 0, onTime = 0, del = 0, comp = 0, na = 0, drop = 0, ytu = 0, cost = 0;
-      matched.forEach((item) => {
-        const st = String(item['Current Status'] || item.current_status || '').toLowerCase();
-        const c = Number(item.total_cost || 0);
-        cost += isNaN(c) ? 0 : c;
-        if (st.includes('completed')) comp++;
-        else if (st.includes('on time')) onTime++;
-        else if (st.includes('delayed')) del++;
-        else if (st.includes('yet to be started')) yts++;
-        else if (st.includes('not applicable')) na++;
-        else if (st.includes('dropped')) drop++;
-        else ytu++;
-      });
-
-      const totalValid = comp + onTime + del + yts + ytu;
-      const defaultScore = 55 - idx * 3;
-      const sc = totalValid > 0 ? ((comp * 100 + onTime * 70 + del * 30) / totalValid) : Math.max(0, defaultScore);
+      const counts = aggregateCounts(matched);
+      const sc = weightedScore(counts);
 
       return {
-        rank: idx + 1,
-        name: orgName,
-        yet_to_start: yts,
-        on_time: onTime,
-        delayed: del,
-        completed: comp,
-        not_applicable: na,
-        dropped: drop,
-        yet_to_update: ytu,
-        total_cost: Math.round(cost * 100) / 100,
+        name: org.label,
+        ...counts,
+        total_cost: Math.round(counts.total_cost * 100) / 100,
         score: Math.round(sc * 100) / 100,
         matchedItems: matched
       };
     });
+
+    // Rank by weighted score (descending) to match the 2.0 Drishti Portal
+    // "Other Organisations Performance Ranking Report" leader board.
+    return rankByScoreDesc(orgRows);
   }, [activeTab, selectedVision, allRows]);
 
   // Handle drill-down trigger
@@ -488,26 +627,21 @@ export default function Reports({ triggerNotification }) {
     const count = row[statusKey];
     if (!count || count === 0) return;
 
-    let items = (row.matchedItems && row.matchedItems.length > 0) 
-      ? row.matchedItems 
+    const rowName = row.name.toLowerCase().trim();
+    let items = (row.matchedItems && row.matchedItems.length > 0)
+      ? row.matchedItems
       : allRows.filter((r) => {
-          const rw = String(r.Wing || r.wing || r.ia_name || r.organisation_name || '').toLowerCase();
-          return rw.includes(row.name.toLowerCase().split(' ')[0]);
+          const rw = String(r.Wing || r.wing || r.ia_name || r.organisation_name || '').toLowerCase().trim();
+          return rw === rowName || rw.startsWith(rowName.split('(')[0].trim()) || rowName.startsWith(rw.split('(')[0].trim());
         });
 
-    if (statusKey === 'completed') {
-      items = items.filter((i) => String(i['Current Status'] || i.current_status || '').toLowerCase().includes('completed'));
-    } else if (statusKey === 'on_time') {
-      items = items.filter((i) => String(i['Current Status'] || i.current_status || '').toLowerCase().includes('on time'));
-    } else if (statusKey === 'delayed') {
-      items = items.filter((i) => String(i['Current Status'] || i.current_status || '').toLowerCase().includes('delayed'));
-    } else if (statusKey === 'yet_to_start') {
-      items = items.filter((i) => String(i['Current Status'] || i.current_status || '').toLowerCase().includes('yet to be started'));
-    } else if (statusKey === 'not_applicable') {
-      items = items.filter((i) => String(i['Current Status'] || i.current_status || '').toLowerCase().includes('not applicable'));
-    } else if (statusKey === 'dropped') {
-      items = items.filter((i) => String(i['Current Status'] || i.current_status || '').toLowerCase().includes('dropped'));
-    }
+    // Use the same classifier the aggregate counts use so the drill-down list
+    // size always matches the clicked cell's count. In particular, "Yet To Be
+    // Updated" shows ONLY rows with an explicit "Yet to be Updated" status —
+    // null / blank statuses are excluded from the report entirely.
+    items = items.filter(
+      (i) => classifyStatus(i['Current Status'] ?? i.current_status) === statusKey
+    );
 
     setDrilldownTarget({
       entityName: row.name,
@@ -552,22 +686,6 @@ export default function Reports({ triggerNotification }) {
     };
   }, [reportRows]);
 
-  /* ── Register Report into SagarBot AICopilotContext ────────── */
-  useEffect(() => {
-    if (reportRows && reportRows.length > 0) {
-      registerReport({
-        moduleName: 'One Vision One Document',
-        reportTitle: activeReportConfig.fullTitle,
-        activeView: activeReportConfig.code,
-        data: reportRows,
-        rowCount: reportRows.length,
-        autoOpen: false
-      });
-    }
-    return () => {
-      clearReport();
-    };
-  }, [reportRows, activeReportConfig, registerReport, clearReport]);
 
   /* ── Subtitle matching MIV 2030 ───────────────────────────── */
   const subtitle = useMemo(() => {
@@ -1028,214 +1146,84 @@ export default function Reports({ triggerNotification }) {
     ];
   }, [reportRows]);
 
-  /* ── Drilldown Columns ─────────────────────────────────────── */
   /* ── Drilldown Columns (Performance Detailed Report) ──────── */
   const drilldownColumns = useMemo(() => {
-    const cols = [
+    const wrap = { wrapText: true, autoHeight: true, wrapHeaderText: true, autoHeaderHeight: true, cellClass: 'yp-wrap-cell', cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' } };
+    const cell = (content) => <div className="py-2.5 whitespace-normal break-words leading-relaxed text-xs text-slate-700 dark:text-slate-300">{content}</div>;
+
+    return [
       {
-        headerName: "S.No",
-        field: "sno",
-        width: 75,
-        minWidth: 70,
-        maxWidth: 85,
-        pinned: 'left',
-        headerClass: "text-center",
-        cellClass: "text-center font-bold font-mono text-slate-800 dark:text-white yp-wrap-cell",
-        wrapText: true,
-        autoHeight: true,
-        wrapHeaderText: true,
-        autoHeaderHeight: true,
-        cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
+        headerName: 'S.No', field: 'sno', width: 75, minWidth: 70, maxWidth: 85, pinned: 'left',
+        headerClass: 'text-center', cellClass: 'text-center font-bold font-mono yp-wrap-cell',
+        ...wrap,
         valueGetter: (p) => (p.node?.rowIndex != null ? p.node.rowIndex + 1 : (p.data?.sno || '-')),
-        cellRenderer: (p) => (
-          <div className="py-2.5 whitespace-normal break-words leading-relaxed text-center w-full font-mono font-bold text-xs text-slate-800 dark:text-slate-200">
-            {p.value}
-          </div>
-        )
+        cellRenderer: (p) => <div className="py-2.5 text-center font-mono font-bold text-xs text-slate-800 dark:text-slate-200">{p.value}</div>
       },
       {
-        headerName: activeTab === 'wing' ? "Wing" : activeTab === 'port' ? "Major Port" : "Organisation",
-        field: "ia_name",
-        minWidth: 190,
-        flex: 1.3,
-        pinned: 'left',
-        wrapText: true,
-        autoHeight: true,
-        wrapHeaderText: true,
-        autoHeaderHeight: true,
-        cellClass: "yp-wrap-cell",
-        cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
-        valueGetter: (p) => p.data?.ia_name || p.data?.organisation_name || p.data?.name || p.data?.Wing || '-',
-        cellRenderer: (p) => (
-          <div className="py-2.5 whitespace-normal break-words leading-relaxed font-bold text-xs text-slate-800 dark:text-slate-100">
-            {p.value}
-          </div>
-        )
-      },
-      {
-        headerName: "Goal (A1)",
-        field: "goal_a1",
-        minWidth: 200,
-        flex: 1.4,
-        wrapText: true,
-        autoHeight: true,
-        wrapHeaderText: true,
-        autoHeaderHeight: true,
-        cellClass: "yp-wrap-cell",
-        cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
+        headerName: 'Goal (A1)', field: 'goal_a1', minWidth: 200, flex: 1.4, ...wrap,
         valueGetter: (p) => p.data?.['Goal (A1)'] || p.data?.goal_a1 || '-',
-        cellRenderer: (p) => (
-          <div className="py-2.5 whitespace-normal break-words leading-relaxed font-medium text-xs text-slate-700 dark:text-slate-300">
-            {p.value}
-          </div>
-        )
+        cellRenderer: (p) => cell(p.value)
       },
       {
-        headerName: "Intervention (A2)",
-        field: "intervention_a2",
-        minWidth: 200,
-        flex: 1.4,
-        wrapText: true,
-        autoHeight: true,
-        wrapHeaderText: true,
-        autoHeaderHeight: true,
-        cellClass: "yp-wrap-cell",
-        cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
+        headerName: 'Intervention (A2)', field: 'intervention_a2', minWidth: 200, flex: 1.4, ...wrap,
         valueGetter: (p) => p.data?.['Intervention (A2)'] || p.data?.intervention_a2 || '-',
-        cellRenderer: (p) => (
-          <div className="py-2.5 whitespace-normal break-words leading-relaxed text-xs text-slate-700 dark:text-slate-300">
-            {p.value}
-          </div>
-        )
-      }
-    ];
-
-    if (activeTab === 'wing') {
-      cols.push({
-        headerName: "Action (A3)",
-        field: "action_a3",
-        minWidth: 240,
-        flex: 1.6,
-        wrapText: true,
-        autoHeight: true,
-        wrapHeaderText: true,
-        autoHeaderHeight: true,
-        cellClass: "yp-wrap-cell",
-        cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
-        valueGetter: (p) => p.data?.['Action (A3)'] || p.data?.action_a3 || p.data?.['Action (B3)'] || p.data?.action_b3 || '-',
-        cellRenderer: (p) => (
-          <div className="py-2.5 whitespace-normal break-words leading-relaxed font-semibold text-xs text-slate-800 dark:text-slate-200">
-            {p.value}
-          </div>
-        )
-      });
-    } else {
-      cols.push(
-        {
-          headerName: "Goal (B1)",
-          field: "goal_b1",
-          minWidth: 190,
-          flex: 1.3,
-          wrapText: true,
-          autoHeight: true,
-          wrapHeaderText: true,
-          autoHeaderHeight: true,
-          cellClass: "yp-wrap-cell",
-          cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
-          valueGetter: (p) => p.data?.['Goal (B1)'] || p.data?.goal_b1 || '-',
-          cellRenderer: (p) => (
-            <div className="py-2.5 whitespace-normal break-words leading-relaxed text-xs text-slate-700 dark:text-slate-300">
-              {p.value}
-            </div>
-          )
-        },
-        {
-          headerName: "Intervention (B2)",
-          field: "intervention_b2",
-          minWidth: 200,
-          flex: 1.4,
-          wrapText: true,
-          autoHeight: true,
-          wrapHeaderText: true,
-          autoHeaderHeight: true,
-          cellClass: "yp-wrap-cell",
-          cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
-          valueGetter: (p) => p.data?.['Intervention (B2)'] || p.data?.intervention_b2 || '-',
-          cellRenderer: (p) => (
-            <div className="py-2.5 whitespace-normal break-words leading-relaxed text-xs text-slate-700 dark:text-slate-300">
-              {p.value}
-            </div>
-          )
-        },
-        {
-          headerName: "Action (B3)",
-          field: "action_b3",
-          minWidth: 240,
-          flex: 1.6,
-          wrapText: true,
-          autoHeight: true,
-          wrapHeaderText: true,
-          autoHeaderHeight: true,
-          cellClass: "yp-wrap-cell",
-          cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
-          valueGetter: (p) => p.data?.['Action (B3)'] || p.data?.action_b3 || p.data?.['Action (A3)'] || p.data?.action_a3 || '-',
-          cellRenderer: (p) => (
-            <div className="py-2.5 whitespace-normal break-words leading-relaxed font-semibold text-xs text-slate-800 dark:text-slate-200">
-              {p.value}
-            </div>
-          )
-        }
-      );
-    }
-
-    cols.push(
-      {
-        headerName: "Current Status",
-        field: "current_status",
-        width: 170,
-        minWidth: 150,
-        headerClass: "text-center",
-        cellClass: "text-center font-semibold text-[#4b2424] dark:text-amber-300 text-xs yp-wrap-cell",
-        wrapText: true,
-        autoHeight: true,
-        wrapHeaderText: true,
-        autoHeaderHeight: true,
-        cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
-        valueGetter: (p) => p.data?.['Current Status'] || p.data?.current_status || p.value || 'Under Implementation',
-        cellRenderer: (p) => (
-          <div className="py-2.5 leading-snug whitespace-normal break-words text-center w-full">
-            <span className="px-2.5 py-1 rounded-md text-[11px] font-bold bg-[#f7f3f3] text-[#4b2424] dark:bg-amber-950/40 dark:text-amber-300 border border-[#8c4242]/30 dark:border-amber-700/50 inline-block">
-              {p.value}
-            </span>
-          </div>
-        )
+        cellRenderer: (p) => cell(p.value)
       },
       {
-        headerName: "Total Cost (₹ Cr)",
-        field: "total_cost",
-        width: 140,
-        minWidth: 130,
-        headerClass: "text-right",
-        cellClass: "text-right font-bold text-amber-800 dark:text-amber-300 text-xs font-mono yp-wrap-cell",
-        wrapText: true,
-        autoHeight: true,
-        wrapHeaderText: true,
-        autoHeaderHeight: true,
+        headerName: 'Action (A3)', field: 'action_a3', minWidth: 240, flex: 1.6, ...wrap,
+        cellClass: 'yp-wrap-cell',
+        cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
+        valueGetter: (p) => p.data?.['Action (A3)'] || p.data?.action_a3 || '-',
+        cellRenderer: (p) => <div className="py-2.5 whitespace-normal break-words leading-relaxed font-semibold text-xs text-slate-800 dark:text-slate-200">{p.value}</div>
+      },
+      {
+        headerName: 'Goal (B1)', field: 'goal_b1', minWidth: 190, flex: 1.3, ...wrap,
+        valueGetter: (p) => p.data?.['Goal (B1)'] || p.data?.goal_b1 || '-',
+        cellRenderer: (p) => cell(p.value)
+      },
+      {
+        headerName: 'Intervention (B2)', field: 'intervention_b2', minWidth: 200, flex: 1.4, ...wrap,
+        valueGetter: (p) => p.data?.['Intervention (B2)'] || p.data?.intervention_b2 || '-',
+        cellRenderer: (p) => cell(p.value)
+      },
+      {
+        headerName: 'Action (B3)', field: 'action_b3', minWidth: 240, flex: 1.6, ...wrap,
+        cellClass: 'yp-wrap-cell',
+        cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
+        valueGetter: (p) => p.data?.['Action (B3)'] || p.data?.action_b3 || '-',
+        cellRenderer: (p) => <div className="py-2.5 whitespace-normal break-words leading-relaxed font-semibold text-xs text-slate-800 dark:text-slate-200">{p.value}</div>
+      },
+      {
+        headerName: 'Expected Date', field: 'expected_date', minWidth: 130, width: 140, ...wrap,
+        headerClass: 'text-center', cellClass: 'text-center yp-wrap-cell',
         cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
         valueGetter: (p) => {
-          const val = p.data?.total_cost != null ? p.data.total_cost : p.data?.['Total Cost'];
-          return val != null ? Number(val) : 0;
+          const v = p.data?.['Expected Date'] || p.data?.expected_date;
+          if (!v) return '-';
+          const d = new Date(v);
+          return isNaN(d) ? v : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
         },
-        cellRenderer: (p) => (
-          <div className="py-2.5 whitespace-normal break-words leading-relaxed text-right w-full font-mono font-bold text-xs">
-            ₹{Number(p.value || 0).toFixed(2)} Cr
-          </div>
-        )
+        cellRenderer: (p) => <div className="py-2.5 text-center text-xs text-slate-700 dark:text-slate-300">{p.value}</div>
+      },
+      {
+        headerName: 'Physical Progress (%)', field: 'progress', minWidth: 130, width: 140, ...wrap,
+        headerClass: 'text-center', cellClass: 'text-center font-semibold yp-wrap-cell',
+        cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
+        valueGetter: (p) => {
+          const v = p.data?.['Progress'] ?? p.data?.progress;
+          return v != null ? Number(v) : '-';
+        },
+        cellRenderer: (p) => <div className="py-2.5 text-center text-xs font-bold text-slate-800 dark:text-slate-200">{p.value !== '-' ? `${p.value}%` : '-'}</div>
+      },
+      {
+        headerName: 'Total Cost (₹ Cr)', field: 'total_cost', width: 140, minWidth: 130, ...wrap,
+        headerClass: 'text-right', cellClass: 'text-right font-bold text-amber-800 dark:text-amber-300 text-xs font-mono yp-wrap-cell',
+        cellStyle: { whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: '1.4' },
+        valueGetter: (p) => { const v = p.data?.total_cost != null ? p.data.total_cost : p.data?.['Total Cost']; return v != null ? Number(v) : 0; },
+        cellRenderer: (p) => <div className="py-2.5 text-right w-full font-mono font-bold text-xs">₹{Number(p.value || 0).toFixed(2)} Cr</div>
       }
-    );
-
-    return cols;
-  }, [activeTab]);
+    ];
+  }, []);
 
   const handleBack = () => {
     setDrilldownTarget(null);
@@ -1256,7 +1244,7 @@ export default function Reports({ triggerNotification }) {
                   key={r.id}
                   type="button"
                   onClick={() => handleTabChange(r.id)}
-                  className={`px-4 py-2.5 text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-2 whitespace-nowrap ${
+                  className={`px-3 sm:px-4 py-2 sm:py-2.5 text-[10px] sm:text-xs font-black uppercase tracking-wider border-b-2 transition-all cursor-pointer flex items-center gap-1.5 sm:gap-2 whitespace-nowrap flex-shrink-0 ${
                     isActive
                       ? 'border-[#4b2424] text-[#4b2424] bg-[#f7f3f3] dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-400 rounded-t-lg'
                       : 'border-transparent text-slate-400 hover:text-slate-600 dark:hover:text-slate-300'
@@ -1273,75 +1261,75 @@ export default function Reports({ triggerNotification }) {
 
       {/* ── KPI Summary Cards (Brown Theme Highlights Grid) ── */}
       {!drilldownTarget && (
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3.5 animate-fade-in">
-          <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3.5 animate-fade-in">
+          <div className="p-2.5 sm:p-3.5 bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Actions</span>
-              <div className="p-1.5 rounded-lg bg-amber-50 dark:bg-[#4b2424]/40 text-[#4b2424] dark:text-amber-400">
-                <TrendingUp className="h-4 w-4" />
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Actions</span>
+              <div className="p-1 sm:p-1.5 rounded-lg bg-amber-50 dark:bg-[#4b2424]/40 text-[#4b2424] dark:text-amber-400">
+                <TrendingUp className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
             </div>
-            <div className="mt-2 text-xl font-black font-mono text-[#4b2424] dark:text-amber-300">
+            <div className="mt-1.5 sm:mt-2 text-lg sm:text-xl font-black font-mono text-[#4b2424] dark:text-amber-300">
               {formatNumber(kpis.totalActions)}
             </div>
           </div>
 
-          <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+          <div className="p-2.5 sm:p-3.5 bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Cost</span>
-              <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-                <Coins className="h-4 w-4" />
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Total Cost</span>
+              <div className="p-1 sm:p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                <Coins className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
             </div>
-            <div className="mt-2 text-lg font-black font-mono text-emerald-700 dark:text-emerald-400 truncate">
+            <div className="mt-1.5 sm:mt-2 text-base sm:text-lg font-black font-mono text-emerald-700 dark:text-emerald-400 truncate">
               ₹{formatInvestment(kpis.totalCost)} Cr.
             </div>
           </div>
 
-          <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+          <div className="p-2.5 sm:p-3.5 bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Completed</span>
-              <div className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
-                <CheckCircle2 className="h-4 w-4" />
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Completed</span>
+              <div className="p-1 sm:p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
             </div>
-            <div className="mt-2 text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">
+            <div className="mt-1.5 sm:mt-2 text-lg sm:text-xl font-black font-mono text-emerald-600 dark:text-emerald-400">
               {formatNumber(kpis.completed)}
             </div>
           </div>
 
-          <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+          <div className="p-2.5 sm:p-3.5 bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Progress On Time</span>
-              <div className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
-                <Clock className="h-4 w-4" />
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Progress On Time</span>
+              <div className="p-1 sm:p-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-400">
+                <Clock className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
             </div>
-            <div className="mt-2 text-xl font-black font-mono text-blue-600 dark:text-blue-400">
+            <div className="mt-1.5 sm:mt-2 text-lg sm:text-xl font-black font-mono text-blue-600 dark:text-blue-400">
               {formatNumber(kpis.onTime)}
             </div>
           </div>
 
-          <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+          <div className="p-2.5 sm:p-3.5 bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Progress Delayed</span>
-              <div className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
-                <AlertTriangle className="h-4 w-4" />
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Progress Delayed</span>
+              <div className="p-1 sm:p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
+                <AlertTriangle className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
             </div>
-            <div className="mt-2 text-xl font-black font-mono text-rose-600 dark:text-rose-400">
+            <div className="mt-1.5 sm:mt-2 text-lg sm:text-xl font-black font-mono text-rose-600 dark:text-rose-400">
               {formatNumber(kpis.delayed)}
             </div>
           </div>
 
-          <div className="p-3.5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
+          <div className="p-2.5 sm:p-3.5 bg-white dark:bg-slate-900 rounded-xl sm:rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Yet to Start / Update</span>
-              <div className="p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                <Layers className="h-4 w-4" />
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Yet to Start / Update</span>
+              <div className="p-1 sm:p-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                <Layers className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               </div>
             </div>
-            <div className="mt-2 text-xl font-black font-mono text-slate-600 dark:text-slate-300">
+            <div className="mt-1.5 sm:mt-2 text-lg sm:text-xl font-black font-mono text-slate-600 dark:text-slate-300">
               {formatNumber(kpis.yetToStartOrUpdate)}
             </div>
           </div>

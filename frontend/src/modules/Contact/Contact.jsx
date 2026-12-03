@@ -1,12 +1,16 @@
 import { useState, useMemo } from "react";
 import { Mail, Phone, Copy, Check, Search, Filter, ShieldAlert, PhoneCall, ChevronDown, RotateCcw } from "lucide-react";
 
+// Nodal officers and their modules, as on the Sagarmanthan 2.0 Contact Us page, limited to the
+// 30 modules in the handover plan (names as in the plan). Officers whose 2.0 modules are all
+// outside the handover (IWT: KPI IWAI) are not listed. National Monetization Pipeline has no
+// nodal officer in 2.0 and is added once one is confirmed.
 const CONTACTS_DATA = [
   {
     initials: "US",
-    name: "Under Secretary(PD-III)",
+    name: "Under Secretary (PD-III)",
     division: "Ports Division",
-    modules: ["Projects", "KPI Major Ports", "Form Builder", "CSR Projects"],
+    modules: ["Projects", "KPI – Major Ports", "Form Builder", "CSR Projects"],
     email: "usports-psw@gov.in",
     phone: "011-23724653"
   },
@@ -14,7 +18,7 @@ const CONTACTS_DATA = [
     initials: "DD",
     name: "Deputy Director",
     division: "Special Initiatives & Projects",
-    modules: ["MIV 2030", "AKV 2047", "GMIS MOU tracking"],
+    modules: ["MIV 2030", "GMIS MoU"],
     email: "ddports-psw@gov.in",
     phone: "011-23705360"
   },
@@ -22,7 +26,7 @@ const CONTACTS_DATA = [
     initials: "US",
     name: "Under Secretary",
     division: "IC Division",
-    modules: ["Foreign Visit", "KPI CMEC"],
+    modules: ["Foreign Visits"],
     email: "usic-psw@gov.in",
     phone: "011-23719207"
   },
@@ -36,25 +40,17 @@ const CONTACTS_DATA = [
   },
   {
     initials: "US",
-    name: "Under Secreatry(MA)",
+    name: "Under Secretary (MA)",
     division: "Shipping Division",
-    modules: ["KPI DGS"],
+    modules: ["KPI – DGS"],
     email: "usma-psw@gov.in",
     phone: "011-23717731"
   },
   {
     initials: "US",
-    name: "Under Secretary(IWT-I&II)",
-    division: "IWT Division",
-    modules: ["IWT"],
-    email: "psw-usiw2@gov.in",
-    phone: "011-23357558"
-  },
-  {
-    initials: "US",
     name: "Under Secretary",
     division: "DGLL Division",
-    modules: ["KPI DGLL"],
+    modules: ["KPI – DGLL"],
     email: "usparl-psw@gov.in",
     phone: "011-23719480"
   },
@@ -68,33 +64,33 @@ const CONTACTS_DATA = [
   },
   {
     initials: "US",
-    name: "Under Secretary(SBR & CSL)",
+    name: "Under Secretary (SBR & CSL)",
     division: "Shipping Division",
-    modules: ["KPI-CSL"],
+    modules: ["KPI – CSL"],
     email: "usshipping2-psw@gov.in",
     phone: "011-23311659"
   },
   {
     initials: "US",
-    name: "Under Secretary(Marine Developemnt and SU)",
+    name: "Under Secretary (Marine Development and SU)",
     division: "Shipping Division",
-    modules: ["KPI-SCI"],
+    modules: ["KPI – SCI"],
     email: "ussml-psw@gov.in",
     phone: "011-23356711"
   },
   {
     initials: "US",
-    name: "Under Secretary(CS & MT)",
+    name: "Under Secretary (CS & MT)",
     division: "Shipping Division",
-    modules: ["KPI-IMU"],
+    modules: ["KPI – IMU"],
     email: "uscsit-psw@gov.in",
     phone: "011-23356711"
   },
   {
     initials: "US",
-    name: "Under Secretary(ALHW & Media)",
+    name: "Under Secretary (ALHW & Media)",
     division: "ALHW Division",
-    modules: ["Media outreach"],
+    modules: ["Media Outreach"],
     email: "usalhw-psw@gov.in",
     phone: "011-23731270"
   },
@@ -102,15 +98,15 @@ const CONTACTS_DATA = [
     initials: "US",
     name: "Under Secretary",
     division: "Administration Division",
-    modules: ["HR Management", "Young Professionals", "Consultant Appointment", "Attendance", "E office", "Court Cases", "Acts and rules", "Bills,pre-constitution acts"],
+    modules: ["HR", "Young Professionals", "Consultant Appointment", "Attendance", "E-Office", "Court Cases", "Acts & Rules", "Bills & Pre-Constitution Acts"],
     email: "us.admn-ship@gov.in",
     phone: "011-23356711"
   },
   {
     initials: "US",
-    name: "Under Secretary(Coord-I&II)",
+    name: "Under Secretary (Coord-I & II)",
     division: "Coordination Division",
-    modules: ["Gem procurement", "Cabinet notes-MOPSW", "Cabinet notes-other ministries", "VIP reference", "Audit paras", "Interstate and Interministerial Issues", "Drishti portal", "Knowledge repository", "Senior Officer Meetings", "MOPSW Tracker"],
+    modules: ["GeM Procurement", "Cabinet Notes – MoPSW", "Cabinet Notes – Other Ministries", "VIP References", "Audit Paras", "OVOD"],
     email: "uscoord1-psw@gov.in",
     phone: "011-23711139"
   }

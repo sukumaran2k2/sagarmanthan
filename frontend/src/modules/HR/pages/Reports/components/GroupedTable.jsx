@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import Table from '../../../../../components/Table';
 import { cellValue, headerLabel, leafColumns } from '../reportUtils';
 
@@ -18,6 +18,8 @@ const PAGE_SIZE = 10;
 const PINNED_MIN = 110;
 const PINNED_MAX = 240;
 
+const sameRows = (a, b) => a === b || (a !== null && b !== null && a.length === b.length && a.every((r, i) => r === b[i]));
+
 function TextCell({ value }) {
   return (
     <span title={value === '' ? undefined : String(value)} className="line-clamp-2 whitespace-normal break-words leading-[17px]">
@@ -31,10 +33,48 @@ function TextCell({ value }) {
  * for every header level (grouped headers), and a pinned dark grand-total row.
  * Columns: { headerName, field, children, value(row, index), align, minWidth, emphasis }.
  *
+ * Every column except S.No has a header filter. `onColumnFilter(rows)` receives the rows left
+ * by those filters (null when none is set) so totals and exports can follow them; changing
+ * `filterResetKey` clears them. `allRows` (the rows before the search) decides each column's
+ * type and width, so typing in the search box never swaps or drops a filter.
+ *
  * Alignment: S.No and text columns (department, organisation, post...) are left-aligned;
  * number columns are centred. A column's own `align` wins.
  */
-export default function GroupedTable({ columns, rows, totals, loading, emptyMessage = 'No data available' }) {
+export default function GroupedTable({
+  columns,
+  rows,
+  allRows = rows,
+  totals,
+  loading,
+  emptyMessage = 'No data available',
+  headerHeight,
+  onColumnFilter,
+  filterResetKey = 0,
+}) {
+  const apiRef = useRef(null);
+  const reportedRef = useRef(null);
+
+  useEffect(() => {
+    const api = apiRef.current;
+    if (filterResetKey && api && !api.isDestroyed?.()) api.setFilterModel(null);
+  }, [filterResetKey]);
+
+  // Runs whenever the grid's rows change, whether from a column filter or from new data.
+  const handleModelUpdated = ({ api }) => {
+    apiRef.current = api;
+    let kept = null;
+    if (api.isAnyFilterPresent()) {
+      kept = [];
+      api.forEachNodeAfterFilter((node) => kept.push(node.data.row));
+    }
+    if (sameRows(reportedRef.current, kept)) return;
+    reportedRef.current = kept;
+    // Serial numbers follow the filtered order, as they do in the exports.
+    api.refreshCells({ force: true });
+    onColumnFilter?.(kept);
+  };
+
   const gridColumns = useMemo(() => {
     const leaves = leafColumns(columns);
     // A column is numeric when every non-empty value in it is a number; the serial column
@@ -43,7 +83,7 @@ export default function GroupedTable({ columns, rows, totals, loading, emptyMess
       leaves.map((col) => {
         if (col.align) return [col, col.align];
         if (col.value) return [col, 'left'];
-        const values = rows.map((r, i) => cellValue(col, r, i)).filter((v) => v !== '');
+        const values = allRows.map((r, i) => cellValue(col, r, i)).filter((v) => v !== '');
         return [col, values.length && values.every(isNumeric) ? 'center' : 'left'];
       })
     );
@@ -60,10 +100,11 @@ export default function GroupedTable({ columns, rows, totals, loading, emptyMess
     const pinnedWidth = (col) => {
       const longest = Math.max(
         headerLabel(col).length,
-        ...rows.map((r, i) => String(cellValue(col, r, i)).length),
+        ...allRows.map((r, i) => String(cellValue(col, r, i)).length),
         0
       );
-      return Math.min(PINNED_MAX, Math.max(PINNED_MIN, Math.round(longest * 7.2 + 40)));
+      // 64px covers the cell padding and the header's filter button.
+      return Math.min(PINNED_MAX, Math.max(PINNED_MIN, Math.round(longest * 7.2 + 64)));
     };
 
     // colId from the column's position in the header tree (unique, stable across renders).
@@ -79,6 +120,8 @@ export default function GroupedTable({ columns, rows, totals, loading, emptyMess
       const align = alignOf.get(col) || 'center';
       const serial = Boolean(col.value);
       const frozen = pinned.has(col);
+      const numericColumn = !serial && allRows.some((r, i) => cellValue(col, r, i) !== '') &&
+        allRows.every((r, i) => { const v = cellValue(col, r, i); return v === '' || isNumeric(v); });
       return {
         colId: `c${path}`,
         headerName: headerLabel(col),
@@ -92,11 +135,25 @@ export default function GroupedTable({ columns, rows, totals, loading, emptyMess
         pinned: frozen ? 'left' : undefined,
         lockPinned: frozen,
         sortable: false,
-        filter: false,
+        ...(serial
+          ? { filter: false }
+          : numericColumn
+            ? {
+                filter: 'agNumberColumnFilter',
+                // Blank cells stay blank to the filter instead of counting as 0.
+                filterValueGetter: (p) => {
+                  const v = cellValue(col, p.data.row, p.data.i);
+                  return v === '' ? null : Number(v);
+                },
+              }
+            : { filter: 'agTextColumnFilter' }),
+        ...(headerHeight ? { wrapHeaderText: true, autoHeaderHeight: true } : {}),
         cellRenderer: align === 'left' && !serial ? TextCell : undefined,
         valueGetter: (p) => {
-          if (p.node.rowPinned) return col.value ? '' : totals?.[col.field] ?? '';
-          return cellValue(col, p.data.row, p.data.i);
+          // The totals travel with the pinned row, so new totals never rebuild the columns
+          // (which would close an open filter).
+          if (p.node.rowPinned) return col.value ? '' : p.data.totals?.[col.field] ?? '';
+          return cellValue(col, p.data.row, serial ? p.node.rowIndex ?? p.data.i : p.data.i);
         },
         cellClass: [
           align === 'left' ? 'hr-rpt-left' : 'hr-rpt-center',
@@ -107,10 +164,10 @@ export default function GroupedTable({ columns, rows, totals, loading, emptyMess
       };
     };
     return columns.map((c, i) => toGrid(c, String(i)));
-  }, [columns, rows, totals]);
+  }, [columns, allRows, headerHeight]);
 
   const rowData = useMemo(() => wrapRows(rows), [rows]);
-  const pinnedBottomRowData = useMemo(() => (totals && rows.length ? [{ total: true }] : undefined), [totals, rows.length]);
+  const pinnedBottomRowData = useMemo(() => (totals && rows.length ? [{ totals }] : undefined), [totals, rows.length]);
 
   return (
     <div className={`hr-report-grid ${rows.length ? "hr-report-has-rows" : ""}`}>
@@ -118,11 +175,13 @@ export default function GroupedTable({ columns, rows, totals, loading, emptyMess
         rowData={rowData}
         columnDefs={gridColumns}
         pinnedBottomRowData={pinnedBottomRowData}
+        onModelUpdated={handleModelUpdated}
         loading={loading}
         loadingMessage="Loading report..."
         pagination
         paginationPageSize={PAGE_SIZE}
         rowHeight={ROW_HEIGHT}
+        {...(headerHeight ? { headerHeight } : {})}
         color="var(--module-report-header-bg, #4b2424)"
         suppressMovableColumns
         overlayNoRowsTemplate={`<span class="text-sm font-semibold text-slate-500">${emptyMessage}</span>`}

@@ -1,14 +1,13 @@
-import { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react';
+import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { RefreshCw, TrendingUp, BarChart3, Layers, Clock } from 'lucide-react';
 import * as am5 from '@amcharts/amcharts5';
 import * as am5xy from '@amcharts/amcharts5/xy';
 import am5themes_Animated from '@amcharts/amcharts5/themes/Animated';
 import { fetchParliamentaryIssueDashboard } from '../api';
 import ChartExportMenu from '../../../components/ChartExportMenu';
+import TableExportMenu from '../../../components/TableExportMenu';
 import { chartColors, useIsDark } from '../../../utils/amCharts';
-import { MoreVertical, FileSpreadsheet, Printer } from 'lucide-react';
-
-const COMPLETED_STAGE_NAMES = ['Matter Disposed', 'Replay sent'];
+import { COMMON_TOASTS } from '../../../utils/notify';
 
 function KpiCard({ label, value, subtext, icon: Icon, valueColorClass, iconWrapClass, subtextColorClass }) {
   return (
@@ -47,7 +46,7 @@ function StageDistributionChart({ data, onRootReady }) {
     const xRenderer = am5xy.AxisRendererX.new(root, {});
     xRenderer.labels.template.setAll({ fontSize: 10, fill: am5.color(c.text), fontWeight: '600' });
     xRenderer.grid.template.setAll({ stroke: am5.color(c.grid), strokeDasharray: [3, 3] });
-    const xAxis = chart.xAxes.push(am5xy.ValueAxis.new(root, { renderer: xRenderer, min: 0 }));
+    const xAxis = chart.xAxes.push(am5xy.ValueAxis.new(root, { renderer: xRenderer, min: 0, maxPrecision: 0, extraMax: 0.2 }));
     const series = chart.series.push(am5xy.ColumnSeries.new(root, { xAxis, yAxis, valueXField: 'note_count', categoryYField: 'stage_name', tooltip: am5.Tooltip.new(root, { labelText: '{categoryY}: [bold]{valueX}[/]' }) }));
     series.columns.template.setAll({ fill: am5.color(0x6366f1), stroke: am5.color(0x6366f1), height: am5.percent(60), cornerRadiusTR: 3, cornerRadiusBR: 3 });
     series.bullets.push(() => am5.Bullet.new(root, { locationX: 1, sprite: am5.Label.new(root, { text: '{valueX}', fill: am5.color(c.value), centerY: am5.p50, centerX: am5.p0, dx: 6, fontSize: 11, fontWeight: '700', populateText: true }) }));
@@ -80,7 +79,7 @@ function WingWiseChart({ data, onRootReady }) {
     const xRenderer = am5xy.AxisRendererX.new(root, {});
     xRenderer.labels.template.setAll({ fontSize: 10, fill: am5.color(c.text), fontWeight: '600' });
     xRenderer.grid.template.setAll({ stroke: am5.color(c.grid), strokeDasharray: [3, 3] });
-    const xAxis = chart.xAxes.push(am5xy.ValueAxis.new(root, { renderer: xRenderer, min: 0 }));
+    const xAxis = chart.xAxes.push(am5xy.ValueAxis.new(root, { renderer: xRenderer, min: 0, maxPrecision: 0, extraMax: 0.2 }));
     const series = chart.series.push(am5xy.ColumnSeries.new(root, { xAxis, yAxis, valueXField: 'pending_count', categoryYField: 'wing_name', tooltip: am5.Tooltip.new(root, { labelText: '{categoryY}: [bold]{valueX}[/]' }) }));
     series.columns.template.setAll({ fill: am5.color(0x6366f1), stroke: am5.color(0x6366f1), height: am5.percent(60), cornerRadiusTR: 3, cornerRadiusBR: 3 });
     series.bullets.push(() => am5.Bullet.new(root, { locationX: 1, sprite: am5.Label.new(root, { text: '{valueX}', fill: am5.color(c.value), centerY: am5.p50, centerX: am5.p0, dx: 6, fontSize: 11, fontWeight: '700', populateText: true }) }));
@@ -98,93 +97,7 @@ function PendingDays({ days }) {
   return <span className={`font-bold text-xs ${cls}`}>{days}</span>;
 }
 
-function TableExportMenu({ headers, data, fileName = 'export', title = 'Report' }) {
-  const [isOpen, setIsOpen] = useState(false);
-  const menuRef = useRef(null);
-
-  useEffect(() => {
-    function handleClickOutside(event) {
-      if (menuRef.current && !menuRef.current.contains(event.target)) setIsOpen(false);
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const handleExcel = () => {
-    setIsOpen(false);
-    if (!data?.length) return;
-    let csv = '\uFEFF' + headers.map((h) => `"${String(h).replace(/"/g, '""')}"`).join(',') + '\r\n';
-    data.forEach((row) => {
-      csv += Object.values(row).map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',') + '\r\n';
-    });
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `${fileName}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
-
-  const handlePrint = () => {
-    setIsOpen(false);
-    if (!data?.length) return;
-    const printWindow = window.open('', '_blank');
-    if (!printWindow) return;
-    const headHtml = headers.map((h) => `<th style="border:1px solid #cbd5e1;padding:8px 10px;text-align:left;background:#6366f1;color:#fff;font-size:11px;font-weight:bold;text-transform:uppercase;">${h}</th>`).join('');
-    const rowsHtml = data.map((row, i) => {
-      const bg = i % 2 === 0 ? '#ffffff' : '#f8fafc';
-      const cells = Object.values(row).map((v) => `<td style="border:1px solid #e2e8f0;padding:6px 8px;font-size:11px;">${String(v ?? '')}</td>`).join('');
-      return `<tr style="background:${bg};">${cells}</tr>`;
-    }).join('');
-    printWindow.document.write(`
-      <!DOCTYPE html><html><head><title>${title}</title>
-      <style>body{font-family:-apple-system,sans-serif;color:#1e293b;padding:24px}h1{font-size:16px;color:#6366f1;margin-bottom:4px;font-weight:800;text-transform:uppercase}p{font-size:11px;color:#64748b;margin-top:0;margin-bottom:16px}table{width:100%;border-collapse:collapse;margin-top:12px}@media print{body{padding:0}}</style>
-      </head><body><h1>${title}</h1><p>Generated on: ${new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
-      <table><thead><tr>${headHtml}</tr></thead><tbody>${rowsHtml}</tbody></table>
-      <script>window.onload=function(){setTimeout(function(){window.print();},300);}</script>
-      </body></html>
-    `);
-    printWindow.document.close();
-  };
-
-  return (
-    <div className="relative inline-block" ref={menuRef}>
-      <button
-        type="button"
-        onClick={() => setIsOpen((v) => !v)}
-        title="Export options"
-        className="flex items-center justify-center w-8 h-8 rounded-lg bg-transparent border-none text-white/90 hover:bg-white/10 transition cursor-pointer"
-      >
-        <MoreVertical className="h-4 w-4" />
-      </button>
-      {isOpen && (
-        <div className="absolute right-0 top-full mt-1.5 w-52 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-50 overflow-hidden">
-          <button
-            type="button"
-            onClick={handleExcel}
-            className="flex items-center gap-2.5 w-full px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer border-none bg-transparent text-left"
-          >
-            <FileSpreadsheet className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-            <span>CSV (Excel)</span>
-          </button>
-          <button
-            type="button"
-            onClick={handlePrint}
-            className="flex items-center gap-2.5 w-full px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer border-none bg-transparent text-left border-t border-slate-100 dark:border-slate-800"
-          >
-            <Printer className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-            <span>Print / PDF</span>
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default function ParliamentaryIssueDashboard() {
+export default function ParliamentaryIssueDashboard({ notify }) {
   const [distChartRoot, setDistChartRoot] = useState(null);
   const [wingChartRoot, setWingChartRoot] = useState(null);
 
@@ -195,15 +108,20 @@ export default function ParliamentaryIssueDashboard() {
     let cancelled = false;
     fetchParliamentaryIssueDashboard()
       .then((res) => { if (!cancelled) setResult({ key: reloadKey, data: res.data, error: null }); })
-      .catch(() => { if (!cancelled) setResult({ key: reloadKey, data: null, error: 'Failed to load dashboard data.' }); });
+      .catch((err) => {
+        if (cancelled) return;
+        console.error('Parliamentary Issues dashboard:', err);
+        setResult({ key: reloadKey, data: null, error: 'Failed to load dashboard data.' });
+        // The inline message alone is easy to miss on a long page
+        notify?.(COMMON_TOASTS.loadFailed('The parliamentary issues dashboard'));
+      });
     return () => { cancelled = true; };
-  }, [reloadKey]);
+  }, [reloadKey, notify]);
   const loading = result?.key !== reloadKey;
   const data = loading ? null : result.data;
   const error = loading ? null : result.error;
 
   const { kpi, lastDataUpdate, heatMap = [], wingWise = [], longPending = [] } = data || {};
-  const distData = useMemo(() => heatMap.filter((s) => !COMPLETED_STAGE_NAMES.includes(s.stage_name)), [heatMap]);
 
   if (loading) return (
     <div className="flex items-center justify-center py-20 text-slate-400 text-sm">
@@ -218,24 +136,25 @@ export default function ParliamentaryIssueDashboard() {
     </div>
   );
 
-  const heatMapExportData = heatMap.map((row) => ({
-    Stage: row.stage_name,
-    Count: row.note_count,
-    'Avg days': row.note_count ? row.avg_days : '—',
-    'Max days': row.note_count ? row.max_days : '—',
-  }));
+  // The shared TableExportMenu takes rows as arrays, in the same order as its headers
+  const heatMapExportRows = heatMap.map((row) => [
+    row.stage_name,
+    row.note_count,
+    row.note_count ? row.avg_days : '—',
+    row.note_count ? row.max_days : '—',
+  ]);
 
-  const longPendingExportData = longPending.map((row, i) => ({
-    'S.No': i + 1,
-    Subject: row.subject,
-    Wing: row.wing_name,
-    'Current stage': row.current_stage,
-    'Last Updated': row.updated_date ? new Date(row.updated_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—',
-    Days: row.pending_days,
-  }));
+  const longPendingExportRows = longPending.map((row, i) => [
+    i + 1,
+    row.subject,
+    row.wing_name,
+    row.current_stage,
+    row.updated_date ? new Date(row.updated_date).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '—',
+    row.pending_days,
+  ]);
 
   return (
-    <div className="space-y-5 bg-gradient-to-br from-indigo-50 via-white to-purple-50 dark:from-indigo-950/25 dark:via-slate-950 dark:to-purple-950/20 rounded-3xl p-6">
+    <div className="space-y-5 bg-gradient-to-br from-indigo-50 via-white to-purple-50 dark:from-indigo-950/25 dark:via-slate-950 dark:to-purple-950/20 rounded-2xl sm:rounded-3xl p-3 sm:p-6">
       <div className="flex items-center justify-between">
         <p className="text-[10px] text-slate-700 dark:text-slate-300 font-semibold">
           Last updated date: {lastDataUpdate
@@ -244,7 +163,7 @@ export default function ParliamentaryIssueDashboard() {
         </p>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
         <KpiCard
           label="Total parliamentary issues"
           value={kpi?.total}
@@ -284,19 +203,19 @@ export default function ParliamentaryIssueDashboard() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden h-[460px] flex flex-col">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden h-[380px] sm:h-[460px] flex flex-col">
           <div className="bg-gradient-to-r from-[#1e1b4b] to-[#6366f1] px-5 py-3 flex items-center justify-between flex-shrink-0">
             <h3 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-1.5">
               <span className="text-indigo-200">1.</span> Stage-wise heat map
             </h3>
             <TableExportMenu
               headers={['Stage', 'Count', 'Avg days', 'Max days']}
-              data={heatMapExportData}
+              rows={heatMapExportRows}
               fileName="parliamentary_issue_stage_heat_map"
               title="Parliamentary Issues Stage-wise Heat Map"
             />
           </div>
-          <div className="overflow-hidden flex-1 p-3">
+          <div className="flex-1 p-3 overflow-auto">
             <div className="rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800">
             <table className="w-full text-[11px] border-collapse">
               <thead>
@@ -321,7 +240,7 @@ export default function ParliamentaryIssueDashboard() {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden h-[460px] flex flex-col">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden h-[380px] sm:h-[460px] flex flex-col">
           <div className="bg-gradient-to-r from-[#1e1b4b] to-[#6366f1] px-5 py-3 flex items-center justify-between flex-shrink-0">
             <h3 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-1.5">
               <span className="text-indigo-200">2.</span> Current stage distribution
@@ -330,7 +249,7 @@ export default function ParliamentaryIssueDashboard() {
           </div>
           <div className="p-5 flex-1 overflow-hidden flex flex-col">
             <div className="flex-1 min-h-0">
-              <StageDistributionChart data={distData} onRootReady={setDistChartRoot} />
+              <StageDistributionChart data={heatMap} onRootReady={setDistChartRoot} />
             </div>
             <p className="text-[9px] text-slate-600 dark:text-slate-300 text-center mt-1 flex-shrink-0">Number of issues →</p>
           </div>
@@ -338,7 +257,7 @@ export default function ParliamentaryIssueDashboard() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden h-[460px] flex flex-col">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden h-[380px] sm:h-[460px] flex flex-col">
           <div className="bg-gradient-to-r from-[#1e1b4b] to-[#6366f1] px-5 py-3 flex items-center justify-between flex-shrink-0">
             <h3 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-1.5">
               <span className="text-indigo-200">3.</span> Wing-wise pending issues (active)
@@ -353,7 +272,7 @@ export default function ParliamentaryIssueDashboard() {
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden h-[460px] flex flex-col">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden h-[380px] sm:h-[460px] flex flex-col">
           <div className="bg-gradient-to-r from-[#1e1b4b] to-[#6366f1] px-5 py-3 flex items-center justify-between flex-shrink-0">
             <h3 className="text-xs font-black text-white uppercase tracking-wider flex items-center gap-1.5">
               <span className="text-indigo-200">4.</span> Long pending issues
@@ -361,7 +280,7 @@ export default function ParliamentaryIssueDashboard() {
             </h3>
             <TableExportMenu
               headers={['S.No', 'Subject', 'Wing', 'Current stage', 'Last Updated', 'Days']}
-              data={longPendingExportData}
+              rows={longPendingExportRows}
               fileName="long_pending_parliamentary_issues"
               title="Long Pending Parliamentary Issues (Top 10)"
             />

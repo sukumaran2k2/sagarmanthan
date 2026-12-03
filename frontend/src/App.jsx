@@ -5,12 +5,13 @@ import LoginView from './modules/Login/Login';
 import WelcomeView from './modules/Welcome/Welcome';
 import Loader from './components/Loader';
 import { Activity, Sparkles } from 'lucide-react';
+import { useLanguage } from './context/LanguageContext.jsx';
 import { TAB_USER_MODULE_PERMISSION, TAB_USER_MASTER_MANAGEMENT, TAB_USER_LIST, normalizeTab } from './utils/moduleAccess';
 import { resetAllStores } from './stores/resetRegistry';
-import { endSession, SESSION_EXPIRED_EVENT } from './utils/sessionRefresh';
+import { signOut, SESSION_EXPIRED_EVENT } from './utils/sessionRefresh';
 
 // Lazy-loaded feature modules for code splitting and instant initial page load
-const LandingView = lazy(() => import('./modules/Landing/Landing'));
+const HomeView = lazy(() => import('./modules/Home/HomeView'));
 const Projects = lazy(() => import('./modules/Projects/Projects'));
 const CSRProjectsView = lazy(() => import('./modules/CSRProjects/CSRProjects'));
 const GMISMOUView = lazy(() => import('./modules/GMISMOU/GMISMOU'));
@@ -19,7 +20,6 @@ const OVODView = lazy(() => import('./modules/OVOD/OVOD'));
 const CapexView = lazy(() => import('./modules/Capex/Capex'));
 const EOfficeView = lazy(() => import('./modules/EOffice/EOffice'));
 const AttendanceView = lazy(() => import('./modules/Attendance/Attendance'));
-const CPGRAMSView = lazy(() => import('./modules/CPGRAMS/CPGRAMS'));
 const CabinetNotes = lazy(() => import('./modules/CabinetNotesMOPSW/CabinetNotesMOPSW'));
 const CabinetNotesOther = lazy(() => import('./modules/CabinetNotesOther/CabinetNotesOther'));
 const ParliamentaryIssues = lazy(() => import('./modules/ParliamentaryIssues/ParliamentaryIssues'));
@@ -29,21 +29,28 @@ const ConsultantAppointmentView = lazy(() => import('./modules/ConsultantAppoint
 const ProfileView = lazy(() => import('./modules/Profile/Profile'));
 const AuditParaView = lazy(() => import('./modules/AuditPara/AuditPara'));
 const VIPReferenceView = lazy(() => import('./modules/VIPReference/VIPReference'));
+const ForeignVisitView = lazy(() => import('./modules/ForeignVisit/ForeignVisit'));
 const MediaOutreachView = lazy(() => import('./modules/MediaOutreach/MediaOutreach'));
 const BillsPreConstitutionsView = lazy(() => import('./modules/BillsPreConstitutions/BillsPreConstitutions'));
 const ActsAndRulesView = lazy(() => import('./modules/ActsAndRules/ActsAndRules'));
 const GEMProcurementView = lazy(() => import('./modules/GEMProcurement/GEMProcurement'));
 const KPIDGLLView = lazy(() => import('./modules/KPIDGLL/KPIDGLL'));
+const KPIDGSView = lazy(() => import('./modules/KPIDGS/KPIDGS'));
 const CSLView = lazy(() => import('./modules/CSL/CSL'));
 const IMUView = lazy(() => import('./modules/IMU/IMU'));
 const SCIView = lazy(() => import('./modules/SCI/SCI'));
+const NMPView = lazy(() => import('./modules/NMP/NMP'));
 const UserMatrix = lazy(() => import('./modules/UserManagement/UserMatrix'));
 const FormBuilderView = lazy(() => import('./modules/FormBuilder/FormBuilder'));
 const MasterManagement = lazy(() => import("./modules/MasterManagement/pages/masterManagement"));
 const ContactUs = lazy(() => import('./modules/Contact/Contact'));
+const CourtCasesView = lazy(() => import('./modules/CourtCases/CourtCases'));
 
 // Major Ports Components
 import { PortsDashboardView, PortsEntryAccessView, PortsInputFormView, PortsReportsView } from './modules/MajorPorts/MajorPorts';
+import { getAccessToken, watchForCopiedTab } from './utils/tabSession';
+import useIdleSignOut from './utils/useIdleSignOut';
+import IdleWarningDialog from './components/IdleWarningDialog';
 
 const INITIAL_PROJECTS = [
   {
@@ -155,11 +162,12 @@ const INITIAL_PROJECTS = [
 export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useLanguage();
 
   const [projects, setProjects] = useState(INITIAL_PROJECTS);
   const [toasts, setToasts] = useState([]);
   const [isLoggedIn, setIsLoggedIn] = useState(() => {
-    return !!localStorage.getItem('accessToken');
+    return !!getAccessToken();
   });
   const [showWelcome, setShowWelcome] = useState(() => {
     // Show welcome page each session (cleared on tab close)
@@ -209,26 +217,38 @@ export default function App() {
   }, [isLoggedIn]);
 
   const handleLogout = () => {
-    endSession();
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
+    signOut();
     setIsLoggedIn(false);
   };
 
   // The session could not be renewed: sign out and say so on the login page, instead of
   // staying "signed in" without a token (which showed Access Restricted)
-  const [sessionExpired, setSessionExpired] = useState(false);
+  const [loginNotice, setLoginNotice] = useState('');
   useEffect(() => {
-    const onExpired = () => {
-      endSession();
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      setSessionExpired(true);
+    const onExpired = (event) => {
+      signOut({ keepServerSession: event.detail?.keepServerSession });
+      setLoginNotice('Your session has expired. Please log in again.');
       setIsLoggedIn(false);
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, onExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
+
+  // A duplicated tab must sign in on its own
+  useEffect(() => watchForCopiedTab(() => {
+    if (!getAccessToken()) return;
+    signOut({ keepServerSession: true });
+    setLoginNotice('');
+    setIsLoggedIn(false);
+  }), []);
+
+  // Idle sign-out ends this tab only; other signed-in tabs keep the server session
+  const handleIdle = useCallback(() => {
+    signOut({ keepServerSession: true });
+    setLoginNotice('');
+    setIsLoggedIn(false);
+  }, []);
+  const { warningDeadline, stayActive } = useIdleSignOut({ enabled: isLoggedIn, onIdle: handleIdle });
 
   if (!isLoggedIn) {
     if (showWelcome) {
@@ -244,10 +264,10 @@ export default function App() {
     return (
       <LoginView
         onLogin={() => {
-          setSessionExpired(false);
+          setLoginNotice('');
           handleLoginSuccess();
         }}
-        notice={sessionExpired ? 'Your session has expired. Please log in again.' : ''}
+        notice={loginNotice}
       />
     );
   }
@@ -256,7 +276,7 @@ export default function App() {
     <>
       <Suspense fallback={
         <div className="min-h-screen flex items-center justify-center bg-slate-50">
-          <Loader message="Loading Sagarmanthan portal telemetry..." fullPage={true} />
+          <Loader message={t('Loading Sagarmanthan portal telemetry...')} fullPage={true} />
         </div>
       }>
         <Routes>
@@ -276,9 +296,9 @@ export default function App() {
               />
             }
           >
-            {/* Landing Route */}
+            {/* Home: welcome banner and data entry status */}
             <Route index element={
-              <LandingView 
+              <HomeView
                 onNavigate={(tab, subKpi) => {
                   const norm = normalizeTab(tab);
                   const slug = ROUTE_MAP[norm] !== undefined ? ROUTE_MAP[norm] : norm;
@@ -391,23 +411,38 @@ export default function App() {
               />
             } />
 
-            <Route path="projects/project/lumpsum-iwai" element={
-              <Projects
-                projects={projects}
-                onAddProject={handleAddProject}
-                onAddSubProject={handleAddSubProject}
-                triggerNotification={triggerNotification}
-              />
-            } />
-            <Route path="projects/lumpsum-iwai" element={
-              <Projects
-                projects={projects}
-                onAddProject={handleAddProject}
-                onAddSubProject={handleAddSubProject}
-                triggerNotification={triggerNotification}
-              />
-            } />
+{/* LumpSum IWAI */}
+<Route
+  path="projects/project/lumpsum-iwai-list"
+  element={<Projects onGoHome={() => navigate('/')} triggerNotification={triggerNotification} />}
+/>
 
+<Route
+  path="projects/project/lumpsum-iwai-input-form"
+  element={<Projects onGoHome={() => navigate('/')} triggerNotification={triggerNotification} />}
+/>
+
+{/* <Route
+  path="projects/project/lumpsum-iwai-dashboard"
+  element={<Projects onGoHome={() => navigate('/')} triggerNotification={triggerNotification} />}
+/> */}
+
+{/* <Route
+  path="projects/project/lumpsum-iwai-reports"
+  element={<Projects onGoHome={() => navigate('/')} triggerNotification={triggerNotification} />}
+/> */}
+  
+
+<Route
+  path="projects/lumpsum-iwai/reports"
+  element={
+    <Projects
+      onGoHome={() => navigate('/')}
+      triggerNotification={triggerNotification}
+    />
+  }
+/>
+            {/* Canonical drop-request route. All other spellings redirect here. */}
             <Route path="projects/project/view-drop-request" element={
               <Projects
                 projects={projects}
@@ -416,30 +451,9 @@ export default function App() {
                 triggerNotification={triggerNotification}
               />
             } />
-            <Route path="projects/project/drop-requests" element={
-              <Projects
-                projects={projects}
-                onAddProject={handleAddProject}
-                onAddSubProject={handleAddSubProject}
-                triggerNotification={triggerNotification}
-              />
-            } />
-            <Route path="projects/view-drop-request" element={
-              <Projects
-                projects={projects}
-                onAddProject={handleAddProject}
-                onAddSubProject={handleAddSubProject}
-                triggerNotification={triggerNotification}
-              />
-            } />
-            <Route path="projects/drop-requests" element={
-              <Projects
-                projects={projects}
-                onAddProject={handleAddProject}
-                onAddSubProject={handleAddSubProject}
-                triggerNotification={triggerNotification}
-              />
-            } />
+            <Route path="projects/project/drop-requests" element={<Navigate to="/projects/project/view-drop-request" replace />} />
+            <Route path="projects/view-drop-request" element={<Navigate to="/projects/project/view-drop-request" replace />} />
+            <Route path="projects/drop-requests" element={<Navigate to="/projects/project/view-drop-request" replace />} />
 
             <Route path="projects/project/reports" element={
               <Projects
@@ -510,7 +524,8 @@ export default function App() {
             <Route path="kpi/major-ports" element={<Navigate to="/kpi/major-ports/major-ports-input-form" replace />} />
             <Route path="kpi/major-ports/*" element={<Navigate to="/kpi/major-ports/major-ports-input-form" replace />} />
 
-            {/* KPI - DGLL, CSL, IMU, SCI */}
+            {/* KPI - DGS, DGLL, CSL, IMU, SCI */}
+            <Route path="kpi/dgs/*" element={<KPIDGSView triggerNotification={triggerNotification} />} />
             <Route path="kpi/dgll/*" element={<KPIDGLLView triggerNotification={triggerNotification} />} />
             <Route path="kpi/csl/*" element={<CSLView triggerNotification={triggerNotification} />} />
             <Route path="kpi/imu/*" element={<IMUView triggerNotification={triggerNotification} />} />
@@ -530,13 +545,16 @@ export default function App() {
             {/* Finance - Capex */}
             <Route path="finance/capex/*" element={<CapexView triggerNotification={triggerNotification} />} />
 
+            {/* Finance - NMP (National Monetisation Pipeline) */}
+            <Route path="finance/nmp/*" element={<NMPView triggerNotification={triggerNotification} />} />
+
             {/* Governance Routes */}
             <Route path="governance/e-office/*" element={<EOfficeView triggerNotification={triggerNotification} />} />
             <Route path="governance/attendance/*" element={<AttendanceView triggerNotification={triggerNotification} />} />
-            <Route path="governance/cpgrams" element={<CPGRAMSView />} />
             <Route path="governance/cabinet-notes/*" element={<CabinetNotes triggerNotification={triggerNotification} />} />
             <Route path="governance/cabinet-notes-other-ministry/*" element={<CabinetNotesOther triggerNotification={triggerNotification} />} />
             <Route path="governance/vip-reference/*" element={<VIPReferenceView triggerNotification={triggerNotification} />} />
+            <Route path="governance/foreign-visit/*" element={<ForeignVisitView triggerNotification={triggerNotification} />} />
             <Route path="governance/media-outreach/*" element={<MediaOutreachView triggerNotification={triggerNotification} />} />
             <Route path="governance/parliamentary-issue/*" element={<ParliamentaryIssues triggerNotification={triggerNotification} />} />
             <Route path="governance/parliamentary-issues/*" element={<ParliamentaryIssues triggerNotification={triggerNotification} />} />
@@ -544,7 +562,7 @@ export default function App() {
             <Route path="governance/gem-procurements/*" element={<GEMProcurementView triggerNotification={triggerNotification} />} />
 
             {/* Legal Routes */}
-            <Route path="legal/courtcases" element={<ActsAndRulesView triggerNotification={triggerNotification} />} />
+            <Route path="legal/court-cases/*" element={<CourtCasesView triggerNotification={triggerNotification} />} />
             <Route path="legal/acts-rules/*" element={<BillsPreConstitutionsView triggerNotification={triggerNotification} />} />
             <Route path="legal/acts-and-rules" element={<ActsAndRulesView triggerNotification={triggerNotification} />} />
 
@@ -582,15 +600,15 @@ export default function App() {
                 <div className="h-16 w-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mb-4 border border-blue-100 shadow-inner">
                   <Sparkles className="h-7 w-7 text-blue-600" />
                 </div>
-                <h3 className="text-sm font-bold text-slate-800 font-display">SAGARMANTHAN - Active Panel</h3>
+                <h3 className="text-sm font-bold text-slate-800 font-display">{t('SAGARMANTHAN - Active Panel')}</h3>
                 <p className="text-xs text-slate-500 max-w-md mt-1 leading-relaxed">
-                  This module is currently processing real-time telemetry from the Ministry databases.
+                  {t('This module is currently processing real-time telemetry from the Ministry databases.')}
                 </p>
                 <button
                   onClick={() => navigate('/')}
                   className="mt-6 px-4 py-2 bg-blue-650 hover:bg-blue-705 text-white font-bold text-xs rounded-lg shadow transition cursor-pointer"
                 >
-                  Back to Home
+                  {t('Back to Home')}
                 </button>
               </div>
             } />
@@ -598,7 +616,11 @@ export default function App() {
         </Routes>
       </Suspense>
 
-      {/* Floating Network Check FAB (Positioned at bottom-6 below SagarBot) */}
+      {warningDeadline && (
+        <IdleWarningDialog deadline={warningDeadline} onStay={stayActive} onSignOut={handleLogout} />
+      )}
+
+      {/* Floating Network Check FAB */}
       <div className="fixed bottom-6 right-6 z-40 flex items-center space-x-3 select-none">
         <div 
           onClick={() => {
@@ -610,10 +632,10 @@ export default function App() {
           <Activity className="h-4 w-4 text-blue-600 animate-pulse" />
           <div className="flex flex-col text-left">
             <span className="text-[11px] font-black text-slate-700 dark:text-slate-200 group-hover:underline">
-              Network Tester
+              {t('Network Tester')}
             </span>
             <span className="text-[9px] text-slate-400 font-semibold">
-              Speed & Latency
+              {t('Speed & Latency')}
             </span>
           </div>
         </div>
@@ -624,7 +646,7 @@ export default function App() {
             setShowNetworkCheck(true);
           }}
           className="w-14 h-14 bg-gradient-to-tr from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 active:scale-95 text-white rounded-full shadow-2xl cursor-pointer transition-all hover:shadow-blue-500/30 flex items-center justify-center ring-4 ring-blue-500/20 hover:ring-blue-500/40"
-          title="Check Network Speed & Compatibility"
+          title={t('Check Network Speed & Compatibility')}
           aria-label="Network Check"
         >
           <Activity className="h-6 w-6" />

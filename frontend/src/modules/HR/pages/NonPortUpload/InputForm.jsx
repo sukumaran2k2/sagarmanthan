@@ -136,10 +136,16 @@ export default function NonPortMonthlyUploadForm({ triggerNotification, onCancel
       XLSX.writeFile(wb, 'Non_Port_Vacancy_Details_Template.xlsx');
       notify('Template downloaded successfully!', 'success');
     } catch (err) {
-      console.error('Template Download Error:', err);
-      notify('Failed to generate template', 'error');
+      console.error('Download Error:', err);
+      notify(failMsg, 'error');
     }
   };
+
+  const handleDownloadTemplate = () =>
+    downloadPublicFile('Vacancy_Details_Template.xlsx', 'Template downloaded successfully!', 'Failed to download template');
+
+  const handleDownloadSop = () =>
+    downloadPublicFile('StandardOperatingProcedure.pdf', 'SOP downloaded successfully!', 'Failed to download SOP');
 
   const handleFileChange = (file) => {
     if (!file) return;

@@ -53,6 +53,7 @@ export default function NewCourseUpgradationInputForm({
     setSubmitting(true);
     try {
       await saveNewCourseUpgradation({
+        courseId: editData?.course_id, // an edit names its entry; the server checks it still exists
         financialYear,
         noOfCourseOffered: numericValues[0],
         noOfCourseUpgraded: numericValues[1],
@@ -118,7 +119,7 @@ export default function NewCourseUpgradationInputForm({
           </span>
           <div className="flex items-center space-x-3">
           {onBack && (
-            <button type="button" onClick={onBack} className="px-4.5 py-2.5 border border-slate-250 dark:border-slate-700 text-slate-655 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer">
+            <button type="button" onClick={onBack} className="px-4.5 py-2.5 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 rounded-xl text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer">
               Discard
             </button>
           )}

@@ -6,6 +6,7 @@ import fs from 'fs';
 import path from 'path';
 import { pool } from "../../db.js";
 import { getDataScope } from "../../middleware/dataScope.js";
+import { checkProjectBasics } from "./projectValidation.js";
 import { fileURLToPath } from 'url';
 import { CONNREFUSED } from 'dns';
 import nodemailer from "nodemailer";
@@ -41,6 +42,8 @@ async function createNewProject(req, res)
         const newProjectOutputUnits = normalizeStr(req.body.newProjectOutputUnits);
         let projectOutcome = normalizeStr(req.body.projectOutcome);
         const newProjectOutcomeUnits = normalizeStr(req.body.newProjectOutcomeUnits);
+        const nameOfPromoter         = normalizeStr(req.body.nameOfPromoter ?? '').trim() || null;
+        const nameOfConcessionaire   = normalizeStr(req.body.nameOfConcessionaire ?? '').trim() || null;
         const capacityAddition = normalizeNum(req.body.capacityAddition);
         let sourceOfFunding = normalizeArr(req.body.sourceOfFunding);
         let gbsComponents = normalizeNum(req.body.gbsComponents);
@@ -68,8 +71,24 @@ async function createNewProject(req, res)
         const selectedStage = normalizeNum(req.body.selectedStage) ?? 0;
 
         const userID = normalizeStr(req.body.userID);
-        const organisationID = normalizeStr(req.body.organisationID);
-        const wingID = normalizeStr(req.body.wingID);
+        let organisationID = normalizeStr(req.body.organisationID);
+        let wingID = normalizeStr(req.body.wingID);
+
+        const basicsError = checkProjectBasics({ projectName, estimatedProjectCost, projectInitiatedDate, targetCompletionDate });
+        if (basicsError) {
+            return res.status(400).json({ message: basicsError });
+        }
+
+        // Organisation users always create projects for their own organisation (QC PRJ-BE-03);
+        // Ministry / Master users keep the organisation sent with the form.
+        const dataScope = getDataScope(req.user || {});
+        if (dataScope.isOrganisation) {
+            if (!Number.isFinite(dataScope.organisationId) || dataScope.organisationId <= 0) {
+                return res.status(403).json({ message: 'Your account is not linked to an organisation.' });
+            }
+            organisationID = String(dataScope.organisationId);
+            wingID = normalizeStr(req.user.wingId);
+        }
 
         let onSubProjectAvailable = normalizeNum(req.body.onSubProjectAvailable) ?? 0;
         const subProjectNum = normalizeNum(req.body.subProjectNum) ?? 0;
@@ -146,6 +165,8 @@ async function createNewProject(req, res)
         request.input("newProjectOutputUnits", newProjectOutputUnits);
         request.input("projectOutcome", projectOutcome);
         request.input("newProjectOutcomeUnits", newProjectOutcomeUnits);
+        request.input("nameOfPromoter", nameOfPromoter);
+        request.input("nameOfConcessionaire", nameOfConcessionaire);
         request.input("capacityAddition", capacityAddition);
         request.input("sourceOfFunding", sourceOfFunding);
         request.input("gbsComponents", gbsComponents);
@@ -182,7 +203,7 @@ async function createNewProject(req, res)
             addProjectQuery = (`INSERT INTO tbl_project (project_id, organisation_id, wing_id, project_name, project_type,
                 on_sub_project_available, sub_projec_num, project_brief, estimated_cost, mode_of_implememtation, implememtation_type, 
                 primary_ia_id, secondary_ia_id, project_category_id, scheme_id, initiative_id, target_completion_date, project_output_id, 
-                project_outcome_id, capacity_addition, source_of_funding_id, is_sagarmala_funded, gbs_components,iebr_components, 
+                project_outcome_id, promoter_name, contractor_name, capacity_addition, source_of_funding_id, is_sagarmala_funded, gbs_components,iebr_components, 
                 ppp_components, loans_components, multilateral_components, state_gov_fund_components, pmmsy_components,
                 sagarmala_components, other_source_funding_comp, primary_funding_agency_id, secondary_funding_agency_id, state_id, 
                 district_id, taluka_id, village_id, mp_constituency_id, on_land_acquisition, land_area_req, on_acquisition_completed, 
@@ -191,7 +212,7 @@ async function createNewProject(req, res)
                 VALUES (@projectID, @organisationID, @wingID, @projectName, @projectType, @onSubProjectAvailable, @subProjectNum, @projectBrief, 
                 @estimatedProjectCost, @implementationMode, @implementationType, @primaryImplementingAgency, 
                 @secondaryImplementingAgency,  @projectCategory, @scheme, @initiative, @targetCompletionDate,
-                @projectOutput, @projectOutcome, @capacityAddition, @sourceOfFunding,@sagarmalaFunding, @gbsComponents, @iebrComponents,
+                @projectOutput, @projectOutcome, @nameOfPromoter, @nameOfConcessionaire, @capacityAddition, @sourceOfFunding,@sagarmalaFunding, @gbsComponents, @iebrComponents,
                 @pppComponents, @loansComponents, @multiFundComponents, @stateGovFundComponents, @pmmsyComponents, @sagarmalaComponents,         
                 @otherSourceFundingComp, @primaryFundingAgency, @secondaryFundingAgency, @state, @district, @taluka, @village, 
                 @mpConstituency, @onLandAcquistion, @landAreaReq, @onAcquisitionCompleted, @selectedStage, @selectedStage, @projectInitiatedDate,
@@ -234,6 +255,8 @@ async function createNewProject(req, res)
                 subReq.input("targetCompletionDate", targetCompletionDate);
                 subReq.input("projectOutput", projectOutput);
                 subReq.input("projectOutcome", projectOutcome);
+                subReq.input("nameOfPromoter", nameOfPromoter);
+                subReq.input("nameOfConcessionaire", nameOfConcessionaire);
                 subReq.input("capacityAddition", capacityAddition);
                 subReq.input("sourceOfFunding", sourceOfFunding);
                 subReq.input("sagarmalaFunding", sagarmalaFunding);
@@ -265,7 +288,7 @@ async function createNewProject(req, res)
                     sub_project_name, sub_project_type, sub_project_brief, sub_estimated_cost, sub_mode_of_implememtation,
                     sub_implememtation_type, sub_primary_ia_id, sub_secondary_ia_id, sub_project_category_id,
                     sub_scheme_id, sub_initiative_id, sub_target_completion_date, sub_project_output_id,                    
-                    sub_project_outcome_id, sub_capacity_addition, sub_source_of_funding_id, sub_is_sagarmala_funded, sub_gbs_components,
+                    sub_project_outcome_id, sub_promoter_name, sub_contractor_name, sub_capacity_addition, sub_source_of_funding_id, sub_is_sagarmala_funded, sub_gbs_components,
                     sub_iebr_components, sub_ppp_components, sub_loans_components, sub_multilateral_components, 
                     sub_state_gov_fund_components, sub_pmmsy_components, sub_sagarmala_components, sub_other_source_funding_comp,
                     sub_primary_funding_agency_id, sub_secondary_funding_agency_id, sub_state_id, sub_district_id, sub_taluka_id, sub_village_id,
@@ -276,7 +299,7 @@ async function createNewProject(req, res)
                     VALUES (@projectID, @subProjectID, @organisationID, @wingID, @subProjectName, @projectType, @projectBrief, 
                     @estimatedProjectCost, @implementationMode, @implementationType, @primaryImplementingAgency, 
                     @secondaryImplementingAgency,  @projectCategory, @scheme, @initiative, @targetCompletionDate,
-                    @projectOutput, @projectOutcome, @capacityAddition, @sourceOfFunding, @sagarmalaFunding, @gbsComponents, @iebrComponents,
+                    @projectOutput, @projectOutcome, @nameOfPromoter, @nameOfConcessionaire, @capacityAddition, @sourceOfFunding, @sagarmalaFunding, @gbsComponents, @iebrComponents,
                     @pppComponents, @loansComponents, @multiFundComponents, @stateGovFundComponents, @pmmsyComponents,
                     @sagarmalaComponents, @otherSourceFundingComp,  @primaryFundingAgency, @secondaryFundingAgency, @state, @district, 
                     @taluka, @village, @mpConstituency, @onLandAcquistion, @landAreaReq, @onAcquisitionCompleted, 

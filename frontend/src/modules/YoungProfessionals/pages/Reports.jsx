@@ -4,10 +4,8 @@ import { Building2 } from 'lucide-react';
 import { fetchYpReport, fetchYpWingCandidates, fetchYPDivisionWiseCandidates, fetchYoungProfessionals } from '../api';
 import { useNotifier, getErrorMessage, toastError } from '../../../utils/notify';
 import ReportTable from '../../../components/ReportTable';
-import { useAICopilot } from '../../../context/AICopilotContext';
 
 export default function Reports({ triggerNotification }) {
-  const { registerReport, clearReport } = useAICopilot();
   const notify = useNotifier(triggerNotification);
   const [reportView, setReportView] = useState('all');
 
@@ -425,7 +423,11 @@ export default function Reports({ triggerNotification }) {
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', wordBreak: 'break-word', whiteSpace: 'normal' }}>
                 <a
                   href="#"
-                  onClick={(e) => { e.preventDefault(); openBackendFile('/download-yp-document', { params: { fileName } }).catch((err) => console.error('Document could not be opened:', err)); }}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    const baseName = fileName.split('/').pop().split('\\').pop() || 'appointment_order.pdf';
+                    openBackendFile('/download-yp-document', { params: { fileName }, download: true, fileName: baseName }).catch((err) => console.error('Document could not be opened:', err));
+                  }}
                   style={{
                     fontWeight: 600,
                     fontSize: 13,
@@ -561,23 +563,6 @@ export default function Reports({ triggerNotification }) {
     }
   }), []);
 
-  useEffect(() => {
-    if (aggregatedData && aggregatedData.length > 0) {
-      registerReport?.({
-        moduleName: 'Young Professionals',
-        reportTitle: currentView.title,
-        activeView: currentView.type === 'summary' ? `Summary (${reportView})` : 'Drilldown List',
-        columns: columns,
-        data: aggregatedData,
-        rowCount: aggregatedData.length,
-        pinnedBottom: pinnedBottomRowData,
-        autoOpen: false
-      });
-    }
-    return () => {
-      clearReport?.();
-    };
-  }, [aggregatedData, currentView, columns, reportView, registerReport, clearReport, pinnedBottomRowData]);
 
   const subtitle = useMemo(() => {
     const now = new Date();

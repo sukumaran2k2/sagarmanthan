@@ -1,8 +1,5 @@
-import multer from 'multer';
-import sql from 'mssql';
 import fs from 'fs';
 import path from 'path';
-import xlsx from 'xlsx';
 import { pool } from "../../db.js";
 import { fileURLToPath } from 'url';
 
@@ -29,18 +26,15 @@ async function downloadSampleDocument(req, res) {
         }
     } catch (err) {
         console.error(err);
-        res.status(500).send({ message: err.message });
+        res.status(500).send({ message: "Internal server error" });
     }
 }
 
 
 async function getKpi2_2_List(req, res) {
     const conn = await pool;
-    // const userID = req.params.userID;
 
     try {
-        // const userResult = await conn.query(` SELECT role_id FROM tbl_user WHERE user_id = ${userID} `);
-        // const { role_id } = userResult.recordset[0];
 
         const result = await conn.query(`
             SELECT 
@@ -58,7 +52,6 @@ async function getKpi2_2_List(req, res) {
                 application_date,
                 application_date_fy,
                 status,
-                current_stage,
                 approval_or_rejection_date,
                 rejection_date,
                 remarks_for_rejections,
@@ -71,7 +64,7 @@ async function getKpi2_2_List(req, res) {
         // }
 
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -106,7 +99,7 @@ async function checkData_2_2(req, res)
         }
     
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.status(500).json({ message: "An error occurred while checking the data."});
     }
 };
@@ -225,7 +218,7 @@ async function addDgsKpi2_2_1Data(req, res)
       
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -305,7 +298,7 @@ async function editDgsKpi2_2_1Data(req, res)
       
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -324,7 +317,7 @@ async function getUpdateMmd_2_2Data(req, res)
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -351,7 +344,7 @@ async function downloadFASampleDocument(req, res) {
         }
     } catch (err) {
         console.error(err);
-        res.status(500).send({ message: err.message });
+        res.status(500).send({ message: "Internal server error" });
     }
 }
 
@@ -386,7 +379,7 @@ async function checkData_2_2_Fa(req, res)
         }
     
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.status(500).json({ message: "An error occurred while checking the data."});
     }
 };
@@ -531,7 +524,7 @@ async function addDgsKpi2_2_Fa_Data(req, res)
                
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -539,11 +532,8 @@ async function addDgsKpi2_2_Fa_Data(req, res)
 
 async function getKpi2_2_FA_List(req, res) {
     const conn = await pool;
-    // const userID = req.params.userID;
 
     try {
-        // const userResult = await conn.query(` SELECT role_id FROM tbl_user WHERE user_id = ${userID} `);
-        // const { role_id } = userResult.recordset[0];
 
         const result = await conn.query(`
         SELECT 
@@ -578,7 +568,7 @@ async function getKpi2_2_FA_List(req, res) {
         // }
 
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -698,7 +688,7 @@ async function editDgsKpi2_2_Fa_Data(req, res)
                
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -717,7 +707,7 @@ async function getUpdateMmd_2_2Fa_Data(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };

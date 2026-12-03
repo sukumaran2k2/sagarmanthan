@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { useLocation } from 'react-router-dom';
 import { axiosInstance as api } from '../api';
-import { getCurrentUserId, isSuperAdmin, getDataScopeCode } from '../utils/authSession';
+import { getCurrentUserId, isSuperAdmin, getDataScopeCode, getSessionClaims } from '../utils/authSession';
 import sagarmanthanLogo from '../assets/sagarmanthan_logo.png';
 import {
   canAccessTab,
@@ -13,6 +12,7 @@ import {
 } from '../utils/moduleAccess';
 import { canCreateModule } from '../utils/modulePermissions';
 import { useHRPermissions } from '../modules/HR/hooks/useHRPermissions';
+import { useGMISPermissions } from '../modules/GMISMOU/hooks/useGMISPermissions';
 import { hrViewAllows } from '../modules/HR/utils/hrViews';
 import {
   Home,
@@ -25,7 +25,7 @@ import {
   TrendingUp,
   BookMarked,
   FileEdit,
-  LineChart,
+  Plane,
   UserCheck,
   PhoneCall,
   ChevronDown,
@@ -45,17 +45,16 @@ import {
   ListTodo,
   FolderSync,
   FilePieChart,
+  Gavel,
+  Handshake,
   UserX,
   UserPlus,
   BookOpen,
-  FileCheck,
   ClipboardList,
   Network,
   Globe,
-  Milestone,
   CheckCircle,
   HelpCircle,
-  Gavel,
   Shield,
   Menu,
   Target,
@@ -65,34 +64,16 @@ import {
 } from 'lucide-react';
 
 function getLoggedInUserRole() {
-  try {
-    const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
-    if (!token) return 1;
-    const base64Url = token.split(".")[1];
-    if (!base64Url) return 1;
-    const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
-    const jsonPayload = decodeURIComponent(
-      atob(base64)
-        .split("")
-        .map((c) => "%" + ("00" + c.charCodeAt(0).toString(16)).slice(-2))
-        .join("")
-    );
-    const decoded = JSON.parse(jsonPayload);
-    return Number(decoded.roleId || decoded.role_id || decoded.role || 1);
-  } catch {
-    return 1;
-  }
+  const decoded = getSessionClaims();
+  return decoded ? Number(decoded.roleId || decoded.role_id || decoded.role || 1) : 1;
 }
 
 export default function Tabs({ activeTab, setActiveTab }) {
   const [isOpen, setIsOpen] = useState(false);
   const [expandedMenus, setExpandedMenus] = useState({});
   const [dropRequestCount, setDropRequestCount] = useState(0);
-  // Skip the drop-request count on HR pages
-  const isHrPage = useLocation().pathname.startsWith('/hr/');
 
   useEffect(() => {
-    if (isHrPage) return undefined;
     let isMounted = true;
     const fetchDropRequestsCount = async () => {
       try {
@@ -119,7 +100,7 @@ export default function Tabs({ activeTab, setActiveTab }) {
       clearInterval(interval);
       window.removeEventListener('drop-request-updated', fetchDropRequestsCount);
     };
-  }, [isHrPage]);
+  }, []);
 
   const isOrgUser = useMemo(() => {
     const scope = String(getDataScopeCode() || '').toUpperCase();
@@ -134,19 +115,34 @@ export default function Tabs({ activeTab, setActiveTab }) {
   const canCreateConsultant = canCreateModule('CONSULTANT_APPOINTMENT');
   const canCreateYp = canCreateModule('YOUNG_PROFESSIONAL');
   const canCreateCapex = canCreateModule('CAPEX');
+  const canCreateAuditPara = canCreateModule('AUDIT_PARAS');
+
+  // Modules whose page offers its Input Form only with Create, so the menu hides it without Create.
+  // Major Ports is left out: its Input Form item also opens the Targets/Actuals lists.
+  const INPUT_FORM_MODULES = [
+    'CSR_PROJECTS', 'KPI_DGLL', 'KPI_CSL', 'KPI_IMU', 'KPI_SCI', 'CABINET_NOTES_OTHER_MINISTRIES',
+    'VIP_REFERENCE', 'FOREIGN_VISIT', 'MEDIA_OUTREACH', 'BILLS_PRE_CONSTITUTION', 'NMP', 'MIV_2030',
+    'DRISHTI_PORTAL',
+  ];
+  const canCreateIn = Object.fromEntries(INPUT_FORM_MODULES.map((code) => [code, canCreateModule(code)]));
+  // GMIS has its own rules (ministry roles, users with no row), so it uses the module's own hook
+  const { canAdd: canCreateGmis } = useGMISPermissions();
+  const inputFormKey = `${INPUT_FORM_MODULES.map((code) => (canCreateIn[code] ? 1 : 0)).join('')}${canCreateGmis ? 1 : 0}`;
+  const withCreate = (allowed, items) => (allowed ? items : []);
   // HR pages follow the user's HR view (Major Port / non-port / Secretary / ministry), as in the HR tab bar
   const { hrView, canViewVacancy: canViewHrVacancy, canViewAdministration: canViewHrAdmin } = useHRPermissions();
 
   const accessKey = (() => {
-    try {
-      const t = localStorage.getItem('accessToken');
-      if (!t) return '';
-      const payload = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
-      const codes = payload?.allowedModuleCodes;
-      return `${payload?.roleCode || ''}|${Array.isArray(codes) ? codes.join(',') : ''}|piCreate:${canCreateParliamentary ? 1 : 0}|cnCreate:${canCreateCabinetMopsw ? 1 : 0}|caCreate:${canCreateConsultant ? 1 : 0}|ypCreate:${canCreateYp ? 1 : 0}|cxCreate:${canCreateCapex ? 1 : 0}`;
-    } catch {
-      return `piCreate:${canCreateParliamentary ? 1 : 0}|cnCreate:${canCreateCabinetMopsw ? 1 : 0}|caCreate:${canCreateConsultant ? 1 : 0}|ypCreate:${canCreateYp ? 1 : 0}|cxCreate:${canCreateCapex ? 1 : 0}`;
-    }
+    const createFlags = `piCreate:${canCreateParliamentary ? 1 : 0}|cnCreate:${canCreateCabinetMopsw ? 1 : 0}|caCreate:${canCreateConsultant ? 1 : 0}|ypCreate:${canCreateYp ? 1 : 0}|cxCreate:${canCreateCapex ? 1 : 0}`;
+    const claims = getSessionClaims();
+    if (!claims) return createFlags;
+    const codes = claims.allowedModuleCodes;
+    // Read ticks decide which modules the menu shows, so a change to them must rebuild it
+    const readCodes = (Array.isArray(claims.modulePermissions) ? claims.modulePermissions : [])
+      .filter((p) => p.read ?? p.canRead ?? p.can_read)
+      .map((p) => p.moduleCode || p.module_code)
+      .join(',');
+    return `${claims.roleCode || ''}|${Array.isArray(codes) ? codes.join(',') : ''}|read:${readCodes}|${createFlags}`;
   })();
 
   const m = (moduleCode, item) => ({ ...item, moduleCode });
@@ -170,7 +166,7 @@ export default function Tabs({ activeTab, setActiveTab }) {
             m('PROJECTS', { label: 'Projects Less Than 5 Cr', tab: 'projects-less5cr', icon: Coins }),
             m('PROJECTS', { label: 'Lumpsum - IWAI', tab: 'projects-lumpsum', icon: TrendingUp }),
             ...(!isOrgUser ? [m('PROJECTS', { label: 'View Drop Request', tab: 'projects-dropRequests', icon: FolderSync })] : []),
-            m('PROJECTS', { label: 'Reports', tab: 'projects-reports', icon: FilePieChart }),
+            ...(!isOrgUser ? [m('PROJECTS', { label: 'Reports', tab: 'projects-reports', icon: FilePieChart })] : []),
           ]
         },
         {
@@ -181,7 +177,7 @@ export default function Tabs({ activeTab, setActiveTab }) {
                 m('CSR_PROJECTS', { label: 'CSR Dashboard', tab: 'CSR Dashboard', icon: LayoutDashboard }),
                 m('CSR_PROJECTS', { label: 'CSR Fund Details', tab: 'CSR Fund Details', icon: Coins }),
                 m('CSR_PROJECTS', { label: 'CSR Project List', tab: 'CSR Project List', icon: ListTodo }),
-                m('CSR_PROJECTS', { label: 'Input Form', tab: 'CSR Input Form', icon: PlusCircle }),
+                ...withCreate(canCreateIn.CSR_PROJECTS, [m('CSR_PROJECTS', { label: 'Input Form', tab: 'CSR Input Form', icon: PlusCircle })]),
                 m('CSR_PROJECTS', { label: 'Reports', tab: 'CSR Reports', icon: FilePieChart }),
               ]
             : [
@@ -195,12 +191,12 @@ export default function Tabs({ activeTab, setActiveTab }) {
           title: 'Capex',
           icon: Coins,
           items: [
-            m('CAPEX', { label: 'Capex Dashboard', icon: LayoutDashboard, tab: 'Capex Dashboard' }),
-            m('CAPEX', { label: 'Capex Datalist', icon: ClipboardList, tab: 'Capex Datalist' }),
+            m('CAPEX', { label: 'Dashboard', icon: LayoutDashboard, tab: 'Capex Dashboard' }),
+            m('CAPEX', { label: 'Data List', icon: ClipboardList, tab: 'Capex Datalist' }),
             ...(canCreateCapex && !isOrgUser
-              ? [m('CAPEX', { label: 'Capex Input Form', icon: FileEdit, tab: 'Capex Input Form' })]
+              ? [m('CAPEX', { label: 'Input Form', icon: FileEdit, tab: 'Capex Input Form' })]
               : []),
-            m('CAPEX', { label: 'Capex Reports', icon: FilePieChart, tab: 'Capex Reports' }),
+            m('CAPEX', { label: 'Reports', icon: FilePieChart, tab: 'Capex Reports' }),
           ],
         },
       ]
@@ -216,65 +212,59 @@ export default function Tabs({ activeTab, setActiveTab }) {
           title: 'Major Ports',
           icon: Anchor,
           items: [
-            m('KPI_MAJOR_PORTS', { label: 'Major Ports Dashboard', icon: LayoutDashboard }),
-            m('KPI_MAJOR_PORTS', { label: 'Major Ports Input Form', icon: FileEdit }),
+            m('KPI_MAJOR_PORTS', { label: 'Dashboard', tab: 'Major Ports Dashboard', icon: LayoutDashboard }),
+            m('KPI_MAJOR_PORTS', { label: 'Input Form', tab: 'Major Ports Input Form', icon: FileEdit }),
             // Ministry unlocks late traffic entry (the earlier portal's Ministry Access Unlock)
-            ...(!isOrgUser ? [m('KPI_MAJOR_PORTS', { label: 'Major Ports Entry Access', icon: KeyRound })] : []),
+            ...(!isOrgUser ? [m('KPI_MAJOR_PORTS', { label: 'Entry Access', tab: 'Major Ports Entry Access', icon: KeyRound })] : []),
           ]
         },
         {
-          title: 'DSG',
-          icon: ShieldCheck,
+          title: 'DGS',
+          icon: Anchor,
           items: [
-            m('KPI_DGS', { label: 'MMD Master', icon: ClipboardList }),
-            m('KPI_DGS', { label: 'DSG Input Form', icon: FileEdit }),
-            m('KPI_DGS', { label: 'DSG Reports', icon: FilePieChart }),
+            m('KPI_DGS', { label: 'MMD Shipyard', tab: 'MMD SHIPYARD', icon: ClipboardList }),
+            m('KPI_DGS', { label: 'MMD Master', tab: 'MMD Master', icon: ClipboardList }),
+            m('KPI_DGS', { label: 'Input Form', tab: 'DGS Input Form', icon: FileEdit }),
+            m('KPI_DGS', { label: 'Data List', tab: 'DGS Data List', icon: ClipboardList }),
+            m('KPI_DGS', { label: 'Reports', tab: 'DGS Reports', icon: FilePieChart }),
           ]
         },
         {
           title: 'DGLL',
           icon: Compass,
           items: [
-            m('KPI_DGLL', { label: 'DGLL Input Form', icon: FileEdit }),
-            m('KPI_DGLL', { label: 'DGLL Data List', icon: ClipboardList }),
-            m('KPI_DGLL', { label: 'DGLL Reports', icon: FilePieChart }),
+            ...withCreate(canCreateIn.KPI_DGLL, [m('KPI_DGLL', { label: 'Input Form', tab: 'DGLL Input Form', icon: FileEdit })]),
+            m('KPI_DGLL', { label: 'Data List', tab: 'DGLL Data List', icon: ClipboardList }),
+            m('KPI_DGLL', { label: 'Reports', tab: 'DGLL Reports', icon: FilePieChart }),
           ]
         },
         {
           title: 'CSL',
           icon: Layers,
           items: [
-            m('KPI_CSL', { label: 'CSL Input Form', icon: FileEdit }),
-            m('KPI_CSL', { label: 'CSL Data List', icon: ClipboardList }),
-            m('KPI_CSL', { label: 'CSL Reports', icon: FilePieChart }),
+            ...withCreate(canCreateIn.KPI_CSL, [m('KPI_CSL', { label: 'Input Form', tab: 'CSL Input Form', icon: FileEdit })]),
+            m('KPI_CSL', { label: 'Data List', tab: 'CSL Data List', icon: ClipboardList }),
+            m('KPI_CSL', { label: 'Reports', tab: 'CSL Reports', icon: FilePieChart }),
           ]
         },
         {
           title: 'IMU',
           icon: GraduationCap,
           items: [
-            m('KPI_IMU', { label: 'IMU Input Form', icon: FileEdit }),
-            m('KPI_IMU', { label: 'IMU Data List', icon: ClipboardList }),
-            m('KPI_IMU', { label: 'IMU Reports', icon: FilePieChart }),
+            ...withCreate(canCreateIn.KPI_IMU, [m('KPI_IMU', { label: 'Input Form', tab: 'IMU Input Form', icon: FileEdit })]),
+            m('KPI_IMU', { label: 'Data List', tab: 'IMU Data List', icon: ClipboardList }),
+            m('KPI_IMU', { label: 'Reports', tab: 'IMU Reports', icon: FilePieChart }),
           ]
         },
         {
           title: 'SCI',
           icon: Ship,
           items: [
-            m('KPI_SCI', { label: 'SCI Input Form', icon: FileEdit }),
-            m('KPI_SCI', { label: 'SCI Data List', icon: ClipboardList }),
-            m('KPI_SCI', { label: 'SCI Reports', icon: FilePieChart }),
+            ...withCreate(canCreateIn.KPI_SCI, [m('KPI_SCI', { label: 'Input Form', tab: 'SCI Input Form', icon: FileEdit })]),
+            m('KPI_SCI', { label: 'Data List', tab: 'SCI Data List', icon: ClipboardList }),
+            m('KPI_SCI', { label: 'Reports', tab: 'SCI Reports', icon: FilePieChart }),
           ]
         },
-        {
-          title: 'CMEC',
-          icon: Layers,
-          items: [
-            m('KPI_CMEC', { label: 'CMEC Input Form', icon: FileEdit }),
-            m('KPI_CMEC', { label: 'CMEC Reports', icon: FilePieChart }),
-          ]
-        }
       ]
     },
     {
@@ -290,8 +280,9 @@ export default function Tabs({ activeTab, setActiveTab }) {
           label: 'Cabinet Notes - Other Ministries', icon: FileText,
           targetTab: 'Cabinet Notes - Other Ministries',
           subItems: [
+            { label: 'Dashboard', tab: 'Cabinet Notes - Other Ministries', targetSubTab: 'Dashboard', icon: LayoutDashboard },
             { label: 'Data List', tab: 'Cabinet Notes - Other Ministries', targetSubTab: 'Data List', icon: ClipboardList },
-            { label: 'Input Form', tab: 'Cabinet Notes - Other Ministries', targetSubTab: 'Input Form', icon: FileEdit },
+            ...withCreate(canCreateIn.CABINET_NOTES_OTHER_MINISTRIES, [{ label: 'Input Form', tab: 'Cabinet Notes - Other Ministries', targetSubTab: 'Input Form', icon: FileEdit }]),
             { label: 'Reports', tab: 'Cabinet Notes - Other Ministries', targetSubTab: 'Reports', icon: FilePieChart },
           ]
         }),
@@ -301,11 +292,12 @@ export default function Tabs({ activeTab, setActiveTab }) {
           icon: Scale,
           targetTab: 'Parliamentary Issue',
           subItems: [
-            { label: 'Data List', tab: 'Parliamentary Issue', targetSubTab: 'Data List', icon: ClipboardList },
+            { label: 'Dashboard', tab: 'Parliamentary Issue - Dashboard', targetSubTab: 'Dashboard', icon: LayoutDashboard },
+            { label: 'Data List', tab: 'Parliamentary Issue - Data List', targetSubTab: 'Data List', icon: ClipboardList },
             ...(canCreateParliamentary
-              ? [{ label: 'Input Form', tab: 'Parliamentary Issue', targetSubTab: 'Input Form', icon: FileEdit }]
+              ? [{ label: 'Input Form', tab: 'Parliamentary Issue - Input Form', targetSubTab: 'Input Form', icon: FileEdit }]
               : []),
-            { label: 'Reports', tab: 'Parliamentary Issue', targetSubTab: 'Reports', icon: FilePieChart },
+            { label: 'Reports', tab: 'Parliamentary Issue - Reports', targetSubTab: 'Reports', icon: FilePieChart },
           ],
         }),
         m('GEM_PROCUREMENT', { label: 'GEM Procurements', icon: Coins }),
@@ -313,36 +305,57 @@ export default function Tabs({ activeTab, setActiveTab }) {
           label: 'Cabinet Notes - MoPSW', icon: FileText,
           targetTab: 'Cabinet Notes - MoPSW',
           subItems: [
-            { label: 'Data List', tab: 'Cabinet Notes - MoPSW', targetSubTab: 'Data List', icon: ClipboardList },
+            { label: 'Dashboard', tab: 'Cabinet Notes - MoPSW - Dashboard', targetSubTab: 'Dashboard', icon: LayoutDashboard },
+            { label: 'Data List', tab: 'Cabinet Notes - MoPSW - Data List', targetSubTab: 'Data List', icon: ClipboardList },
             ...(canCreateCabinetMopsw
-              ? [{ label: 'Input Form', tab: 'Cabinet Notes - MoPSW', targetSubTab: 'Input Form', icon: FileEdit }]
+              ? [{ label: 'Input Form', tab: 'Cabinet Notes - MoPSW - Input Form', targetSubTab: 'Input Form', icon: FileEdit }]
               : []),
-            { label: 'Reports', tab: 'Cabinet Notes - MoPSW', targetSubTab: 'Reports', icon: FilePieChart },
+            { label: 'Reports', tab: 'Cabinet Notes - MoPSW - Reports', targetSubTab: 'Reports', icon: FilePieChart },
           ]
         }),
         m('VIP_REFERENCE', {
           label: 'VIP Reference', icon: Users,
           targetTab: 'VIP Reference',
           subItems: [
-            { label: 'Data List', tab: 'VIP Reference', targetSubTab: 'Data List', icon: ClipboardList },
-            { label: 'Input Form', tab: 'VIP Reference', targetSubTab: 'Input Form', icon: FileEdit },
-            { label: 'Reports', tab: 'VIP Reference', targetSubTab: 'Reports', icon: FilePieChart },
+            { label: 'Dashboard', tab: 'VIP Reference - Dashboard', targetSubTab: 'Dashboard', icon: LayoutDashboard },
+            { label: 'Data List', tab: 'VIP Reference - Data List', targetSubTab: 'Data List', icon: ClipboardList },
+            ...withCreate(canCreateIn.VIP_REFERENCE, [{ label: 'Input Form', tab: 'VIP Reference - Input Form', targetSubTab: 'Input Form', icon: FileEdit }]),
+            { label: 'Reports', tab: 'VIP Reference - Reports', targetSubTab: 'Reports', icon: FilePieChart },
+          ]
+        }),
+        m('FOREIGN_VISIT', {
+          label: 'Foreign Visit', icon: Plane,
+          targetTab: 'Foreign Visit',
+          subItems: [
+            { label: 'Dashboard', tab: 'Foreign Visit - Dashboard', targetSubTab: 'Dashboard', icon: LayoutDashboard },
+            { label: 'Data List', tab: 'Foreign Visit - Data List', targetSubTab: 'Data List', icon: ClipboardList },
+            ...withCreate(canCreateIn.FOREIGN_VISIT, [{ label: 'Input Form', tab: 'Foreign Visit - Input Form', targetSubTab: 'Input Form', icon: FileEdit }]),
+            { label: 'Reports', tab: 'Foreign Visit - Reports', targetSubTab: 'Reports', icon: FilePieChart },
           ]
         }),
         m('MEDIA_OUTREACH', {
           label: 'Media Outreach', icon: Globe,
           targetTab: 'Media Outreach',
           subItems: [
-            { label: 'Input Form', tab: 'Media Outreach', mediaType: 'add_details', icon: FileEdit },
+            ...withCreate(canCreateIn.MEDIA_OUTREACH, [{ label: 'Input Form', tab: 'Media Outreach', mediaType: 'add_details', icon: FileEdit }]),
             { label: 'Broadcast / TV Media', tab: 'Media Outreach', mediaType: 'broadcast', icon: FileText },
             { label: 'Print Media', tab: 'Media Outreach', mediaType: 'print_media', icon: FileText },
             { label: 'Online', tab: 'Media Outreach', mediaType: 'online', icon: Globe },
             { label: 'Social Media', tab: 'Media Outreach', mediaType: 'social_media', icon: Network },
           ]
         }),
-        m('AUDIT_PARAS', { label: 'Audit Paras', icon: CheckCircle }),
-        m('INTERSTATE_INTERMINISTERIAL', { label: 'Inter State & Inter Ministerial', icon: Network }),
-        m('FOREIGN_VISIT', { label: 'Foreign Visit', icon: Globe }),
+        m('AUDIT_PARAS', {
+          label: 'Audit Paras', icon: CheckCircle,
+          targetTab: 'Audit Paras',
+          subItems: [
+            { label: 'Dashboard', tab: 'Audit Paras - Dashboard', targetSubTab: 'Dashboard', icon: LayoutDashboard },
+            { label: 'Data List', tab: 'Audit Paras - Data List', targetSubTab: 'Data List', icon: ClipboardList },
+            ...(canCreateAuditPara
+              ? [{ label: 'Input Form', tab: 'Audit Paras - Input Form', targetSubTab: 'Input Form', icon: FileEdit }]
+              : []),
+            { label: 'Reports', tab: 'Audit Paras - Reports', targetSubTab: 'Reports', icon: FilePieChart },
+          ]
+        }),
       ]
     },
     {
@@ -380,10 +393,10 @@ export default function Tabs({ activeTab, setActiveTab }) {
           title: 'Consultant Appointment',
           icon: UserPlus,
           items: [
-            m('CONSULTANT_APPOINTMENT', { label: 'Consultant Dashboard', icon: LayoutDashboard }),
-            ...(canCreateConsultant ? [m('CONSULTANT_APPOINTMENT', { label: 'Consultant Input Form', icon: FileEdit })] : []),
-            m('CONSULTANT_APPOINTMENT', { label: 'Consultant Data List', icon: ClipboardList }),
-            m('CONSULTANT_APPOINTMENT', { label: 'Consultant Reports', icon: FilePieChart }),
+            m('CONSULTANT_APPOINTMENT', { label: 'Dashboard', tab: 'Consultant Dashboard', icon: LayoutDashboard }),
+            ...(canCreateConsultant ? [m('CONSULTANT_APPOINTMENT', { label: 'Input Form', tab: 'Consultant Input Form', icon: FileEdit })] : []),
+            m('CONSULTANT_APPOINTMENT', { label: 'Data List', tab: 'Consultant Data List', icon: ClipboardList }),
+            m('CONSULTANT_APPOINTMENT', { label: 'Reports', tab: 'Consultant Reports', icon: FilePieChart }),
           ]
         }
       ]
@@ -395,14 +408,28 @@ export default function Tabs({ activeTab, setActiveTab }) {
       align: 'left-0',
       width: 'w-[260px]',
       items: [
-        m('COURT_CASES', { label: 'Courtcases', icon: Gavel }),
+        m('COURT_CASES', {
+          label: 'Court Cases', icon: Gavel,
+          targetTab: 'Court cases - Arbitration',
+          clickableHeader: true,
+          subItems: [
+            { label: 'Arbitration',  tab: 'Court cases - Arbitration',  icon: Handshake },
+            { label: 'Litigation',   tab: 'Court cases - Litigation',   icon: Gavel },
+            { label: 'Conciliation', tab: 'Court cases - Conciliation', icon: Users },
+            ...withCreate(canCreateIn.COURT_CASES, [
+              { label: 'Input Form', tab: 'Court cases - Input Form', icon: FileEdit },
+            ]),
+            { label: 'Reports',      tab: 'Court cases - Reports',      icon: FilePieChart },
+          ]
+        }),
         m('BILLS_PRE_CONSTITUTION', {
           label: 'Bills/PreConstitutions Act', icon: BookMarked,
           targetTab: 'Bills/PreConstitutions Act',
           clickableHeader: true,
           subItems: [
+            { label: 'Dashboard', tab: 'Bills/PreConstitutions Act', targetSubTab: 'Dashboard', icon: LayoutDashboard },
             { label: 'Data List', tab: 'Bills/PreConstitutions Act', targetSubTab: 'Data List', icon: ClipboardList },
-            { label: 'Input Form', tab: 'Bills/PreConstitutions Act', targetSubTab: 'Input Form', icon: FileEdit },
+            ...withCreate(canCreateIn.BILLS_PRE_CONSTITUTION, [{ label: 'Input Form', tab: 'Bills/PreConstitutions Act', targetSubTab: 'Input Form', icon: FileEdit }]),
             { label: 'Reports', tab: 'Bills/PreConstitutions Act', targetSubTab: 'Reports', icon: FilePieChart },
           ]
         }),
@@ -410,11 +437,33 @@ export default function Tabs({ activeTab, setActiveTab }) {
       ]
     },
     {
+      id: 'nmp',
+      label: 'National Monetization Pipeline',
+      tab: 'NMP Dashboard',
+      icon: DollarSign,
+      // Clicking the menu itself opens the dashboard rather than only revealing the sub-menu.
+      landingTab: 'NMP Dashboard',
+      align: 'left-0',
+      width: 'w-[280px]',
+      defaultTab: 'NMP Dashboard', 
+      items: [
+        { label: 'NMP Dashboard', icon: LayoutDashboard, tab: 'NMP Dashboard' },
+        ...withCreate(canCreateIn.NMP, [{ label: 'NMP Input Form', icon: FileEdit, tab: 'NMP Input Form' }]),
+        { label: 'NMP Data List', icon: ClipboardList, tab: 'NMP Data List' },
+        
+      ]
+    },
+    {
       id: 'vision',
       label: 'Long Term Strategies',
       icon: TrendingUp,
-      align: 'left-0',
+      // Right-aligned so the panel grows leftwards; at left-0 it overflows the viewport whenever
+      // this menu lands near the right edge of the nav bar.
+      align: 'right-0',
       width: 'w-[260px]',
+      // This menu sits near the right end of the nav bar. At left-full the sub-panel would start
+      // roughly 476px right of the button and run off the viewport, so open it leftwards instead.
+      flyoutSide: 'left',
       items: [
         m('MIV_2030', {
           label: 'MIV 2030',
@@ -423,7 +472,7 @@ export default function Tabs({ activeTab, setActiveTab }) {
           subItems: [
             { label: 'Dashboard', tab: 'MIV Dashboard', targetSubTab: 'Dashboard', icon: LayoutDashboard },
             { label: 'Data List', tab: 'MIV Data List', targetSubTab: 'Data List', icon: ClipboardList },
-            { label: 'Input Form', tab: 'MIV Input Form', targetSubTab: 'Input Form', icon: FileEdit },
+            ...withCreate(canCreateIn.MIV_2030, [{ label: 'Input Form', tab: 'MIV Input Form', targetSubTab: 'Input Form', icon: FileEdit }]),
             { label: 'MIV Meetings', tab: 'MIV Meetings', targetSubTab: 'MIV Meetings', icon: Users },
             { label: 'Report', tab: 'MIV Reports', targetSubTab: 'Reports', icon: FilePieChart },
           ]
@@ -435,38 +484,23 @@ export default function Tabs({ activeTab, setActiveTab }) {
           subItems: [
             { label: 'Dashboard', tab: 'GMIS & IMW MoUs', targetSubTab: 'Dashboard', icon: LayoutDashboard },
             { label: 'Data List', tab: 'GMIS & IMW MoUs', targetSubTab: 'Data List', icon: ClipboardList },
-            { label: 'Input Form', tab: 'GMIS & IMW MoUs', targetSubTab: 'Input Form', icon: FileEdit },
+            ...withCreate(canCreateGmis, [{ label: 'Input Form', tab: 'GMIS & IMW MoUs', targetSubTab: 'Input Form', icon: FileEdit }]),
             { label: 'Reports', tab: 'GMIS & IMW MoUs', targetSubTab: 'Reports', icon: FilePieChart },
           ]
         }),
         m('DRISHTI_PORTAL', {
           label: 'Drishti Portal (OVOD)',
           icon: Globe,
-          tab: 'Drishti Portal',
-          targetTab: 'Drishti Portal',
+          tab: 'Drishti Portal (OVOD)',
+          targetTab: 'Drishti Portal (OVOD)',
           subItems: [
-            { label: 'Dashboard', tab: 'Drishti Portal', targetSubTab: 'Dashboard', icon: LayoutDashboard },
-            { label: 'Intervention List', tab: 'Drishti Portal', targetSubTab: 'Interventions', icon: ClipboardList },
-            { label: 'Input Form', tab: 'Drishti Portal', targetSubTab: 'Input-Form', icon: FileEdit },
-            { label: 'Data List', tab: 'Drishti Portal', targetSubTab: 'Data-List', icon: Layers },
-            { label: 'Report', tab: 'Drishti Portal', targetSubTab: 'Report', icon: FilePieChart },
+            { label: 'Dashboard', tab: 'Drishti Portal (OVOD)', targetSubTab: 'Dashboard', icon: LayoutDashboard },
+            { label: 'Intervention List', tab: 'Intervention List', targetSubTab: 'Interventions', icon: ClipboardList },
+            ...withCreate(canCreateIn.DRISHTI_PORTAL, [{ label: 'Input Form', tab: 'Drishti Portal (OVOD) Input Form', targetSubTab: 'Input-Form', icon: FileEdit }]),
+            { label: 'Data List', tab: 'Drishti Portal (OVOD) Data List', targetSubTab: 'Data-List', icon: Layers },
+            { label: 'Report', tab: 'Drishti Portal (OVOD) Reports', targetSubTab: 'Report', icon: FilePieChart },
           ]
         }),
-        m('AKV_2047', { label: 'Vision 2047', icon: Milestone }),
-        m('MIV_2030', { label: 'Maritime India Summit', icon: Anchor }),
-        m('AKV_2047', { label: 'Blue Economy Policy', icon: Globe }),
-      ]
-    },
-    {
-      id: 'knowledge',
-      label: 'Knowledge',
-      icon: BookMarked,
-      align: 'left-0',
-      width: 'w-[220px]',
-      items: [
-        m('KNOWLEDGE_REPOSITORY', { label: 'Research Papers', icon: FileText }),
-        m('KNOWLEDGE_REPOSITORY', { label: 'Policy Documents', icon: BookOpen }),
-        m('KNOWLEDGE_REPOSITORY', { label: 'Guidelines', icon: FileCheck }),
       ]
     },
     {
@@ -481,29 +515,6 @@ export default function Tabs({ activeTab, setActiveTab }) {
         ...(!isOrgUser ? [m('FORM_BUILDER', { label: 'Form Studio', tab: 'Form Studio', icon: FileEdit })] : []),
         m('FORM_BUILDER', { label: 'Form Directory', tab: 'Form Directory', icon: FileText }),
         m('FORM_BUILDER', { label: 'Inbox Forms', tab: 'Inbox Forms', icon: ClipboardList }),
-      ]
-    },
-    {
-      id: 'tracker',
-      label: 'Tracker',
-      icon: LineChart,
-      align: 'right-0',
-      width: 'w-[220px]',
-      items: [
-        m('MOPSW_TRACKER', { label: 'Project Milestones', icon: Milestone }),
-        m('MOPSW_TRACKER', { label: 'Delay Analysis', icon: LineChart }),
-      ]
-    },
-    {
-      id: 'meetings',
-      label: 'Meetings',
-      icon: UserCheck,
-      align: 'right-0',
-      width: 'w-[240px]',
-      items: [
-        m('SENIOR_OFFICE_MEETINGS', { label: 'Meeting Schedule', icon: ClipboardList }),
-        m('SENIOR_OFFICE_MEETINGS', { label: 'Minutes of Meeting', icon: FileText }),
-        m('SENIOR_OFFICE_MEETINGS', { label: 'Action Taken Report', icon: CheckCircle }),
       ]
     },
     ...(isSuperAdmin()
@@ -535,8 +546,44 @@ export default function Tabs({ activeTab, setActiveTab }) {
       directTab: 'Contact Us',
     },
   ]),
-    [accessKey, isOrgUser, canCreateParliamentary, canCreateCabinetMopsw, canCreateConsultant, canCreateYp, canCreateCapex, canViewHrVacancy, canViewHrAdmin, hrView]
+    [accessKey, inputFormKey, isOrgUser, canCreateParliamentary, canCreateCabinetMopsw, canCreateConsultant, canCreateYp, canCreateCapex, canCreateAuditPara, canViewHrVacancy, canViewHrAdmin, hrView]
   );
+
+  // Modules that keep their sub-tab in a store rather than in the URL read the opening tab from
+  // session storage on a first visit, and from an event when they are already on screen.
+  // URL-driven modules need none of this: their menu items carry their own tab/route instead.
+  const SUBTAB_HINTS = {
+    'Cabinet Notes - Other Ministries': ['cabinetNotesOtherInitTab', 'cabinet-notes-other-subtab'],
+    'Cabinet Notes-Other Ministry': ['cabinetNotesOtherInitTab', 'cabinet-notes-other-subtab'],
+    'GMIS & IMW MoUs': ['gmisMouInitTab', 'gmis-mou-subtab'],
+    'GMIS-MoU': ['gmisMouInitTab', 'gmis-mou-subtab'],
+    'Bills/PreConstitutions Act': ['billsPreConstitutionsInitTab', 'bills-preconstitutions-subtab'],
+  };
+
+  const applySubTabHint = (mainTab, sub) => {
+    if (sub.mediaType) sessionStorage.setItem('mediaOutreachInitTab', sub.mediaType);
+    if (!sub.targetSubTab) return;
+    const hint = SUBTAB_HINTS[mainTab];
+    if (!hint) return;
+    const [key, event] = hint;
+    sessionStorage.setItem(key, sub.targetSubTab);
+    window.dispatchEvent(new CustomEvent(event, { detail: sub.targetSubTab }));
+  };
+
+  // A sub-item click: its page, plus the sub-tab hint for store-driven modules
+  const openSubItem = (item, sub) => {
+    const mainTab = sub.tab || item.targetTab || item.label;
+    setActiveTab(mainTab);
+    setIsOpen(false);
+    applySubTabHint(mainTab, sub);
+  };
+
+  // Clicking a module's name opens its Dashboard when it has one, otherwise its own page
+  const openModule = (item) => {
+    const dashboard = item.subItems?.find((sub) => sub.label === 'Dashboard');
+    if (dashboard) openSubItem(item, dashboard);
+    else handleItemClick(item.tab ?? item.label);
+  };
 
   const handleItemClick = (tabOrLabel) => {
     const tab = normalizeTab(tabOrLabel);
@@ -606,8 +653,12 @@ export default function Tabs({ activeTab, setActiveTab }) {
 
             return (
               <div key={menu.id} className="relative group flex-shrink-0">
-                {/* Main Menu Button */}
+                {/* Main Menu Button.
+                    A menu with `landingTab` also opens that page when its label is clicked;
+                    the sub-menu still appears on hover. Without it the parent is hover-only. */}
                 <button
+                  type="button"
+                  onClick={menu.landingTab ? () => handleItemClick(menu.landingTab) : undefined}
                   className={`flex flex-col items-center space-y-0.5 py-1 px-1.5 text-center transition-all duration-200 cursor-pointer rounded-lg hover:bg-slate-50 min-w-16 relative ${
                     isMainMenuActive ? 'text-blue-700 font-bold' : 'text-slate-655 font-semibold hover:text-slate-900'
                   }`}
@@ -631,6 +682,8 @@ export default function Tabs({ activeTab, setActiveTab }) {
                     {hasDropdown && <ChevronDown className="h-2.5 w-2.5 opacity-60" />}
                   </span>
                 </button>
+
+                
 
                 {/* Dropdown Menu Container */}
                 {hasDropdown && (
@@ -738,20 +791,20 @@ export default function Tabs({ activeTab, setActiveTab }) {
                             return (
                               <div key={iIdx} className="relative group/flyout">
                                 <button
-                                  onClick={() => handleItemClick(item.tab ?? item.label)}
+                                  onClick={() => openModule(item)}
                                   className="flex items-center justify-between space-x-2 w-full text-left text-xs font-semibold text-slate-655 hover:text-blue-605 hover:bg-slate-55 transition-all px-2.5 py-1.5 rounded-lg border border-transparent hover:border-slate-100 cursor-pointer group/flyoutbtn"
                                 >
                                   <div className="flex items-center space-x-2">
                                     {ItemIcon && <ItemIcon className="h-4 w-4 text-slate-400" />}
                                     <span>{item.label}</span>
                                   </div>
-                                  <ChevronRight className="h-3 w-3 text-slate-350 group-hover/flyoutbtn:text-blue-500 transition-colors" />
+                                  <ChevronRight className={`h-3 w-3 text-slate-350 group-hover/flyoutbtn:text-blue-500 transition-colors ${menu.flyoutSide === 'left' ? 'rotate-180' : ''}`} />
                                 </button>
                                 {/* Flyout sub-panel on hover */}
-                                <div className="absolute left-full top-0 ml-2 w-52 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-2xl p-3 z-[60] transition-all duration-200 origin-left scale-95 opacity-0 invisible group-hover/flyout:scale-100 group-hover/flyout:opacity-100 group-hover/flyout:visible space-y-1">
+                                <div className={`absolute top-0 w-52 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl rounded-2xl p-3 z-[60] transition-all duration-200 scale-95 opacity-0 invisible group-hover/flyout:scale-100 group-hover/flyout:opacity-100 group-hover/flyout:visible space-y-1 ${menu.flyoutSide === 'left' ? 'right-full mr-2 origin-right' : 'left-full ml-2 origin-left'}`}>
                                   {item.clickableHeader ? (
                                     <button
-                                      onClick={() => { handleItemClick(item.tab ?? item.label); setIsOpen(false); }}
+                                      onClick={() => openModule(item)}
                                       className="w-full text-left text-[10px] font-extrabold text-[#0f417a] dark:text-blue-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-700 pb-1.5 mb-2 hover:text-blue-600 dark:hover:text-blue-300 transition-colors cursor-pointer"
                                     >
                                       {item.label}
@@ -771,80 +824,7 @@ export default function Tabs({ activeTab, setActiveTab }) {
                                           const mainTab = sub.tab || item.targetTab || item.label;
                                           setActiveTab(mainTab);
                                           setIsOpen(false);
-                                          if (sub.mediaType) {
-                                            sessionStorage.setItem('mediaOutreachInitTab', sub.mediaType);
-                                          }
-                                          if (
-                                            sub.targetSubTab &&
-                                            mainTab === 'Parliamentary Issue'
-                                          ) {
-                                            sessionStorage.setItem(
-                                              'parliamentaryIssueInitTab',
-                                              sub.targetSubTab
-                                            );
-                                            window.dispatchEvent(
-                                              new CustomEvent('parliamentary-issue-subtab', {
-                                                detail: sub.targetSubTab,
-                                              })
-                                            );
-                                          }
-                                          if (
-                                            sub.targetSubTab &&
-                                            (mainTab === 'Cabinet Notes - MoPSW' ||
-                                              mainTab === 'Cabinet Notes-MoPSW')
-                                          ) {
-                                            sessionStorage.setItem(
-                                              'cabinetNotesMopswInitTab',
-                                              sub.targetSubTab
-                                            );
-                                            window.dispatchEvent(
-                                              new CustomEvent('cabinet-notes-mopsw-subtab', {
-                                                detail: sub.targetSubTab,
-                                              })
-                                            );
-                                          }
-                                          if (
-                                            sub.targetSubTab &&
-                                            (mainTab === 'MIV 2030' || mainTab === 'MIV2030')
-                                          ) {
-                                            sessionStorage.setItem(
-                                              'miv2030InitTab',
-                                              sub.targetSubTab
-                                            );
-                                            window.dispatchEvent(
-                                              new CustomEvent('miv-2030-subtab', {
-                                                detail: sub.targetSubTab,
-                                              })
-                                            );
-                                          }
-                                          if (
-                                            sub.targetSubTab &&
-                                            (mainTab === 'GMIS & IMW MoUs' || mainTab === 'GMIS-MoU' || mainTab === 'GMISMOU')
-                                          ) {
-                                            sessionStorage.setItem(
-                                              'gmisMouInitTab',
-                                              sub.targetSubTab
-                                            );
-                                            window.dispatchEvent(
-                                              new CustomEvent('gmis-mou-subtab', {
-                                                detail: sub.targetSubTab,
-                                              })
-                                            );
-                                          }
-                                          if (
-                                            sub.targetSubTab &&
-                                            mainTab === 'Bills/PreConstitutions Act'
-                                          ) {
-                                            sessionStorage.setItem(
-                                              'billsPreConstitutionsInitTab',
-                                              sub.targetSubTab
-                                            );
-                                            window.dispatchEvent(
-                                              new CustomEvent('bills-preconstitutions-subtab', {
-                                                detail: sub.targetSubTab,
-                                              })
-                                            );
-                                          }
+                                          applySubTabHint(mainTab, sub);
                                         }}
                                         className="flex items-center space-x-2 w-full text-left text-xs font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all py-1.5 px-2.5 rounded-lg border border-transparent hover:border-slate-100 dark:hover:border-slate-700 cursor-pointer"
                                       >
@@ -1122,67 +1102,8 @@ export default function Tabs({ activeTab, setActiveTab }) {
                                             onClick={() => {
                                               const mainTab = sub.tab || item.targetTab || item.label;
                                               setActiveTab(mainTab);
-                                              if (sub.mediaType) {
-                                                sessionStorage.setItem('mediaOutreachInitTab', sub.mediaType);
-                                              }
-                                              if (
-                                                sub.targetSubTab &&
-                                                mainTab === 'Parliamentary Issue'
-                                              ) {
-                                                sessionStorage.setItem(
-                                                  'parliamentaryIssueInitTab',
-                                                  sub.targetSubTab
-                                                );
-                                                window.dispatchEvent(
-                                                  new CustomEvent('parliamentary-issue-subtab', {
-                                                    detail: sub.targetSubTab,
-                                                  })
-                                                );
-                                              }
-                                              if (
-                                                sub.targetSubTab &&
-                                                (mainTab === 'Cabinet Notes - MoPSW' ||
-                                                  mainTab === 'Cabinet Notes-MoPSW')
-                                              ) {
-                                                sessionStorage.setItem(
-                                                  'cabinetNotesMopswInitTab',
-                                                  sub.targetSubTab
-                                                );
-                                                window.dispatchEvent(
-                                                  new CustomEvent('cabinet-notes-mopsw-subtab', {
-                                                    detail: sub.targetSubTab,
-                                                  })
-                                                );
-                                              }
-                                              if (
-                                                sub.targetSubTab &&
-                                                (mainTab === 'MIV 2030' || mainTab === 'MIV2030')
-                                              ) {
-                                                sessionStorage.setItem(
-                                                  'miv2030InitTab',
-                                                  sub.targetSubTab
-                                                );
-                                                window.dispatchEvent(
-                                                  new CustomEvent('miv2030-subtab', {
-                                                    detail: sub.targetSubTab,
-                                                  })
-                                                );
-                                              }
-                                              if (
-                                                sub.targetSubTab &&
-                                                mainTab === 'Bills/PreConstitutions Act'
-                                              ) {
-                                                sessionStorage.setItem(
-                                                  'billsPreConstitutionsInitTab',
-                                                  sub.targetSubTab
-                                                );
-                                                window.dispatchEvent(
-                                                  new CustomEvent('bills-preconstitutions-subtab', {
-                                                    detail: sub.targetSubTab,
-                                                  })
-                                                );
-                                              }
                                               setIsOpen(false);
+                                              applySubTabHint(mainTab, sub);
                                             }}
                                             className="flex items-center space-x-2 text-left text-[11px] font-semibold transition-all py-1.5 px-2 rounded-md text-slate-500 hover:text-blue-600 hover:bg-slate-100"
                                           >

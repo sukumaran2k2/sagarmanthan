@@ -1,51 +1,14 @@
-import axios from 'axios';
-import { refreshAccessToken } from '../../utils/sessionRefresh';
+import { API_BASE, createApiClient } from '../../api';
 
-export const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3000';
+export { API_BASE };
 
-const api = axios.create({ baseURL: API_BASE });
+const api = createApiClient();
 
-api.interceptors.request.use((config) => {
-  const token = localStorage.getItem('accessToken');
-  if (token) {
-    config.headers = config.headers || {};
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
-});
-
-let refreshPromise = null;
-
-// A new access token comes from the shared session refresh (cookie-based)
-
-api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
-    const original = error.config;
-    if (error.response?.status !== 401 || !original || original._retry) {
-      return Promise.reject(error);
-    }
-    original._retry = true;
-    try {
-      if (!refreshPromise) {
-        refreshPromise = refreshAccessToken().finally(() => {
-          refreshPromise = null;
-        });
-      }
-      const token = await refreshPromise;
-      original.headers = original.headers || {};
-      original.headers.Authorization = `Bearer ${token}`;
-      return api(original);
-    } catch {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      return Promise.reject(error);
-    }
-  }
-);
-
-export function fetchAuditParas(userID) {
-  return api.get('/audit-para', { params: { userID } });
+// The backend scopes the list from the signed-in user's token and ignores any userID sent
+// here, so none is passed - a parameter that looks like it selects whose paras you get,
+// but does not, invites someone to start trusting it later.
+export function fetchAuditParas() {
+  return api.get('/audit-para');
 }
 
 // Dashboard figures; wingId and category ('' = all) narrow them

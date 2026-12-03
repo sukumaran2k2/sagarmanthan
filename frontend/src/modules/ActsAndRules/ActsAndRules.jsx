@@ -1,11 +1,10 @@
 import { useMemo } from 'react';
-import { Scale } from 'lucide-react';
-import PageBanner from '../../components/PageBanner';
 import CopyButton from '../../components/CopyButton';
 import ExportDropdown from '../../components/ExportDropdown';
 import { ACTS_AND_RULES, WINGS } from './actsAndRulesData';
 import { useActsAndRulesStore } from './store/useActsAndRulesStore';
-import { useNotifier, COMMON_TOASTS } from '../../utils/notify';
+import { useNotifier, COMMON_TOASTS, toastError } from '../../utils/notify';
+import { exportGridToExcel, exportGridToPdf } from '../../utils/exportGridReport';
 
 const FILTERS = ['All', ...WINGS];
 
@@ -64,6 +63,22 @@ export default function ActsAndRules({ triggerNotification }) {
     }))
   ), [rows]);
 
+  // The Excel file: one line per rule (an act's rules packed into one cell ran off the cell, so
+  // most of them could not be seen). S.No, Wing and Act are shown on the first line of their block,
+  // as on the page; grouped rules (e.g. Major / Non-Major Port Rules) carry their group.
+  const excelRows = useMemo(() => rows.flatMap((row) => row.entries.flatMap((entry, ei) => {
+    const lines = entry.ruleGroups
+      ? entry.ruleGroups.flatMap((g) => g.rules.map((rule) => ({ group: g.heading, rule })))
+      : (entry.rules.length ? entry.rules : ['—']).map((rule) => ({ group: '', rule }));
+    return lines.map((line, li) => ({
+      sno: ei === 0 && li === 0 ? row.sno : '',
+      wing: ei === 0 && li === 0 ? row.wing : '',
+      act: li === 0 ? entry.act : '',
+      group: line.group,
+      rule: line.rule,
+    }));
+  })), [rows]);
+
   const handleCopy = () => {
     let tsv = ['S.No', 'Wing', 'Act', 'Rule'].join('\t') + '\n';
     flatRows.forEach((r) => {
@@ -75,51 +90,79 @@ export default function ActsAndRules({ triggerNotification }) {
     );
   };
 
+  // Excel and PDF files (not a CSV, which Excel opens with garbled characters, nor a print of the
+  // page): title, wing shown and date on top, one line per act.
   const handleExport = (type) => {
-    if (type === 'Excel') {
-      const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
-      let csv = ['S.No', 'Wing', 'Act', 'Rule'].map(escapeCsv).join(',') + '\n';
-      flatRows.forEach((r) => {
-        csv += [r.sno, r.wing, r.act, r.rule].map(escapeCsv).join(',') + '\n';
-      });
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'acts_and_rules.csv';
-      link.click();
-      URL.revokeObjectURL(url);
-      notify(COMMON_TOASTS.excelExported('acts_and_rules.csv'));
-    } else if (type === 'PDF') {
-      window.print();
+    if (flatRows.length === 0) {
+      notify(COMMON_TOASTS.nothingToExport());
+      return;
+    }
+    const today = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+    const options = {
+      title: 'Acts & Rules',
+      subtitle: `${activeFilter === 'All' ? 'All wings' : `Wing: ${activeFilter}`} | As on ${today}`,
+      // PDF widths fill a landscape A4 page (786 pt inside the margins); long text wraps left-aligned
+      columns: [
+        { headerName: 'S.No', field: 'sno', pdfWidth: 36 },
+        { headerName: 'Wing', field: 'wing', pdfWidth: 70 },
+        { headerName: 'Act', field: 'act', pdfWidth: 190, pdfAlign: 'left' },
+        { headerName: 'Rule', field: 'rule', pdfWidth: 490, pdfAlign: 'left' },
+      ],
+      rows: flatRows,
+      fileName: 'Acts_and_Rules',
+    };
+    const hasGroups = excelRows.some((r) => r.group);
+    const excelOptions = {
+      ...options,
+      columns: [
+        { headerName: 'S.No', field: 'sno' },
+        { headerName: 'Wing', field: 'wing' },
+        { headerName: 'Act', field: 'act', excelMaxWidth: 135 },
+        ...(hasGroups ? [{ headerName: 'Rule Type', field: 'group' }] : []),
+        { headerName: 'Rule', field: 'rule', excelMaxWidth: 190 },
+      ],
+      rows: excelRows,
+      sheetName: 'Acts and Rules',
+    };
+    try {
+      const name = type === 'PDF'
+        ? exportGridToPdf(options)
+        : exportGridToExcel(excelOptions);
+      notify(COMMON_TOASTS.excelExported(name, 'Acts & Rules'));
+    } catch (err) {
+      console.error('Acts & Rules export failed', err);
+      notify(toastError('Export Failed', 'Acts & Rules could not be exported. Please try again.'));
     }
   };
 
   return (
     <div className="module-page-container space-y-6 animate-fade-in">
-      <PageBanner title="Acts & Rules" icon={Scale} />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
-          {FILTERS.map((filter) => (
-            <button
-              key={filter}
-              onClick={() => setActiveFilter(filter)}
-              className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wide transition border ${
-                activeFilter === filter
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
-              }`}
-            >
-              {filter}
-            </button>
-          ))}
+      <div className="module-header-container">
+        <div>
+          <h1 className="module-header-title">Acts & Rules</h1>
+          <p className="module-header-subtitle">Acts, rules and regulations administered by the Ministry of Ports, Shipping and Waterways.</p>
         </div>
 
         <div className="flex items-center gap-2.5">
           <CopyButton onCopy={handleCopy} color="#0f417a" />
           <ExportDropdown onExportExcel={() => handleExport('Excel')} onExportPdf={() => handleExport('PDF')} color="#0f417a" hoverColor="#1a5ba3" />
         </div>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {FILTERS.map((filter) => (
+          <button
+            key={filter}
+            onClick={() => setActiveFilter(filter)}
+            className={`px-4 py-2 rounded-lg text-xs font-bold uppercase tracking-wide transition border ${
+              activeFilter === filter
+                ? 'bg-emerald-600 text-white border-emerald-600'
+                : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+            }`}
+          >
+            {filter}
+          </button>
+        ))}
       </div>
 
       <div className="module-card !p-0 overflow-x-auto">

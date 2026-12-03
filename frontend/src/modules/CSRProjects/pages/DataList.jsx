@@ -8,10 +8,13 @@ import ExportDropdown from '../../../components/ExportDropdown';
 import { fetchCsrProjectsList, fetchCsrExpenditureCost, fetchCsrGalleryFiles, downloadCsrDocument } from '../api';
 import { CSR_FOCUS_AREAS, CSR_STATUSES, FINANCIAL_YEARS } from '../utils/constants';
 import { exportCsrList, formatDate } from '../utils/listExport';
-import { formatCrore } from '../utils/amounts';
+import { formatLakh } from '../utils/amounts';
 import { useCsrStore, DEFAULT_PROJECT_COLS } from '../store/useCsrStore';
 import { CSR_TOASTS } from '../toastMessages';
 import { COMMON_TOASTS, getErrorMessage } from '../../../utils/notify';
+
+// CSR focus area name from its id ('-' when not set)
+const focusName = (id) => CSR_FOCUS_AREAS.find((f) => String(f.id) === String(id))?.name || '-';
 
 const CATEGORIES = [
   { id: 'all', label: 'All' },
@@ -174,7 +177,7 @@ export default function DataList({ notify, permissions, onEdit }) {
     }
   };
 
-  // Tab counts: everything the user may see, before filters (the last answer's, kept while loading)
+  // Tab counts follow the filters and search (the last answer's, kept while loading)
   const countFor = result?.counts || { all: '…', active: '…', completed: '…' };
 
   const availableStatuses = category === 'active'
@@ -198,10 +201,18 @@ export default function DataList({ notify, permissions, onEdit }) {
     ...(!isOrgUser ? [{ key: 'org', label: 'Organisation Name' }] : []),
     { key: 'financial_year', label: 'Financial Year' },
     { key: 'project_name', label: 'Name of the Project' },
-    { key: 'project_value', label: 'Project Value (₹ Cr)' },
+    { key: 'project_value', label: 'Project Value (₹ Lakh)' },
     { key: 'project_status', label: 'Project Status' },
     ...(category === 'completed' ? [{ key: 'completed_on', label: 'Completed On' }] : []),
     { key: 'remarks', label: 'Remarks' },
+    { key: 'updated_date', label: 'Last Updated Date' },
+    { key: 'physical_progress', label: 'Physical Progress (%)' },
+    { key: 'financial_progress', label: 'Financial Progress (%)' },
+    { key: 'project_received_from', label: 'Project Received From' },
+    { key: 'impact_possible_outcome', label: 'Impact of the Project' },
+    { key: 'target_beneficiaries', label: 'Target Beneficiaries' },
+    { key: 'csr_focus', label: 'CSR Focus Area' },
+    { key: 'commenced_on', label: 'Commenced On' },
     { key: 'actions', label: 'Actions' },
   ], [isOrgUser, category]);
 
@@ -223,9 +234,9 @@ export default function DataList({ notify, permissions, onEdit }) {
         hide: !show('project_name'), cellClass: 'mopsw-wrap-cell font-semibold',
       },
       {
-        headerName: 'Project Value (₹ Cr)', field: 'project_value', minWidth: 140, flex: 1.4, hide: !show('project_value'),
+        headerName: 'Project Value (₹ Lakh)', field: 'project_value', minWidth: 140, flex: 1.4, hide: !show('project_value'),
         ...centered, cellClass: 'text-center flex items-center justify-center font-extrabold text-[#0f417a] dark:text-blue-400',
-        valueFormatter: (p) => formatCrore(p.value),
+        valueFormatter: (p) => formatLakh(p.value),
       },
       {
         headerName: 'Project Status', field: 'project_status', minWidth: 160, flex: 1.6, hide: !show('project_status'), ...centered,
@@ -239,6 +250,43 @@ export default function DataList({ notify, permissions, onEdit }) {
         headerName: 'Remarks', field: 'remarks', minWidth: 200, flex: 2, wrapText: true, autoHeight: true, hide: !show('remarks'),
         headerClass: 'text-center', cellClass: 'mopsw-wrap-cell text-center text-slate-600 dark:text-slate-400',
         valueFormatter: (p) => p.value || '-',
+      },
+      {
+        headerName: 'Last Updated Date', field: 'updated_date', minWidth: 130, flex: 1.1, hide: !show('updated_date'), ...centered,
+        valueFormatter: (p) => formatDate(p.value),
+      },
+      // Offered in Visibility, unticked by default (as in 2.0)
+      {
+        headerName: 'Physical Progress (%)', field: 'physical_progress', minWidth: 130, flex: 1.1, hide: !show('physical_progress'), ...centered,
+        valueFormatter: (p) => (p.value == null || p.value === '' ? '-' : `${p.value}%`),
+      },
+      {
+        headerName: 'Financial Progress (%)', field: 'financial_progress', minWidth: 130, flex: 1.1, hide: !show('financial_progress'), ...centered,
+        valueFormatter: (p) => (p.value == null || p.value === '' ? '-' : `${p.value}%`),
+      },
+      {
+        headerName: 'Project Received From', field: 'project_received_from', minWidth: 180, flex: 1.6, wrapText: true, autoHeight: true,
+        hide: !show('project_received_from'), headerClass: 'text-center', cellClass: 'mopsw-wrap-cell text-center',
+        valueFormatter: (p) => p.value || '-',
+      },
+      {
+        headerName: 'Impact of the Project', field: 'impact_possible_outcome', minWidth: 220, flex: 2, wrapText: true, autoHeight: true,
+        hide: !show('impact_possible_outcome'), headerClass: 'text-center', cellClass: 'mopsw-wrap-cell text-center text-slate-600 dark:text-slate-400',
+        valueFormatter: (p) => p.value || '-',
+      },
+      {
+        headerName: 'Target Beneficiaries', field: 'target_beneficiaries', minWidth: 180, flex: 1.6, wrapText: true, autoHeight: true,
+        hide: !show('target_beneficiaries'), headerClass: 'text-center', cellClass: 'mopsw-wrap-cell text-center',
+        valueFormatter: (p) => p.value || '-',
+      },
+      {
+        headerName: 'CSR Focus Area', field: 'csr_focus', minWidth: 180, flex: 1.6, wrapText: true, autoHeight: true,
+        hide: !show('csr_focus'), headerClass: 'text-center', cellClass: 'mopsw-wrap-cell text-center',
+        valueGetter: (p) => p.data && focusName(p.data.csr_focus),
+      },
+      {
+        headerName: 'Commenced On', field: 'commenced_on', minWidth: 120, flex: 1.1, hide: !show('commenced_on'), ...centered,
+        valueFormatter: (p) => formatDate(p.value),
       },
       {
         // View buttons for everyone, Edit for those who can edit (QC R-15: was titled 'Update')
@@ -271,10 +319,18 @@ export default function DataList({ notify, permissions, onEdit }) {
       org: (p) => p.organisation_name,
       financial_year: (p) => p.financial_year,
       project_name: (p) => p.project_name,
-      project_value: (p) => formatCrore(p.project_value),
+      project_value: (p) => formatLakh(p.project_value),
       project_status: statusText,
       completed_on: (p) => formatDate(p.completed_on),
       remarks: (p) => p.remarks || '-',
+      updated_date: (p) => formatDate(p.updated_date),
+      physical_progress: (p) => (p.physical_progress == null || p.physical_progress === '' ? '-' : `${p.physical_progress}%`),
+      financial_progress: (p) => (p.financial_progress == null || p.financial_progress === '' ? '-' : `${p.financial_progress}%`),
+      project_received_from: (p) => p.project_received_from || '-',
+      impact_possible_outcome: (p) => p.impact_possible_outcome || '-',
+      target_beneficiaries: (p) => p.target_beneficiaries || '-',
+      csr_focus: (p) => focusName(p.csr_focus),
+      commenced_on: (p) => formatDate(p.commenced_on),
     };
     return columnChoices
       .filter((c) => values[c.key] && visibleCols[c.key])
@@ -516,7 +572,7 @@ export default function DataList({ notify, permissions, onEdit }) {
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-200 dark:border-slate-800 text-xs">
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Value</span>
-                    <span className="font-black text-slate-800 dark:text-slate-100">₹{formatCrore(detailProject.project_value)} Cr</span>
+                    <span className="font-black text-slate-800 dark:text-slate-100">₹{formatLakh(detailProject.project_value)} Lakh</span>
                   </div>
                   <div>
                     <span className="text-[10px] text-slate-400 font-bold uppercase block">Status</span>
@@ -563,14 +619,14 @@ export default function DataList({ notify, permissions, onEdit }) {
                       <thead className="bg-slate-50 dark:bg-slate-950 text-[10px] font-bold uppercase text-slate-500">
                         <tr>
                           <th className="py-2 px-3">Financial Year</th>
-                          <th className="py-2 px-3 text-right">Expenditure (₹ Cr)</th>
+                          <th className="py-2 px-3 text-right">Expenditure (₹ Lakh)</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                         {expenditures.map((exp) => (
                           <tr key={exp.csr_expenditure_id ?? exp.year}>
                             <td className="py-2 px-3 font-semibold">{exp.year}</td>
-                            <td className="py-2 px-3 text-right font-black text-slate-800 dark:text-slate-100">{formatCrore(exp.csr_expenditure_cost)}</td>
+                            <td className="py-2 px-3 text-right font-black text-slate-800 dark:text-slate-100">{formatLakh(exp.csr_expenditure_cost)}</td>
                           </tr>
                         ))}
                       </tbody>

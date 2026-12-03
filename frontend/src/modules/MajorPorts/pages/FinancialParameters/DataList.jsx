@@ -9,11 +9,13 @@ import { useNotifier, COMMON_TOASTS, getErrorMessage } from '../../../../utils/n
 import { FINANCIAL_PARAMETERS_TOASTS } from '../../toastMessages';
 import { FY_MONTHS, buildFinancialYearOptions, currentFinancialYear } from '../Traffic/trafficConstants';
 import { describePeriod, exportNumber, formatDate, formatNumber, monthLabel } from '../Traffic/trafficFormat';
-import { copyRowsToClipboard, downloadExcel, downloadPdf } from '../Traffic/trafficExport';
+import { copyRowsToClipboard, downloadExcel } from '../Traffic/trafficExport';
 import { useDebouncedSearch, usePagedList } from '../Traffic/usePagedList';
 import ListToolbar, { FilterSelect, RefreshBar } from '../Traffic/components/ListToolbar';
 import { TRAFFIC_DEFAULT_COL_DEF } from '../Traffic/gridDefaults';
 import { ACTUAL_GROUPS, fieldLabel } from './financialParametersConfig';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 const FY_OPTIONS = buildFinancialYearOptions().map((fy) => ({ value: fy, label: fy }));
 const MONTH_OPTIONS = FY_MONTHS.map((m) => ({ value: String(m.value), label: m.label }));
@@ -105,7 +107,35 @@ export default function FinancialParametersDataList({
     request: fetchFinancialParameterActuals,
     onError: handleLoadError,
   });
-  // Copy / export only what is on screen once the newest page has arrived
+
+  const [exporting, setExporting] = useState(false);
+
+// Fetch ALL rows matching the current filters/search (not just the visible page)
+const fetchAllRows = useCallback(async () => {
+  const EXPORT_PAGE_SIZE = 100; // lower this if your API rejects bigger limits
+  const { page: _p, limit: _l, ...filters } = params;
+
+  let page = 1;
+  let totalPagesToFetch = 1;
+  let all = [];
+
+  do {
+    const res = await fetchFinancialParameterActuals({ ...filters, page, limit: EXPORT_PAGE_SIZE });
+    const body = res?.data ?? res;
+    const batch = body?.data ?? body?.rows ?? body?.items ?? (Array.isArray(body) ? body : []);
+    all = all.concat(batch);
+
+    const count = body?.total ?? body?.totalCount ?? body?.pagination?.total;
+    totalPagesToFetch =
+      body?.totalPages ??
+      body?.pagination?.totalPages ??
+      (count ? Math.ceil(count / EXPORT_PAGE_SIZE) : page);
+    page += 1;
+  } while (page <= totalPagesToFetch);
+
+  return all.map((row, index) => ({ ...row, sNo: index + 1 }));
+}, [params]);
+  // Block Copy / export while a page load is in flight (exports fetch all matching rows)
   const busy = loading || refreshing;
 
   // After a delete empties the last page, step back to the new last page
@@ -206,30 +236,99 @@ export default function FinancialParametersDataList({
     () => [{ field: 'sNo', label: 'S.No' }, ...allColumns.filter((c) => visibleCols[c.field] !== false)],
     [allColumns, visibleCols]
   );
-  const exportBaseName = `Financial_Parameters_Page_${currentPage}`;
+const exportBaseName = 'Financial_Parameters_All';
 
-  const handleCopy = () => {
-    if (busy) return notify(COMMON_TOASTS.tableNotReady('copy'));
-    return copyRowsToClipboard(visibleExportColumns, rowsWithSerial)
-      .then(() => notify(COMMON_TOASTS.copySuccess(rowsWithSerial.length)))
-      .catch(() => notify(COMMON_TOASTS.copyFailed()));
-  };
+const handleCopy = async () => {
+  if (busy || exporting) return notify(COMMON_TOASTS.tableNotReady('copy'));
+  setExporting(true);
+  try {
+    const allRows = await fetchAllRows();
+    await copyRowsToClipboard(visibleExportColumns, allRows);
+    notify(COMMON_TOASTS.copySuccess(allRows.length));
+  } catch {
+    notify(COMMON_TOASTS.copyFailed());
+  } finally {
+    setExporting(false);
+  }
+};
 
-  const handleExcel = () => {
-    if (busy) return notify(COMMON_TOASTS.tableNotReady('export'));
-    const fileName = downloadExcel(visibleExportColumns, rowsWithSerial, exportBaseName, 'Actuals');
-    return notify(COMMON_TOASTS.excelExported(fileName));
-  };
+const handleExcel = async () => {
+  if (busy || exporting) return notify(COMMON_TOASTS.tableNotReady('export'));
+  setExporting(true);
+  try {
+    const allRows = await fetchAllRows();
+    const fileName = downloadExcel(visibleExportColumns, allRows, exportBaseName, 'Actuals');
+    notify(COMMON_TOASTS.excelExported(fileName));
+  } catch {
+    notify(COMMON_TOASTS.loadFailed('Financial parameters'));
+  } finally {
+    setExporting(false);
+  }
+};
 
-  const handlePdf = () => {
-    if (busy) return notify(COMMON_TOASTS.tableNotReady('export'));
-    return downloadPdf(
-      'Financial Parameters - Actuals',
-      visibleExportColumns.filter((c) => c.field !== 'sNo'),
-      rowsWithSerial,
-      exportBaseName
+const handlePdf = async () => {
+  if (busy || exporting) return notify(COMMON_TOASTS.tableNotReady('export'));
+  setExporting(true);
+  try {
+    const allRows = await fetchAllRows();
+    const cols = visibleExportColumns; // S.No + every visible column
+
+    const safe = (v) =>
+      String(v ?? '')
+        .replace(/₹/g, 'Rs. ')
+        .replace(/[–—]/g, '-')
+        .replace(/[‘’]/g, "'")
+        .replace(/[“”]/g, '"');
+
+    // Same values the Excel export uses
+    const cell = (c, r) => {
+      if (c.field === 'sNo') return r.sNo ?? '';
+      const v = c.exportValue ? c.exportValue(r) : r[c.field];
+      return safe(v == null || v === '' ? '-' : v);
+    };
+
+    // Page width grows with the column count so no field is dropped or squeezed
+    const MARGIN = 24;
+    const widthOf = (c) => {
+      if (c.field === 'sNo') return 30;
+      if (c.field === 'organisation_name') return 120;
+      return 70;
+    };
+    const pageW = Math.max(842, cols.reduce((s, c) => s + widthOf(c), 0) + MARGIN * 2);
+
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: [pageW, 595], compress: true });
+    doc.setFontSize(12);
+    doc.text('Financial Parameters - Actuals', MARGIN, 26);
+    doc.setFontSize(8);
+    doc.text(
+      `Generated: ${new Date().toLocaleString()}  |  Records: ${allRows.length}  |  Columns: ${cols.length}`,
+      MARGIN,
+      40
     );
-  };
+
+    const columnStyles = {};
+    cols.forEach((c, i) => { columnStyles[i] = { cellWidth: widthOf(c) }; });
+
+    autoTable(doc, {
+      startY: 48,
+      head: [cols.map((c) => safe(c.label))],
+      body: allRows.map((r) => cols.map((c) => cell(c, r))),
+      columnStyles,
+      styles: { fontSize: 6, cellPadding: 2, overflow: 'linebreak', valign: 'middle' },
+      headStyles: { fillColor: [15, 65, 122], textColor: 255, halign: 'center', fontSize: 6 },
+      alternateRowStyles: { fillColor: [245, 247, 250] },
+      margin: { left: MARGIN, right: MARGIN, bottom: MARGIN },
+    });
+
+    doc.save(`${exportBaseName}.pdf`);
+    notify(COMMON_TOASTS.downloadStarted(`${exportBaseName}.pdf`));
+  } catch (err) {
+    console.error('PDF export failed:', err);
+    notify(COMMON_TOASTS.loadFailed('Financial parameters'));
+  } finally {
+    setExporting(false);
+  }
+};
 
   const confirmDelete = async () => {
     const period = describePeriod(pendingDelete.fiscal_year, pendingDelete.month);

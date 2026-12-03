@@ -9,11 +9,13 @@ import { useNotifier, COMMON_TOASTS, getErrorMessage } from '../../../../utils/n
 import { PORT_PERFORMANCE_TOASTS } from '../../toastMessages';
 import { FY_MONTHS, buildFinancialYearOptions, currentFinancialYear } from '../Traffic/trafficConstants';
 import { describePeriod, exportNumber, formatDate, formatQuantity, monthLabel } from '../Traffic/trafficFormat';
-import { copyRowsToClipboard, downloadExcel, downloadPdf } from '../Traffic/trafficExport';
+import { copyRowsToClipboard, downloadExcel } from '../Traffic/trafficExport';
 import { useDebouncedSearch, usePagedList } from '../Traffic/usePagedList';
 import ListToolbar, { FilterSelect, RefreshBar } from '../Traffic/components/ListToolbar';
 import { TRAFFIC_DEFAULT_COL_DEF } from '../Traffic/gridDefaults';
 import { DATA_LIST_VIEWS, viewColumnGroups } from './portPerformanceConfig';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 const FY_OPTIONS = buildFinancialYearOptions().map((fy) => ({ value: fy, label: fy }));
 const MONTH_OPTIONS = FY_MONTHS.map((m) => ({ value: String(m.value), label: m.label }));
@@ -23,7 +25,24 @@ const textCell = (className) => (params) => (
   <span className={className}>{params.valueFormatted ?? params.value ?? '-'}</span>
 );
 
-const stepsSaved = (row) => `${row.sections_saved ?? 0} / ${row.sections_total ?? 14}`;
+const stepsSaved = (row) => `${row.sections_saved ?? 0} / ${row.sections_total ?? 13}`;
+const pickRows = (body) => {
+  if (Array.isArray(body)) return body;
+  for (const key of ['rows', 'data', 'items', 'results', 'records']) {
+    if (Array.isArray(body?.[key])) return body[key];
+  }
+  for (const key of ['data', 'result', 'payload']) {
+    if (body?.[key] && typeof body[key] === 'object') {
+      const nested = pickRows(body[key]);
+      if (nested.length) return nested;
+    }
+  }
+  return [];
+};
+
+const pickTotal = (body) =>
+  body?.total ?? body?.totalCount ?? body?.count ?? body?.pagination?.total ??
+  body?.data?.total ?? body?.data?.totalCount ?? body?.data?.pagination?.total ?? null;
 
 /** Lead columns (period, organisation) and the trailing status columns of every view. */
 function buildFixedColumns(isMinistryView) {
@@ -119,6 +138,34 @@ export default function PortPerformanceDataList({
     request: fetchPortPerformanceActuals,
     onError: handleLoadError,
   });
+  const [exporting, setExporting] = useState(false);
+
+const fetchAllRows = useCallback(async () => {
+  const EXPORT_PAGE_SIZE = 100; // lower to 50 or 10 if the API returns a 400
+  const MAX_PAGES = 200;
+  const { page: _p, limit: _l, ...filters } = params;
+
+  let all = [];
+  let firstKey = null;
+
+  for (let page = 1; page <= MAX_PAGES; page += 1) {
+    const res = await fetchPortPerformanceActuals({ ...filters, page, limit: EXPORT_PAGE_SIZE });
+    const body = res?.data ?? res;
+    const batch = pickRows(body);
+    if (!batch.length) break;
+
+    // Stop if the server ignores `page` and repeats the first page
+    const key = JSON.stringify(batch[0]);
+    if (page === 1) firstKey = key;
+    else if (key === firstKey) break;
+
+    all = all.concat(batch);
+    const knownTotal = pickTotal(body);
+    if (knownTotal != null && all.length >= Number(knownTotal)) break;
+  }
+
+  return all.map((row, index) => ({ ...row, sNo: index + 1 }));
+}, [params]);
   // Copy / export only what is on screen once the newest page has arrived
   const busy = loading || refreshing;
 
@@ -242,30 +289,92 @@ export default function PortPerformanceDataList({
     ],
     [allColumns, visibleCols]
   );
-  const exportBaseName = `Port_Performance_${VIEW_LABELS[activeView].replace(/[^A-Za-z]+/g, '_')}_Page_${currentPage}`;
+const exportBaseName = `Port_Performance_${VIEW_LABELS[activeView].replace(/[^A-Za-z]+/g, '_')}_All`;
 
-  const handleCopy = () => {
-    if (busy) return notify(COMMON_TOASTS.tableNotReady('copy'));
-    return copyRowsToClipboard(visibleExportColumns, rowsWithSerial)
-      .then(() => notify(COMMON_TOASTS.copySuccess(rowsWithSerial.length)))
-      .catch(() => notify(COMMON_TOASTS.copyFailed()));
-  };
+const handleCopy = async () => {
+  if (busy || exporting) return notify(COMMON_TOASTS.tableNotReady('copy'));
+  setExporting(true);
+  try {
+    const allRows = await fetchAllRows();
+    await copyRowsToClipboard(visibleExportColumns, allRows);
+    notify(COMMON_TOASTS.copySuccess(allRows.length));
+  } catch (err) {
+    console.error('Copy failed:', err);
+    notify(COMMON_TOASTS.copyFailed());
+  } finally {
+    setExporting(false);
+  }
+};
 
-  const handleExcel = () => {
-    if (busy) return notify(COMMON_TOASTS.tableNotReady('export'));
-    const fileName = downloadExcel(visibleExportColumns, rowsWithSerial, exportBaseName, VIEW_LABELS[activeView]);
-    return notify(COMMON_TOASTS.excelExported(fileName));
-  };
+const handleExcel = async () => {
+  if (busy || exporting) return notify(COMMON_TOASTS.tableNotReady('export'));
+  setExporting(true);
+  try {
+    const allRows = await fetchAllRows();
+    const fileName = downloadExcel(visibleExportColumns, allRows, exportBaseName, VIEW_LABELS[activeView]);
+    notify(COMMON_TOASTS.excelExported(fileName));
+  } catch (err) {
+    console.error('Excel export failed:', err, err?.response?.data);
+    notify(COMMON_TOASTS.loadFailed('Port performance data'));
+  } finally {
+    setExporting(false);
+  }
+};
 
-  const handlePdf = () => {
-    if (busy) return notify(COMMON_TOASTS.tableNotReady('export'));
-    return downloadPdf(
-      `Port Performance - ${VIEW_LABELS[activeView]}`,
-      visibleExportColumns.filter((c) => c.field !== 'sNo'),
-      rowsWithSerial,
-      exportBaseName
-    );
-  };
+const handlePdf = async () => {
+  if (busy || exporting) return notify(COMMON_TOASTS.tableNotReady('export'));
+  setExporting(true);
+  try {
+    const allRows = await fetchAllRows();
+    const cols = visibleExportColumns; // S.No + every visible column
+
+    const safe = (v) =>
+      String(v ?? '')
+        .replace(/₹/g, 'Rs. ')
+        .replace(/[–—]/g, '-')
+        .replace(/[‘’]/g, "'")
+        .replace(/[“”]/g, '"');
+
+    const cell = (c, r) => {
+      if (c.field === 'sNo') return r.sNo ?? '';
+      const v = c.exportValue ? c.exportValue(r) : r[c.field];
+      return safe(v == null || v === '' ? '-' : v);
+    };
+
+    // Page width grows with the number of columns so none are dropped or squeezed
+    const MARGIN = 24;
+    const widthOf = (c) => (c.field === 'sNo' ? 30 : 70);
+    const pageW = Math.max(842, cols.reduce((s, c) => s + widthOf(c), 0) + MARGIN * 2);
+
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: [pageW, 595], compress: true });
+    doc.setFontSize(12);
+    doc.text(safe(`Port Performance - ${VIEW_LABELS[activeView]}`), MARGIN, 26);
+    doc.setFontSize(8);
+    doc.text(`Generated: ${new Date().toLocaleString()}  |  Records: ${allRows.length}  |  Columns: ${cols.length}`, MARGIN, 40);
+
+    const columnStyles = {};
+    cols.forEach((c, i) => { columnStyles[i] = { cellWidth: widthOf(c) }; });
+
+    autoTable(doc, {
+      startY: 48,
+      head: [cols.map((c) => safe(c.label))],
+      body: allRows.map((r) => cols.map((c) => cell(c, r))),
+      columnStyles,
+      styles: { fontSize: 6, cellPadding: 2, overflow: 'linebreak', valign: 'middle' },
+      headStyles: { fillColor: [15, 65, 122], textColor: 255, halign: 'center', fontSize: 6 },
+      alternateRowStyles: { fillColor: [245, 247, 250] },
+      margin: { left: MARGIN, right: MARGIN, bottom: MARGIN },
+    });
+
+    doc.save(`${exportBaseName}.pdf`);
+    notify(COMMON_TOASTS.downloadStarted(`${exportBaseName}.pdf`));
+  } catch (err) {
+    console.error('PDF export failed:', err);
+    notify(COMMON_TOASTS.loadFailed('Port performance data'));
+  } finally {
+    setExporting(false);
+  }
+};
 
   const confirmDelete = async () => {
     const period = describePeriod(pendingDelete.fiscal_year, pendingDelete.month);
@@ -359,7 +468,7 @@ export default function PortPerformanceDataList({
         <p className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
           <Info className="h-3.5 w-3.5 text-[#0f417a] dark:text-blue-400 flex-shrink-0" aria-hidden="true" />
           <span>
-            Showing {VIEW_LABELS[activeView]} for {scopeCaption}. Steps Saved shows how many of the 14 input steps have values.
+            Showing {VIEW_LABELS[activeView]} for {scopeCaption}. Steps Saved shows how many of the 13 input steps have values (Dwell Time is uploaded by the Ministry).
           </span>
         </p>
 
@@ -393,7 +502,7 @@ export default function PortPerformanceDataList({
         loading={deleting}
         title="Delete Port Performance"
         message={pendingDelete
-          ? `All 14 steps of port performance for ${monthLabel(pendingDelete.month)} ${pendingDelete.fiscal_year} will be deleted. This cannot be undone.`
+          ? `All 13 steps of port performance for ${monthLabel(pendingDelete.month)} ${pendingDelete.fiscal_year} will be deleted. This cannot be undone.`
           : ''}
       />
     </div>

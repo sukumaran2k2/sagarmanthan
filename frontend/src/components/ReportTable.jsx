@@ -1,13 +1,14 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { AgGridReact } from 'ag-grid-react';
 import { ChevronLeft, FileSpreadsheet, Download, Search, Loader2, RefreshCw, X, TrendingUp, Copy } from 'lucide-react';
 import TablePagination from './TablePagination';
-import { useAICopilot } from '../context/AICopilotContext';
 import { exportGridToExcel, exportGridToPdf } from '../utils/exportGridReport';
+import { createNotifier, COMMON_TOASTS, toastError } from '../utils/notify';
 
 export default function ReportTable({
   title,
   subtitle,
+  exportSubtitle,
   eyebrow,
   onBack,
   showBackButton = false,
@@ -43,13 +44,37 @@ export default function ReportTable({
     return [];
   }, [viewData, rawData, rowData]);
 
+  const [activePinnedBottom, setActivePinnedBottom] = useState(pinnedBottomRowData);
+
+  useEffect(() => {
+    setActivePinnedBottom(pinnedBottomRowData);
+  }, [pinnedBottomRowData]);
+
+  const recalcPinnedFromVisibleRows = useCallback(() => {
+    const api = gridRef.current?.api;
+    if (!api || !pinnedBottomRowData || pinnedBottomRowData.length === 0) return;
+    const visibleRows = [];
+    api.forEachNodeAfterFilterAndSort((node) => { if (node.data) visibleRows.push(node.data); });
+    if (visibleRows.length === 0) { setActivePinnedBottom(undefined); return; }
+    if (visibleRows.length === effectiveData.length) { setActivePinnedBottom(pinnedBottomRowData); return; }
+
+    const template = pinnedBottomRowData[0];
+    const newTotal = {};
+    for (const key of Object.keys(template)) {
+      if (typeof template[key] === 'number') {
+        newTotal[key] = visibleRows.reduce((acc, row) => acc + (Number(row[key]) || 0), 0);
+      } else {
+        newTotal[key] = template[key];
+      }
+    }
+    setActivePinnedBottom([newTotal]);
+  }, [pinnedBottomRowData, effectiveData.length]);
+
   const effectiveInputCols = useMemo(() => {
     if (columns && columns.length > 0) return columns;
     if (columnDefs && columnDefs.length > 0) return columnDefs;
     return [];
   }, [columns, columnDefs]);
-
-  const { registerReport, clearReport } = useAICopilot();
 
   // Detail titles with "|" keep the full string in the eyebrow (legacy Form 8.2).
   // Summary titles use the segment before " - ".
@@ -116,23 +141,6 @@ export default function ReportTable({
   const [pageSize, setPageSize] = useState(10);
 
   useEffect(() => {
-    if (title && effectiveData.length > 0) {
-      registerReport({
-        reportTitle: title,
-        eyebrow: eyebrowText,
-        columns: effectiveInputCols,
-        data: effectiveData,
-        rowCount: effectiveData.length,
-        pinnedBottom: pinnedBottomRowData,
-        autoOpen: true
-      });
-    }
-    return () => {
-      clearReport();
-    };
-  }, [title, effectiveData, effectiveInputCols, registerReport, clearReport, eyebrowText, pinnedBottomRowData]);
-
-  useEffect(() => {
     function handleClickOutside(event) {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setExportDropdownOpen(false);
@@ -144,6 +152,10 @@ export default function ReportTable({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (gridRef.current?.api) recalcPinnedFromVisibleRows();
+  }, [quickFilter, recalcPinnedFromVisibleRows]);
 
   // Ensure full width auto-fit whenever columns, data, or drilldown view changes
   useEffect(() => {
@@ -187,70 +199,34 @@ export default function ReportTable({
     }
   };
 
-  const formatExportFileName = (type) => {
-    const cleanTitle = (title || 'Report')
-      .replace(/[:\/\\?%*|"<>]/g, '')
-      .replace(/\s+/g, '_')
-      .replace(/_+/g, '_');
-    
-    const now = new Date();
-    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
-    
-    return `${cleanTitle}_${dateStr}_${timeStr}.${type === 'Excel' ? 'csv' : 'pdf'}`;
-  };
-
-  const getLeafColumns = (cols) => {
-    let result = [];
-    (cols || []).forEach((col) => {
-      if (col.children && Array.isArray(col.children)) {
-        result = result.concat(getLeafColumns(col.children));
-      } else if (col.field || col.headerName) {
-        result.push(col);
-      }
-    });
-    return result;
-  };
-
-  // Leaf header with its group names in front ("Direct EXIM - Loaded - PY"), for flat exports like Copy
-  const getLeafLabels = (cols, prefix = '') => (cols || []).flatMap((col) => {
-    const name = col.headerName || col.field || '';
-    if (col.children && Array.isArray(col.children)) {
-      return getLeafLabels(col.children, prefix ? `${prefix} - ${name}` : name);
+  const handlePageSizeChange = (newSize) => {
+    // The select is controlled by pageSize, and pageSize also feeds the grid's
+    // paginationPageSize option, so the state update has to happen whether or not the grid
+    // api is ready yet.
+    setPageSize(newSize);
+    if (gridRef.current?.api) {
+      // AG Grid dropped api.paginationSetPageSize() in v32; page size is now a managed grid
+      // option. Setting it here applies the new size before paging back to the first page.
+      gridRef.current.api.setGridOption('paginationPageSize', newSize);
+      gridRef.current.api.paginationGoToFirstPage();
     }
-    return col.field || col.headerName ? [{ col, label: prefix ? `${prefix} - ${name}` : name }] : [];
-  });
-
-  // Header rows for the PDF, one per column-group level (a single row when there are no groups)
-  const buildHeaderRows = (cols, keepLeaf) => {
-    const prune = (list) => (list || [])
-      .map((c) => (c.children && Array.isArray(c.children) ? { ...c, children: prune(c.children) } : c))
-      .filter((c) => (c.children ? c.children.length > 0 : (c.field || c.headerName) && keepLeaf(c)));
-    const tree = prune(cols);
-    const depth = (c) => (c.children ? 1 + Math.max(...c.children.map(depth)) : 1);
-    const leafCount = (c) => (c.children ? c.children.reduce((s, ch) => s + leafCount(ch), 0) : 1);
-    const maxDepth = Math.max(1, ...tree.map(depth));
-    const rows = Array.from({ length: maxDepth }, () => []);
-    const walk = (c, level) => {
-      const name = c.headerName || c.field || '';
-      if (c.children) {
-        rows[level].push({ name, colspan: leafCount(c), rowspan: 1 });
-        c.children.forEach((ch) => walk(ch, level + 1));
-      } else {
-        rows[level].push({ name, colspan: 1, rowspan: maxDepth - level });
-      }
-    };
-    tree.forEach((c) => walk(c, 0));
-    return rows;
   };
 
   const isSerialCol = (col) => ['S No', 'S.No'].includes(col.field) || ['S No', 'S.No'].includes(col.headerName);
   const cellText = (col, row) => {
     let val;
-    if (col.valueFormatter && typeof col.valueFormatter === 'function') {
-      try { val = col.valueFormatter({ value: row[col.field], data: row }); } catch { val = row[col.field]; }
-    } else {
+    if (col.valueGetter && typeof col.valueGetter === 'function') {
+      try { val = col.valueGetter({ data: row }); } catch { val = undefined; }
+    } else if (col.field) {
       val = row[col.field];
+      if ((val === null || val === undefined) && col.headerName && col.headerName !== col.field) {
+        val = row[col.headerName];
+      }
+    } else if (col.headerName) {
+      val = row[col.headerName];
+    }
+    if (col.valueFormatter && typeof col.valueFormatter === 'function') {
+      try { val = col.valueFormatter({ value: val, data: row }); } catch { /* keep val */ }
     }
     return val === undefined || val === null || typeof val === 'object' ? '' : val;
   };
@@ -265,89 +241,33 @@ export default function ReportTable({
   };
 
   const handleReportExport = (type) => {
+    const resolvedSubtitle = exportSubtitle
+      || (typeof subtitle === 'string' ? subtitle : undefined);
     const options = {
       title: title || 'Report',
-      subtitle: typeof subtitle === 'string' ? subtitle : undefined,
+      subtitle: resolvedSubtitle,
       columns: effectiveColumns,
-      rows: displayedRows(),
+      rows: effectiveData,
       pinnedRows: pinnedBottomRowData || [],
     };
     const fileName = type === 'Excel'
       ? exportGridToExcel(options)
       : exportGridToPdf({ ...options, brand: brandColor });
-    triggerNotification?.(`Report exported successfully! (${fileName})`);
+    createNotifier(triggerNotification)(COMMON_TOASTS.excelExported(fileName, 'The report'));
   };
 
   const handleExport = (type) => {
     try {
-      if (reportExport) {
-        handleReportExport(type);
-        return;
-      }
-      const fileName = formatExportFileName(type);
-      if (type === 'Excel') {
-        if (gridRef.current?.api) {
-          gridRef.current.api.exportDataAsCsv({
-            fileName: fileName
-          });
-          if (triggerNotification && typeof triggerNotification === 'function') {
-            triggerNotification(`Report exported to Excel successfully! (${fileName})`);
-          }
-        }
-      } else if (type === 'PDF') {
-        const keepLeaf = (c) => c.field !== 'Ministry Id' && c.field !== 'Ministry ID';
-        const leafCols = getLeafColumns(effectiveInputCols).filter(keepLeaf);
-        const docTitle = title || 'Report';
-
-        let headersHtml = '';
-        buildHeaderRows(columns, keepLeaf).forEach((cells) => {
-          headersHtml += '<tr>';
-          cells.forEach(({ name, colspan, rowspan }) => {
-            headersHtml += `<th colspan="${colspan}" rowspan="${rowspan}" style="border:1px solid rgba(255,255,255,0.35); padding:10px 14px; text-align:center; background:${brandColor}; color:#fff; font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">${name}</th>`;
-          });
-          headersHtml += '</tr>';
-        });
-
-        let rowsHtml = '';
-        // Body rows, then the total rows pinned at the bottom (shown bold, no serial number)
-        const bodyRows = effectiveData || [];
-        [...bodyRows, ...(pinnedBottomRowData || [])].forEach((row, i) => {
-          const isPinned = i >= bodyRows.length;
-          const bg = isPinned ? accentColor : i % 2 === 0 ? '#fff' : oddRowColor;
-          rowsHtml += `<tr style="background:${bg};${isPinned ? 'font-weight:800;' : ''}">`;
-          leafCols.forEach(col => {
-            const val = isSerialCol(col) ? (isPinned ? '' : i + 1) : cellText(col, row);
-            rowsHtml += `<td style="border:1px solid #e2e8f0; padding:8px 14px; font-size:12px; color:#334155; text-align:center;">${val}</td>`;
-          });
-          rowsHtml += '</tr>';
-        });
-
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) {
-          if (triggerNotification && typeof triggerNotification === 'function') {
-            triggerNotification('Popup blocker prevented opening PDF print preview window.');
-          }
-          return;
-        }
-
-        printWindow.document.write(`<html><head><title>${docTitle}</title><style>body{font-family:'Google Sans',system-ui,sans-serif;color:#334155;padding:24px}h1{font-size:18px;margin-bottom:4px;color:${brandColor}}table{width:100%;border-collapse:collapse;margin-top:16px}</style></head><body><h1>${docTitle}</h1><p style="font-size:11px;color:#64748b;margin:0 0 20px">Generated on: ${new Date().toLocaleString()}</p><table><thead>${headersHtml}</thead><tbody>${rowsHtml}</tbody></table><script>window.onload=function(){window.print();window.close()}</script></body></html>`);
-        printWindow.document.close();
-
-        if (triggerNotification && typeof triggerNotification === 'function') {
-          triggerNotification('PDF document generated successfully!');
-        }
-      }
+      handleReportExport(type);
     } catch (err) {
       console.error("Export error caught safely:", err);
-      if (triggerNotification && typeof triggerNotification === 'function') {
-        triggerNotification('An error occurred during export.');
-      }
+      createNotifier(triggerNotification)(toastError('Export Failed', 'The report could not be exported. Please try again.'));
     }
   };
 
   const handleCopy = () => {
     if (!gridRef.current?.api) {
-      triggerNotification?.('Grid is not ready for copy yet.', 'warning');
+      createNotifier(triggerNotification)(COMMON_TOASTS.tableNotReady('copy'));
       return;
     }
     let tsv = '';
@@ -356,31 +276,29 @@ export default function ReportTable({
 
     let index = 1;
     const addRow = (row, pinned) => {
-      const rowTsv = activeCols.map(({ col }) => {
+      const rowTsv = activeCols.map((col) => {
         const val = isSerialCol(col) ? (pinned ? '' : index++) : cellText(col, row);
         return String(val).replace(/\t/g, ' ').replace(/\n/g, ' ');
       }).join('\t');
       tsv += rowTsv + '\n';
     };
-    gridRef.current.api.forEachNodeAfterFilterAndSort((node) => {
-      if (node.data) addRow(node.data, false);
-    });
+    effectiveData.forEach((row) => addRow(row, false));
     (pinnedBottomRowData || []).forEach((row) => addRow(row, true));
 
     navigator.clipboard.writeText(tsv)
       .then(() => {
-        triggerNotification?.('Report copied to clipboard!', 'success');
+        createNotifier(triggerNotification)(COMMON_TOASTS.copySuccess(effectiveData.length, 'from the report'));
       })
       .catch((err) => {
         console.error('Copy failed', err);
-        triggerNotification?.('Failed to copy report data.', 'error');
+        createNotifier(triggerNotification)(COMMON_TOASTS.copyFailed());
       });
   };
 
   const iconBtnClass =
-    'inline-flex items-center justify-center w-9 h-9 rounded-[9px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-[color:var(--theme-primary-color)] hover:border-[color:var(--theme-primary-color)] transition cursor-pointer';
+    'inline-flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-lg sm:rounded-[9px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:text-[color:var(--theme-primary-color)] hover:border-[color:var(--theme-primary-color)] transition cursor-pointer';
   const ghostBtnClass =
-    'inline-flex items-center gap-1.5 px-4 py-2 rounded-[9px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[13px] font-semibold text-[color:var(--theme-primary-color)] dark:text-slate-200 hover:bg-[color:var(--theme-accent-color)] dark:hover:bg-slate-800 transition cursor-pointer';
+    'inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-lg sm:rounded-[9px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-[11px] sm:text-[13px] font-semibold text-[color:var(--theme-primary-color)] dark:text-slate-200 hover:bg-[color:var(--theme-accent-color)] dark:hover:bg-slate-800 transition cursor-pointer';
 
   return (
     <div
@@ -391,8 +309,8 @@ export default function ReportTable({
         '--theme-row-odd-bg': oddRowColor,
       }}
     >
-      <div className="relative flex flex-wrap items-center justify-between gap-4 px-[26px] py-5 border-b border-slate-200 dark:border-slate-700 bg-gradient-to-r from-[#fdfcfc] to-slate-50 dark:from-slate-900 dark:to-slate-800">
-        <div className="flex items-center gap-3 flex-1 min-w-[300px]">
+      <div className="relative flex flex-wrap items-center justify-between gap-3 sm:gap-4 px-3 sm:px-[26px] py-3 sm:py-5 border-b border-slate-200 dark:border-slate-700 bg-gradient-to-r from-[#fdfcfc] to-slate-50 dark:from-slate-900 dark:to-slate-800">
+        <div className="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 sm:min-w-[300px]">
           {showBackButton && (
             <button type="button" onClick={onBack} className={iconBtnClass} style={{ color: brandColor }} aria-label="Back" title="Back">
               <ChevronLeft size={18} />
@@ -405,7 +323,7 @@ export default function ReportTable({
                 {eyebrowText}
               </span>
             </div>
-            <h3 className="m-0 text-xl font-bold tracking-wide text-[color:var(--theme-primary-color)] dark:text-slate-100">
+            <h3 className="m-0 text-base sm:text-xl font-bold tracking-wide text-[color:var(--theme-primary-color)] dark:text-slate-100">
               {title}
             </h3>
             {subtitle && (
@@ -416,8 +334,8 @@ export default function ReportTable({
           </div>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
-          <div className="relative w-60">
+        <div className="flex items-center gap-2 sm:gap-2.5 flex-wrap w-full sm:w-auto">
+          <div className="relative w-full sm:w-60">
             <Search
               size={14}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--theme-primary-color)] dark:text-slate-400 pointer-events-none"
@@ -439,6 +357,23 @@ export default function ReportTable({
               </button>
             )}
           </div>
+
+          {/* Rows-per-page selector — shown next to search when pagination is on */}
+          {pagination && (
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">Rows</span>
+              <select
+                value={pageSize}
+                onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                className="px-2 py-[7px] rounded-[9px] border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold cursor-pointer focus:outline-none focus:ring-[3px] focus:ring-[color:var(--theme-primary-color)]/10 focus:border-[color:var(--theme-primary-color)] transition"
+                style={{ color: brandColor }}
+              >
+                {[10, 25, 50, 100].map((n) => (
+                  <option key={n} value={n}>{n}</option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {toolbarExtra}
 
@@ -525,7 +460,7 @@ export default function ReportTable({
                   className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-[13px] text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 border-0 bg-transparent cursor-pointer font-medium"
                 >
                   <FileSpreadsheet size={14} className="text-emerald-500" />
-                  <span>{reportExport ? 'Excel (.xlsx)' : 'CSV (Excel)'}</span>
+                  <span>Excel (.xlsx)</span>
                 </button>
                 <button
                   type="button"
@@ -536,7 +471,7 @@ export default function ReportTable({
                   className="flex w-full items-center gap-2 px-3.5 py-2.5 text-left text-[13px] text-slate-800 dark:text-white hover:bg-slate-50 dark:hover:bg-slate-800 border-0 bg-transparent cursor-pointer font-medium"
                 >
                   <Download size={14} className="text-rose-500" />
-                  <span>{reportExport ? 'PDF' : 'Print / PDF'}</span>
+                  <span>PDF</span>
                 </button>
               </div>
             )}
@@ -594,7 +529,7 @@ export default function ReportTable({
             rowData={effectiveData}
             // No "No Rows To Show" (also announced to screen readers) while loading (QC CSR-49)
             suppressNoRowsOverlay={loading}
-            pinnedBottomRowData={pinnedBottomRowData}
+            pinnedBottomRowData={activePinnedBottom}
             columnDefs={effectiveColumns}
             defaultColDef={defaultColDef}
             pagination={pagination}
@@ -607,6 +542,7 @@ export default function ReportTable({
             animateRows={true}
             headerHeight={autoHeaderHeight ? undefined : 46}
             autoHeaderHeight={autoHeaderHeight}
+            onFilterChanged={recalcPinnedFromVisibleRows}
             onGridReady={(params) => {
               if (gridRef.current) gridRef.current.api = params.api;
               params.api.sizeColumnsToFit();
