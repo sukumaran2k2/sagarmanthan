@@ -1,3 +1,4 @@
+import sql from "mssql";
 import { pool } from "../../db.js";
 
 //-------------------------------------------------------- 2.6 ----------------------------------------------------------------
@@ -56,10 +57,17 @@ async function createDgsKpi2_6_1Data(req, res)
 
     try {
 
+        // One row per year + month + MMD: the check and the insert are one statement, under lock
         const result = await request.query(`INSERT INTO tbl_kpi_dgs_2_6_1 (mmd_year, mmd_month, mmd_id, mmd_ship_inspected )
             OUTPUT INSERTED.kpi_dgs_flag_id
-            VALUES ( @year, @month, @mmdName, @shipsInspected )`);
+            SELECT @year, @month, @mmdName, @shipsInspected
+            WHERE NOT EXISTS (
+                SELECT 1 FROM tbl_kpi_dgs_2_6_1 WITH (UPDLOCK, HOLDLOCK)
+                WHERE mmd_year = @year AND mmd_month = @month AND mmd_id = @mmdName)`);
 
+        if (result.rowsAffected[0] === 0) {
+            return res.status(409).json({ message: "K-2.6.1 data for this year, month and MMD already exists. Edit it from the Data List instead." });
+        }
         res.sendStatus(201);
     }
     catch (err) {
@@ -115,8 +123,20 @@ async function createDgsKpi2_6_2Data(req, res)
     }
 
     const conn = await pool;
+    // The whole month is saved in one transaction; a month that already has rows is refused (409),
+    // checked under lock so two people saving the same month at once cannot both add it
+    const transaction = new sql.Transaction(conn);
 
     try {
+        await transaction.begin();
+        const check = new sql.Request(transaction);
+        check.input("year", year);
+        check.input("month", month);
+        const taken = await check.query(`SELECT TOP 1 1 AS found FROM tbl_kpi_dgs_2_6_2 WITH (UPDLOCK, HOLDLOCK) WHERE year = @year AND month = @month`);
+        if (taken.recordset.length > 0) {
+            await transaction.rollback();
+            return res.status(409).json({ message: "K-2.6.2 data for this year and month already exists. Edit it from the Data List instead." });
+        }
 
         for (let p = 0; p < flagStateInspectionTab.length; p++) 
         {
@@ -142,7 +162,7 @@ async function createDgsKpi2_6_2Data(req, res)
             let above25YrsDeficiencies = flagStateInspectionTab[p].above25YrsDeficiencies
             let above25YrsNilDeficiencies = flagStateInspectionTab[p].above25YrsNilDeficiencies
 
-            const request = conn.request();
+            const request = new sql.Request(transaction);
             request.input("year", year);
             request.input("month", month);
 
@@ -181,9 +201,11 @@ async function createDgsKpi2_6_2Data(req, res)
 
             const result = await request.query(query);
         }
+        await transaction.commit();
         res.sendStatus(201);
     }
     catch (err) {
+        try { await transaction.rollback(); } catch { /* already rolled back */ }
         console.error(err);
         return res.sendStatus(500);
     }
@@ -246,10 +268,17 @@ async function createDgsKpi2_7_1Data(req, res) {
 
     try {
 
+        // One row per year + month + MMD: the check and the insert are one statement, under lock
         const result = await request.query(`INSERT INTO tbl_kpi_dgs_2_7_1 (mmd_year, mmd_month, mmd_id, mmd_ship_inspected )
             OUTPUT INSERTED.kpi_dgs_ports_id
-            VALUES ( @year, @month, @mmdName, @shipsInspected )`);
+            SELECT @year, @month, @mmdName, @shipsInspected
+            WHERE NOT EXISTS (
+                SELECT 1 FROM tbl_kpi_dgs_2_7_1 WITH (UPDLOCK, HOLDLOCK)
+                WHERE mmd_year = @year AND mmd_month = @month AND mmd_id = @mmdName)`);
 
+        if (result.rowsAffected[0] === 0) {
+            return res.status(409).json({ message: "K-2.7.1 data for this year, month and MMD already exists. Edit it from the Data List instead." });
+        }
         res.sendStatus(201);
     }
     catch (err) {
@@ -304,8 +333,20 @@ async function createDgsKpi2_7_2Data(req, res)
     }
 
     const conn = await pool;
+    // The whole month is saved in one transaction; a month that already has rows is refused (409),
+    // checked under lock so two people saving the same month at once cannot both add it
+    const transaction = new sql.Transaction(conn);
 
     try {
+        await transaction.begin();
+        const check = new sql.Request(transaction);
+        check.input("year", year);
+        check.input("month", month);
+        const taken = await check.query(`SELECT TOP 1 1 AS found FROM tbl_kpi_dgs_2_7_2 WITH (UPDLOCK, HOLDLOCK) WHERE year = @year AND month = @month`);
+        if (taken.recordset.length > 0) {
+            await transaction.rollback();
+            return res.status(409).json({ message: "K-2.7.2 data for this year and month already exists. Edit it from the Data List instead." });
+        }
         var total10YrsInspection = 0, total10to20YrsInspection = 0, total20YrsInspection = 0;
         var total10YrsDetentions = 0, total10to20YrsDetentions = 0, total20YrsDetentions = 0;
 
@@ -329,7 +370,7 @@ async function createDgsKpi2_7_2Data(req, res)
             let above20YrsDeficiencies = portStateInspectionTab[p].above20YrsDeficiencies
             let above20YrsNilDeficiencies = portStateInspectionTab[p].above20YrsNilDeficiencies
 
-            const request = conn.request();
+            const request = new sql.Request(transaction);
             request.input("year", year);
             request.input("month", month);
 
@@ -372,7 +413,7 @@ async function createDgsKpi2_7_2Data(req, res)
         const totalInspection = ( (total10YrsInspection) + (total10to20YrsInspection) + (total20YrsInspection));
         const totalDetention =  ( (total10YrsDetentions) + (total10to20YrsDetentions) + (total20YrsDetentions));
 
-        const request = conn.request();
+        const request = new sql.Request(transaction);
         request.input("year", year);
         request.input("month", month);
         request.input("totalInspection",totalInspection);
@@ -383,9 +424,11 @@ async function createDgsKpi2_7_2Data(req, res)
         const result1 = await request.query(query1);
 
 
+        await transaction.commit();
         res.sendStatus(201);
     }
     catch (err) {
+        try { await transaction.rollback(); } catch { /* already rolled back */ }
         console.error(err);
         return res.sendStatus(500);
     }

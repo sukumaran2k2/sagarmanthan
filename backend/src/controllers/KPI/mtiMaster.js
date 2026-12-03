@@ -1,10 +1,12 @@
 import { pool } from "../../db.js";
+import { resolveUserId } from "./kpiEntryCommon.js";
 
 async function submitMTIMasterData(req, res) {
     const {
         mtiName, mtiNumber, stateId, status, approvalDate, jurisdictionalMmd, suspendedDate,
-        permanentWithdrawalDate, closedDate, approvedInPrincipleDate, userId
+        permanentWithdrawalDate, closedDate, approvedInPrincipleDate
     } = req.body;
+    const userId = resolveUserId(req); // the signed-in user, from the JWT
 
     if (approvalDate == "") {
         approvalDate = null;
@@ -118,8 +120,9 @@ async function getMTIMasterDataById(req, res) {
 async function updateMTIMasterData(req, res) {
     const {
         mtiName, mtiNumber, stateId, status, approvalDate, jurisdictionalMmd, suspendedDate,
-        permanentWithdrawalDate, closedDate, approvedInPrincipleDate, userId, mtiId
+        permanentWithdrawalDate, closedDate, approvedInPrincipleDate, mtiId
     } = req.body;
+    const userId = resolveUserId(req); // the signed-in user, from the JWT
 
     if (approvalDate == "") {
         approvalDate = null;

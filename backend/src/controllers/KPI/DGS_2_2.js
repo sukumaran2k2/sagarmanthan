@@ -194,26 +194,32 @@ async function addDgsKpi2_2_1Data(req, res)
                     remarks_for_rejections, 
                     general_remarks
                 )
-                VALUES ( @applicationNumber,
-                    @shipyardName, 
-                    @noOfVessels, 
-                    @contractualValue, 
-                    @contractDate, 
-                    @contractDateFy, 
-                    @applicablicFinAssistance, 
-                    @estFinAssistance, 
-                    @expDateOfDelivery, 
-                    @expDateOfDeliveryFy, 
-                    @applicationDate, 
-                    @applicationDateFy, 
+                SELECT @applicationNumber,
+                    @shipyardName,
+                    @noOfVessels,
+                    @contractualValue,
+                    @contractDate,
+                    @contractDateFy,
+                    @applicablicFinAssistance,
+                    @estFinAssistance,
+                    @expDateOfDelivery,
+                    @expDateOfDeliveryFy,
+                    @applicationDate,
+                    @applicationDateFy,
                     @status,
-                    @approvalDate, 
-                    @rejectionDate, 
-                    @rejectionRemarks, 
+                    @approvalDate,
+                    @rejectionDate,
+                    @rejectionRemarks,
                     @generalRemarks
-                );
+                -- One row per application number: the check and the insert are one statement, under lock
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM tbl_kpi_dgs_2_2 WITH (UPDLOCK, HOLDLOCK)
+                    WHERE unique_application_no = @applicationNumber);
             `);
 
+                if (result.rowsAffected[0] === 0) {
+                    return res.status(409).json({ message: `Application number ${applicationNumber} already exists. Edit it from the Data List instead.` });
+                }
                 res.sendStatus(200);
       
     }
@@ -492,8 +498,7 @@ async function addDgsKpi2_2_Fa_Data(req, res)
                 release_date_10, 
                 release_date_10_fy 
             )
-            VALUES
-            (
+            SELECT
                 @fundApplicationNumber,
                 @shipyardName, 
                 @fundApplicationDate, 
@@ -514,12 +519,16 @@ async function addDgsKpi2_2_Fa_Data(req, res)
                 @releaseDate90Fy, 
                 @amountReleased10, 
                 @releaseDate10, 
-                @releaseDate10Fy 
-            )
-
-
+                @releaseDate10Fy
+            -- One row per fund application number: the check and the insert are one statement, under lock
+            WHERE NOT EXISTS (
+                SELECT 1 FROM tbl_kpi_dgs_2_2_fa WITH (UPDLOCK, HOLDLOCK)
+                WHERE fund_application_no = @fundApplicationNumber)
         `);
-  
+
+        if (result.rowsAffected[0] === 0) {
+            return res.status(409).json({ message: `Fund application number ${fundApplicationNumber} already exists. Edit it from the Data List instead.` });
+        }
         res.sendStatus(200);
                
     }
