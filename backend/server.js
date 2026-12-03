@@ -9,6 +9,7 @@ import { sendEmail } from './src/controllers/Dashboard/emailService.js';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import {generalMailAlertForHR,pendingMailAlertForHR,resetAlertDate,checkLastUpdateOfEntryInHR,checkOrganisationsLastDataUpload,PendingMailOrgOrganisations} from './src/controllers/sendNotification.js';
+import { runProjectMediaFilesJob, isMediaFilesJobEnabled } from './src/jobs/projectMediaFilesJob.js';
 
 // Express 4 does not catch an error thrown inside an async route handler; without this, one such
 // error (e.g. a report called with a value it does not expect) stopped the whole server.
@@ -83,6 +84,15 @@ cron.schedule('0 1 * * *', async () => {
     await resetAlertDate();
   }
 });
+
+// Projects "Media files download": builds the requested ZIPs, emails the links and removes
+// expired ZIPs, every 10 minutes (see src/jobs/projectMediaFilesJob.js)
+if (isMediaFilesJobEnabled()) {
+  cron.schedule('*/10 * * * *', runProjectMediaFilesJob);
+  console.log('Media files download job: on (every 10 minutes)');
+} else {
+  console.log('Media files download job: off (set MEDIA_FILES_JOB=true to turn it on)');
+}
 
 
 app.get("/", (req, res) => {
