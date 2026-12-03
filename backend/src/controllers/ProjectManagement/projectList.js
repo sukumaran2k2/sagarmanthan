@@ -25,8 +25,8 @@ async function projectFolderDownloadLog(req, res)
     try {
      
             // Same flow as previous portal: queue the request here.
-            // Offline job `backend/projectMediaFileDownload.py` picks status=0 rows,
-            // builds the ZIP, emails the download link, then sets status=1.
+            // The media files job (src/jobs/projectMediaFilesJob.js, every 10 min) picks status=0 rows,
+            // builds the ZIP, emails the download link (valid 3 hours), then sets status=1.
             const query = ` INSERT INTO tbl_project_folder_download_log ( user_id, email_id, requested_datetime, status) 
             VALUES ( @userID, @emailId, CURRENT_TIMESTAMP, 0 ) `;
 
@@ -41,38 +41,70 @@ async function projectFolderDownloadLog(req, res)
 };
 
 
+// Download link sent in the email: /project-media-files-download/<download_token>
+// The link can be used any number of times until download_expiry_datetime (3 hours).
+// The ZIP is NOT deleted here: the media files job deletes it after expiry
+// (status 3) and treats a ZIP missing before expiry as a failure (status 4).
+const MEDIA_TOKEN_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 async function projectMediaLinkDownload(req, res) {
     try {
-        const fileName = req.params.fileName + ".zip";
+        const token = String(req.params.fileName || "");
+
+        // Token is a UUID made by the media files job; anything else is invalid
+        // (also stops paths like "../" from reaching the file system).
+        if (!MEDIA_TOKEN_PATTERN.test(token)) {
+            return res.status(404).send("Download link is invalid.");
+        }
 
         const conn = await pool;
         const request = conn.request();
-        request.input('fileName', fileName);
+        request.input('token', sql.NVarChar(50), token);
 
-        const file_path = path.join(__dirname, "../../../fileuploads/project-media-files-download", fileName);
+        // Expiry is compared in SQL (GETDATE) so app/DB time zones can't disagree.
+        const result = await request.query(`
+            SELECT TOP 1
+                log_id,
+                CASE WHEN download_expiry_datetime > GETDATE() THEN 1 ELSE 0 END AS is_active
+            FROM tbl_project_folder_download_log
+            WHERE download_token = @token
+              AND status = 1
+        `);
+
+        const logRow = result.recordset[0];
+
+        // No row: token was cleared by the script (expired / failed) or never existed.
+        if (!logRow || !logRow.is_active) {
+            return res.status(410).send("This download link has expired. Please create a new request from the portal.");
+        }
+
+        const file_path = path.join(__dirname, "../../../fileuploads/project-media-files-download", `${token}.zip`);
         const staticFileName = "Project Media Files.zip";  // Desired filename for download
 
-        if (fs.existsSync(file_path)) {
-            res.setHeader('Content-Type', 'application/octet-stream');
-            res.setHeader('Content-Disposition', `attachment; filename="${staticFileName}"`);
-            res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
-            res.setHeader('Content-Length', fs.statSync(file_path).size);
-
-            const fileStream = fs.createReadStream(file_path);
-            fileStream.pipe(res);
-         
-            res.on("finish", () => {
-                fs.rm(file_path, () => {});
-            })
-                     
-        } else {
-            console.error("File not found on the server.");
-            res.status(404).send({ message: "File not found" });
+        if (!fs.existsSync(file_path)) {
+            console.error(`Media ZIP not found for log_id ${logRow.log_id}.`);
+            return res.status(404).send("File not found. Please create a new request from the portal.");
         }
-      
+
+        res.setHeader('Content-Type', 'application/octet-stream');
+        res.setHeader('Content-Disposition', `attachment; filename="${staticFileName}"`);
+        res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
+        res.setHeader('Content-Length', fs.statSync(file_path).size);
+
+        const fileStream = fs.createReadStream(file_path);
+        fileStream.on("error", (streamErr) => {
+            console.error(streamErr);
+            if (!res.headersSent) {
+                res.status(500).send("Unable to read the file.");
+            } else {
+                res.destroy(streamErr);
+            }
+        });
+        fileStream.pipe(res);
+
     } catch (err) {
         console.error(err);
-        res.status(500).send({ message: err.message });
+        res.status(500).send("Something went wrong. Please try again later.");
     }
 }
 

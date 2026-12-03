@@ -257,10 +257,14 @@ const PUBLIC_ROUTES = new Set([
     'PUT /update-document-status',
     'GET /download-document',
 ]);
+// Media files ZIP link sent by email (/project-media-files-download/<token>): opened from the mail
+// without a session. The controller checks the token in the DB and its 3-hour expiry.
+const PUBLIC_GET_PREFIXES = ['/project-media-files-download/'];
 router.use(rejectPathTraversal);
 router.use((req, res, next) => {
     const path = req.path.length > 1 ? req.path.replace(/\/+$/, '') : req.path;
-    if (req.method === 'OPTIONS' || PUBLIC_ROUTES.has(`${req.method} ${path}`)) {
+    const isPublicPrefix = req.method === 'GET' && PUBLIC_GET_PREFIXES.some((prefix) => path.startsWith(prefix));
+    if (req.method === 'OPTIONS' || isPublicPrefix || PUBLIC_ROUTES.has(`${req.method} ${path}`)) {
         return next();
     }
     return auth(req, res, next);
