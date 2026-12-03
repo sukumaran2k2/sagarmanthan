@@ -233,6 +233,7 @@ export function mapProjectListRow(raw = {}, index = 0) {
     primaryImplementingAgency: textOrDash(
       raw.primary_ia_name || raw.primaryImplementingAgency || raw.primary_ia || raw.primaryImplementingAgencyName || raw.ia_name
     ),
+    lastUpdated: raw.last_updated || raw.sub_last_updated || null,
     physicalProgress: safeNumber(raw.physical_progress || raw.physicalProgress),
     financialProgress: safeNumber(raw.financial_progress || raw.financialProgress),
     isSagarmalaFunded: Boolean(

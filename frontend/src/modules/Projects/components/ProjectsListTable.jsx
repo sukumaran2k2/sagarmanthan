@@ -158,6 +158,7 @@ export default function ProjectsListTable({
     sanctionedCost: true,
     physicalProgress: true,
     financialProgress: true,
+    lastUpdated: true,
     stage: true,
     dropReqAt: true,
     dropReqApprovedAt: true,
@@ -608,6 +609,30 @@ export default function ProjectsListTable({
         },
       });
     }
+
+    if (visibleCols.lastUpdated && !isDroppedTab) {
+  cols.push({
+    field: 'lastUpdated',
+    headerName: 'Last Updated Date',
+    width: 150,
+    cellClass: 'text-xs font-mono font-semibold text-slate-700 dark:text-slate-300 text-center flex items-center justify-center',
+    headerClass: 'text-center',
+    cellStyle: {
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      textAlign: 'center',
+    },
+    valueGetter: (params) => {
+      const v = params.data?.lastUpdated;
+      if (!v) return '-';
+      const d = new Date(v);
+      return Number.isNaN(d.getTime())
+        ? '-'
+        : d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+    },
+  });
+}
 
     if (isAllProjectsTab && visibleCols.stage) {
       cols.push({
@@ -1279,6 +1304,7 @@ export default function ProjectsListTable({
                           { key: 'physicalProgress', label: 'Physical Progress' },
                           { key: 'financialProgress', label: 'Financial Progress' },
                         ]),
+                        { key: 'lastUpdated', label: 'Last Updated Date' },
                     ...((!filters?.projectStage || filters.projectStage === 'All')
                       ? [{ key: 'stage', label: 'Status / Stage' }]
                       : []),

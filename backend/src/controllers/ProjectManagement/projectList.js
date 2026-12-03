@@ -680,6 +680,7 @@ async function getProjectList(req, res) {
                 pk.is_sagarmala_funded,
                 pk.source_of_funding_id,
                 pk.sagarmala_components,
+                COALESCE(pk.sub_last_updated, pk.last_updated) AS last_updated,
                 pk.project_id_text,
                 pk.sub_project_id_text,
                 pk.total_count
