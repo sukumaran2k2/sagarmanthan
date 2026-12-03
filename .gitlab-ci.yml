@@ -1,0 +1,54 @@
+stages: [build, deploy]
+
+default:
+  tags: [podman-90]
+
+variables:
+  GIT_DEPTH: "20"
+
+build-check:
+  stage: build
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  script:
+    - podman build -t localhost/sagarmanthan-ci-backend:$CI_COMMIT_SHORT_SHA backend
+    - podman build -t localhost/sagarmanthan-ci-frontend:$CI_COMMIT_SHORT_SHA frontend
+  after_script:
+    - podman rmi -f localhost/sagarmanthan-ci-backend:$CI_COMMIT_SHORT_SHA localhost/sagarmanthan-ci-frontend:$CI_COMMIT_SHORT_SHA || true
+
+deploy-production:
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  resource_group: production
+  environment:
+    name: production
+    url: https://sagarmanthan.ntcpwc.net:8443
+  script:
+    # ClamAV: uploads are virus-scanned and refused (503) when the scanner is unreachable.
+    # Install/refresh it as a systemd service on the backend's podman network before deploying.
+    - |
+      NET=$(podman inspect sagarmanthan-backend -f '{{range $k, $v := .NetworkSettings.Networks}}{{$k}} {{end}}' 2>/dev/null | awk '{print $1}' || true)
+      case "$NET" in
+        ""|podman|host|none)
+          echo "!! sagarmanthan-backend network is '${NET:-unknown}': container names do not resolve there, so ClamAV cannot be set up automatically."
+          exit 1 ;;
+      esac
+      UNIT_DIR=~/.config/containers/systemd
+      mkdir -p "$UNIT_DIR"
+      sed "s/@NETWORK@/$NET/" deploy/sagarmanthan-clamav.container > "$UNIT_DIR/sagarmanthan-clamav.container.new"
+      if cmp -s "$UNIT_DIR/sagarmanthan-clamav.container.new" "$UNIT_DIR/sagarmanthan-clamav.container"; then
+        rm "$UNIT_DIR/sagarmanthan-clamav.container.new"; CHANGED=no
+      else
+        mv "$UNIT_DIR/sagarmanthan-clamav.container.new" "$UNIT_DIR/sagarmanthan-clamav.container"; CHANGED=yes
+      fi
+      systemctl --user daemon-reload
+      if [ "$CHANGED" = yes ]; then
+        echo "== ClamAV unit installed/updated (network $NET), (re)starting"
+        systemctl --user restart sagarmanthan-clamav
+      else
+        systemctl --user start sagarmanthan-clamav
+      fi
+      systemctl --user is-active sagarmanthan-clamav
+      [ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" = yes ] || echo "!! linger is off: services stop on logout/reboot. Run once: loginctl enable-linger $(id -un)"
+    - ~/sagarmanthan/bin/deploy.sh "$CI_PROJECT_DIR" "$CI_COMMIT_SHORT_SHA"
