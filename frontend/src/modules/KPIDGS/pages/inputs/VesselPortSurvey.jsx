@@ -96,9 +96,9 @@ export default function VesselPortSurvey({ triggerNotification }) {
   const handleSubmit = useCallback(async () => {
     const { year, month, mmd, noOfSurveyorsPosted, actualVesselsSurveyed } = form;
     if (!year || !month || !mmd || noOfSurveyorsPosted === '' || actualVesselsSurveyed === '') {
-      notify(COMMON_TOASTS.requiredFields?.('All fields') || DGS_TOASTS.mmdNameRequired());
-      return;
-    }
+    notify({ type: 'warning', title: 'Required Fields', message: 'Please enter all the required fields.' });
+    return;
+  }
     setSaving(true);
     try {
       const payload = {
@@ -115,7 +115,7 @@ export default function VesselPortSurvey({ triggerNotification }) {
      else await submitVesselSurvey(payload);
       notify(editId ? DGS_TOASTS.updated?.('Vessel Survey') ?? DGS_TOASTS.added('Vessel Survey')
                     : DGS_TOASTS.added('Vessel Survey'));
-      navigate(editId ? '/kpi/dgs/data-list/vessel-port-survey' : '/kpi/dgs/input-forms');
+      navigate('/kpi/dgs/data-list/vessel-port-survey');
     } catch (err) {
       if ([400, 409].includes(err?.response?.status)) notify(DGS_TOASTS.duplicate('year/month/MMD combination'));
       else notify(DGS_TOASTS.saveFailed(false, getErrorMessage(err)));

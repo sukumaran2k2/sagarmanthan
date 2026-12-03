@@ -79,17 +79,8 @@ const REPORTS_INDEX = [
       { code: 'K-2.8.2', label: 'Vessel & Port Surveys by MMDs Monthly Trends (For the Current Year)', slug: 'vessel-survey-monthly-trends' },
       { code: 'K-2.8.3', label: 'Vessel & Port Surveys by MMDs Yearly Trends', slug: 'vessel-survey-yearly-trends' },
     ],
-  },
-  {
-    code: 'K-2.9', label: 'Maritime Training Institutes (MTIs) Performance', isGroup: true,
-    children: [
-      { code: 'K-2.9.1', label: 'Maritime Training Institutes (MTIs) Performance', slug: 'mti-performance' },
-      { code: 'K-2.9.2', label: 'Stream Wise Pre Sea, Post Sea Competency and Modular Courses', slug: 'mti-stream-wise' },
-      { code: 'K-2.9.3', label: 'Affiliation Wise MTI Performance', slug: 'mti-affiliation-wise' },
-      { code: 'K-2.9.4.1', label: 'Placement Record for MTIs for Previous FY', slug: 'mti-placement-previous-fy' },
-      { code: 'K-2.9.4.2', label: 'Placement Record for MTIs for Previous FY', slug: 'mti-placement-previous-fy-2' },
-    ],
-  },
+  }
+  
 ];
 
 export default REPORTS_INDEX;
