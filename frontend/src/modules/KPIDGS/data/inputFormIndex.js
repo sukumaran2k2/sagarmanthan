@@ -57,18 +57,8 @@ const INPUT_FORM_INDEX = [
       { code: 'K-2.7.2', label: 'Port State Inspection & GI Performance- Vessel Wise List', slug: 'port-state-inspection-vessel-wise' },
     ],
   },
-  { code: 'K-2.8', label: 'Vessel and Port Survey/Audits by MMDs', slug: 'vessel-port-survey' },
-  {
-    code: 'K-2.9',
-    label: 'Maritime Training Institutes (MTIs) Performance',
-    isGroup: true,
-    children: [
-      { code: 'K-2.9.MTI', label: 'MTI Master', slug: 'mti-master' },
-      { code: 'K-2.9.COURSE', label: 'Course Master', slug: 'course-master' },
-      { code: 'K-2.9.CAP', label: 'Capacity Utilisation', slug: 'capacity-utilisation' },
-      { code: 'K-2.9.PLACE', label: 'Placement Record', slug: 'placement-record' },
-    ],
-  },
+  { code: 'K-2.8', label: 'Vessel and Port Survey/Audits by MMDs', slug: 'vessel-port-survey' }
+  
 ];
 
 export default INPUT_FORM_INDEX;

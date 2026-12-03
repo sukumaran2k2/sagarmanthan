@@ -278,37 +278,6 @@ export function deleteVesselSurvey(id) {
   return api.delete(`/delete-2-8-data/${id}`);
 }
 
-// ---- K-2.9 Maritime Training Institutes Performance ----
-// MTI Master
-export function submitMtiMaster(payload) {
-  return api.post('/submit-mti-master-data', payload);
-}
-export function fetchMtiMasterList(params = {}) {
-  return api.get('/get-mti-master-data', { params });
-}
-export function fetchMtiMasterById(mtiId) {
-  return api.get(`/get-mti-master-data-by-id/${mtiId}`);
-}
-export function updateMtiMaster(payload) {
-  return api.put('/update-mti-master-data', payload);
-}
-// Course Master
-export function submitCourseMaster(payload) {
-  return api.post('/submit-course-master-data', payload);
-}
-export function fetchCourseMasterList(params = {}) {
-  return api.get('/get-course-master-data', { params });
-}
-export function fetchCourseMasterById(id) {
-  return api.get(`/get-course-master-data-by-id/${id}`);
-}
-export function updateCourseMaster(payload) {
-  return api.put('/update-course-master-data', payload);
-}
-export function fetchCourseType(mtiId, courseId) {
-  return api.get(`/get-course-type/${mtiId}/${courseId}`);
-}
-
 // =====================================================================
 // Reports — one call per K-2.x leaf page in screenshots 3-4.
 // =====================================================================
