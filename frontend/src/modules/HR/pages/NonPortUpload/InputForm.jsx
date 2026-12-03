@@ -102,45 +102,6 @@ export default function NonPortMonthlyUploadForm({ triggerNotification, onCancel
   // Toasts only (no alert); every call passes its own type
   const notify = (msg, type) => triggerNotification?.(msg, type);
 
-  // Download Excel Template
-  const handleDownloadTemplate = () => {
-    try {
-      const sampleRow = {
-        'Department': 'Mechanical / Operations',
-        'Post ID': 'CSL-01',
-        'Post Name': 'Manager (Technical)',
-        'Class': 'Class I',
-        'Vacant or filled': 'filled',
-        'Date of Arise in Vacancy': '2023-01-15',
-        'Employee Joining Date': '2020-04-01',
-        'Name of Employee': 'Rajesh Kumar',
-        'Should this post be expempted from Abolishment?': 'No',
-        'Staff Reference ID / Personnel Number': 'EMP10023',
-        'Aadhar Number': 'XXXX-XXXX-1234',
-        'Gender': 'Male',
-        'Domicile State': 'Kerala',
-        'Community': 'OBC',
-        'Religion': 'Hindu',
-        'Date of Birth': '1985-06-20',
-        'Date of Retirement': '2045-06-30',
-        'Whether PwBD?': 'No',
-        'Whether Ex-Serviceman Personnal?': 'No',
-        'Payscale Range': '60000-180000'
-      };
-
-      const ws = XLSX.utils.json_to_sheet([sampleRow], { header: TEMPLATE_HEADERS });
-      const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, ws, 'Vacancy_Template');
-      ws['!cols'] = TEMPLATE_HEADERS.map(h => ({ wch: Math.max(h.length + 4, 16) }));
-
-      XLSX.writeFile(wb, 'Non_Port_Vacancy_Details_Template.xlsx');
-      notify('Template downloaded successfully!', 'success');
-    } catch (err) {
-      console.error('Download Error:', err);
-      notify(failMsg, 'error');
-    }
-  };
-
   const handleDownloadTemplate = () =>
     downloadPublicFile('Vacancy_Details_Template.xlsx', 'Template downloaded successfully!', 'Failed to download template');
 
