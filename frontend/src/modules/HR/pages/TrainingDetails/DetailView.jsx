@@ -3,10 +3,9 @@ import { fetchAllTrainingData, getHRTrainingDataByID } from '../../api';
 import { ArrowLeft, ChevronDown, Building2, BookOpen, Users, IndianRupee, Filter } from 'lucide-react';
 import Table from '../../../../components/Table';
 import { getCurrentUserId, getSessionOrganisationId } from '../../../../utils/authSession';
-import { formatDateYYYYMMDD, formatExpenditureInLakh, getParticipantCount, isCountOnlyOrganisation , readParticipantCount} from './trainingConfig';
+import { formatDateYYYYMMDD, formatExpenditureInLakh, getParticipantCount} from './trainingConfig';
 import { createTableExporter } from '../../utils/exportTable';
 import ParticipantsView from './components/ParticipantsView';
-import { formatDateYYYYMMDD, formatExpenditureInLakh, getParticipantCount } from './trainingConfig';
 import { HrColumnPicker, HrCopyExport, HrFilterToggle, HrRowsSelect, HrSearchBox, HrTotalBadge } from '../../components/HrListToolbar';
 
 export default function TrainingDetailView({
