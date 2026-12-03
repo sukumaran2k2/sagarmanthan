@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import {generalMailAlertForHR,pendingMailAlertForHR,resetAlertDate,checkLastUpdateOfEntryInHR,checkOrganisationsLastDataUpload,PendingMailOrgOrganisations} from './src/controllers/sendNotification.js';
 import { runProjectMediaFilesJob, isMediaFilesJobEnabled } from './src/jobs/projectMediaFilesJob.js';
+import { scheduleHrMonthlySnapshot } from './src/jobs/hrMonthlySnapshot.js';
 
 // Express 4 does not catch an error thrown inside an async route handler; without this, one such
 // error (e.g. a report called with a value it does not expect) stopped the whole server.
@@ -113,6 +114,9 @@ app.post('/send-email', async (req, res) => {
         res.status(500).send('Failed to send email');
     }
 });
+
+// HR monthly snapshot (10th, 23:00 IST)
+scheduleHrMonthlySnapshot();
 
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`Sagarmanthan Backend started successfully on port ${port}`));

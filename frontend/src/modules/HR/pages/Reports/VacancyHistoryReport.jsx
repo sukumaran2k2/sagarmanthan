@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Users, CheckCircle2, FileText, Ban, Sigma } from 'lucide-react';
-import { fetchDepartmentWisePostStatus } from '../../api';
+import {
+  fetchDepartmentWisePostStatus,
+  fetchDepartmentWisePostStatusFiltered,
+  fetchVacancyLogYearsAndMonths,
+} from '../../api';
 import { useHRPermissions } from '../../hooks/useHRPermissions';
 import ReportLayout, { FilterSelect } from './components/ReportLayout';
 import { REPORT_THEME as T } from './theme';
-import { asList } from './reportUtils';
+import { asList, MONTH_NAMES, yearMonthOptions } from './reportUtils';
 import { CLASS_OPTIONS } from '../../constants';
 import { COMMON_TOASTS } from '../../../../utils/notify';
 
@@ -52,7 +56,8 @@ const COLUMNS_BASE = [
   },
 ];
 
-// Report H-2.0.1, ported from pages/HR/hrVacancyHistory.html: current post totals for the Major
+// Report H-2.0.1, ported from pages/HR/hrVacancyHistory.html: post totals for the Major Ports,
+// as they stand now, or as recorded in a month's HR snapshot (Year + Month).
 export default function VacancyHistoryReport({ report, onBack, notify }) {
   const { orgId: sessionOrgId, isMinistryView } = useHRPermissions();
   // Ministry users see every Major Port (organisation 0); organisation users their own.
@@ -64,17 +69,52 @@ export default function VacancyHistoryReport({ report, onBack, notify }) {
   const [classFilter, setClassFilter] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
 
+  // Months that have a successful snapshot ({ log_year, log_month } rows, newest first)
+  const [periodRows, setPeriodRows] = useState([]);
+  const [year, setYear] = useState('');
+  const [month, setMonth] = useState('');
+
   const notifyRef = useRef(notify);
   useEffect(() => { notifyRef.current = notify; }, [notify]);
 
+  useEffect(() => {
+    if (scopeOrgId == null) return undefined;
+    let alive = true;
+    fetchVacancyLogYearsAndMonths(scopeOrgId)
+      .then((res) => { if (alive) setPeriodRows(asList(res)); })
+      .catch(() => { if (alive) setPeriodRows([]); });
+    return () => { alive = false; };
+  }, [scopeOrgId]);
+
+  // Months listed only for the chosen year
+  const periods = useMemo(() => ({
+    years: yearMonthOptions(periodRows).years,
+    months: yearMonthOptions(year ? periodRows.filter((r) => String(r.log_year) === year) : periodRows).months,
+  }), [periodRows, year]);
+
+  const changeYear = (next) => {
+    setYear(next);
+    const monthsInYear = yearMonthOptions(next ? periodRows.filter((r) => String(r.log_year) === next) : periodRows).months;
+    if (month && !monthsInYear.some((m) => m.value === month)) setMonth('');
+  };
+
+  // The month view applies only once both a year and a month are chosen.
+  const hasPeriod = Boolean(year && month);
+  const periodLabel = hasPeriod ? `${MONTH_NAMES[Number(month) - 1]} ${year}` : 'Current position';
+
+  const requestSeq = useRef(0);
   const load = useCallback(async () => {
     if (scopeOrgId == null) {
       setLoading(false);
       return;
     }
+    const seq = ++requestSeq.current; // a slower, older response must not overwrite a newer one
     setLoading(true);
     try {
-      const res = await fetchDepartmentWisePostStatus(MAJOR_PORTS_CLUSTER, scopeOrgId);
+      const res = hasPeriod
+        ? await fetchDepartmentWisePostStatusFiltered(MAJOR_PORTS_CLUSTER, scopeOrgId, year, month)
+        : await fetchDepartmentWisePostStatus(MAJOR_PORTS_CLUSTER, scopeOrgId);
+      if (seq !== requestSeq.current) return;
       setRows(
         asList(res).map((r) => ({
           ...r,
@@ -84,12 +124,13 @@ export default function VacancyHistoryReport({ report, onBack, notify }) {
         }))
       );
     } catch {
+      if (seq !== requestSeq.current) return;
       setRows([]);
       notifyRef.current?.(COMMON_TOASTS.loadFailed('The vacancy history'));
     } finally {
-      setLoading(false);
+      if (seq === requestSeq.current) setLoading(false);
     }
-  }, [scopeOrgId]);
+  }, [scopeOrgId, hasPeriod, year, month]);
 
   useEffect(() => {
     const timer = setTimeout(load, 0);
@@ -143,6 +184,8 @@ export default function VacancyHistoryReport({ report, onBack, notify }) {
   }, [isMinistryView]);
 
   const resetFilters = () => {
+    setYear('');
+    setMonth('');
     setOrgFilter('');
     setClassFilter('');
     setDeptFilter('');
@@ -150,6 +193,8 @@ export default function VacancyHistoryReport({ report, onBack, notify }) {
 
   const filters = (
     <>
+      <FilterSelect label="Year" value={year} onChange={changeYear} options={periods.years} placeholder="--Year--" />
+      <FilterSelect label="Month" value={month} onChange={setMonth} options={periods.months} placeholder="--Month--" />
       {isMinistryView && (
         <FilterSelect
           label="Organisation"
@@ -187,7 +232,7 @@ export default function VacancyHistoryReport({ report, onBack, notify }) {
   return (
     <ReportLayout
       report={report}
-      meta={<>Major Ports • Period — <strong style={{ color: T.brand }}>Current position</strong></>}
+      meta={<>Major Ports • Period — <strong style={{ color: T.brand }}>{periodLabel}</strong></>}
       rows={filteredRows}
       columns={columns}
       getTotals={getTotals}
@@ -195,11 +240,16 @@ export default function VacancyHistoryReport({ report, onBack, notify }) {
       onRefresh={load}
       filters={filters}
       onBack={onBack}
-      filtersActive={Boolean(orgFilter || classFilter || deptFilter)}
+      filtersActive={Boolean(year || month || orgFilter || classFilter || deptFilter)}
+      note="Choose both a year and a month to see the position recorded in that month's snapshot."
       onResetFilters={resetFilters}
       summary={summary}
       notify={notify}
-      emptyMessage={scopeOrgId == null ? 'Your organisation could not be read from the session. Please sign in again.' : '-- No data available --'}
+      emptyMessage={
+        scopeOrgId == null
+          ? 'Your organisation could not be read from the session. Please sign in again.'
+          : hasPeriod ? `-- No data was recorded for ${periodLabel} --` : '-- No data available --'
+      }
     />
   );
 }

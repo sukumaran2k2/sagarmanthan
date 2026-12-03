@@ -2138,15 +2138,59 @@ async function listAbolishedPostFilters(req, res) {
     }
 }
 
+// Months that have an HR snapshot, newest first.
+// organisationID 0 = every organisation (ministry view).
+async function getYearAndMonth(req, res) {
+    // Organisation users read their own organisation; ministry users any (0 = all)
+    const organisationID = resolveReportOrganisation(req, req.params.organisationID);
+    if (organisationID === null) {
+        return res.status(403).json({ error: "Your account is not linked to an organisation." });
+    }
+
+    try {
+        const conn = await pool;
+        const request = conn.request();
+        request.input("organisationID", sql.Int, organisationID);
+
+        // scope=mis: skip backfilled months (no gender or contract data)
+        const misOnly = req.query.scope === "mis";
+        const result = await request.query(`
+            SELECT r.snapshot_year AS log_year, r.snapshot_month AS log_month
+            FROM tbl_hr_snapshot_run r
+            WHERE r.status = 'SUCCESS'
+              ${misOnly ? "AND r.source <> 'LOG_BACKFILL'" : ""}
+              AND (@organisationID = 0 OR EXISTS (
+                  SELECT 1 FROM tbl_hr_strength_snapshot s
+                  WHERE s.snapshot_year = r.snapshot_year
+                    AND s.snapshot_month = r.snapshot_month
+                    AND s.organisation_id = @organisationID
+                    AND s.sanctioned_strength > 0))
+            ORDER BY r.snapshot_year DESC, r.snapshot_month DESC
+        `);
+
+        res.status(200).json(result.recordset);
+
+    } catch (error) {
+        console.error("Error fetching vacancy log years and months:", error);
+        // An Error serialises to {} in JSON, so copy out the fields that explain it.
+        return res.status(500).json({
+            message: "Error occurred while fetching vacancy log years and months",
+            error: {
+                name: error.name,
+                message: error.message,
+                code: error.code,
+                number: error.number,
+            },
+        });
+    }
+}
+
 export default  {
     addRevivePost,
     getPostStrengthData,
     updateRevivePostApprovalDetails,
     getHRAllData, getHRAllEmployeeData, addNewEmployee, editEmployeeDetails, upload,
     updateActivityData,getDeputationEndEmployees,
-    listAbolishedPosts, listAbolishedPostFilters
+    listAbolishedPosts, listAbolishedPostFilters,
+    getYearAndMonth
 };
-
-
-
-

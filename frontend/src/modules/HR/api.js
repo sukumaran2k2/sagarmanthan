@@ -267,26 +267,30 @@ export const fetchAbolishedPostsPage = listGet('/hr/abolished-posts');
 // deptCategory: 1 = departments grouped by cluster, 0 = without cluster.
 // The MIS reports answer { columnDefs, rowData } and 404 when there is no data.
 
-export function fetchHrStaffingOverviewReport(orgCategory) {
-  return api.get(`/get-hr-staffing-overview-report/${orgCategory}`);
+// MIS reports: period { year, month } reads that month's HR snapshot; leave it out for live data
+const misPeriodParams = (period) => (period ? { params: { year: period.year, month: period.month } } : undefined);
+
+export function fetchHrStaffingOverviewReport(orgCategory, period) {
+  return api.get(`/get-hr-staffing-overview-report/${orgCategory}`, misPeriodParams(period));
 }
 
 export function fetchHrNonPortStaffingOverview(orgCategory) {
   return api.get(`/get-hr-non-port-staffing-overview/${orgCategory}`);
 }
 
-export function fetchTotalManpowerSanctionActual(departmentId, classId, orgCategory, deptCategory) {
+export function fetchTotalManpowerSanctionActual(departmentId, classId, orgCategory, deptCategory, period) {
   return api.get(
-    `/get-hr-mis-total-manpower-actual/${departmentId}/${classId}/${orgCategory}/${deptCategory}`
+    `/get-hr-mis-total-manpower-actual/${departmentId}/${classId}/${orgCategory}/${deptCategory}`,
+    misPeriodParams(period)
   );
 }
 
-export function fetchHrGenderWiseReport(orgCategory) {
-  return api.get(`/get-hr-mis-gender-wise-major-port/${orgCategory}`);
+export function fetchHrGenderWiseReport(orgCategory, period) {
+  return api.get(`/get-hr-mis-gender-wise-major-port/${orgCategory}`, misPeriodParams(period));
 }
 
-export function fetchTotalManpowerClassWiseReport(orgCategory, deptCategory) {
-  return api.get(`/get-total-manpower-class-wise-report/${orgCategory}/${deptCategory}`);
+export function fetchTotalManpowerClassWiseReport(orgCategory, deptCategory, period) {
+  return api.get(`/get-total-manpower-class-wise-report/${orgCategory}/${deptCategory}`, misPeriodParams(period));
 }
 
 export function fetchContractDetailsReport(roleId, orgId) {
@@ -391,6 +395,10 @@ export function fetchSeparatedEmployees() {
 
 export function getEmployeeDetailsByReferenceIdOnly(referenceID) {
   return api.get(`/get-emp-details-by-reference-id-and-emp-name/${referenceID}`);
+}
+
+export function fetchVacancyLogYearsAndMonths(orgId, scope) {
+  return api.get(`/get-year-and-month/${orgId}`, { params: scope ? { scope } : undefined });
 }
 
 
