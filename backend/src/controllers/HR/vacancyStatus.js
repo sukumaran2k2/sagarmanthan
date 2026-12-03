@@ -573,10 +573,9 @@ async function getDepartmentWiseEmpContByOrg(req, res) {
                 COALESCE(SUM(CASE WHEN ps.vacant_or_filled = 'filled' THEN 1 ELSE 0 END), 0) AS filled_post,
                 COALESCE(SUM(CASE WHEN
                     ps.vacant_or_filled = 'vacant'
-                    AND ps.date_of_arise_in_vacancy IS NOT NULL
-                    AND ((ps.exception_abolish IS NULL OR ps.exception_abolish = 0)
-                    AND DATEADD(YEAR, 5, ps.date_of_arise_in_vacancy) > GETDATE()
-                    OR ps.exception_abolish = 1)
+                    AND (ps.date_of_arise_in_vacancy IS NULL
+                        OR ps.exception_abolish = 1
+                        OR DATEADD(YEAR, 5, ps.date_of_arise_in_vacancy) > GETDATE())
                 THEN 1 ELSE 0 END), 0) AS totalLivePost,
                 COALESCE(SUM(CASE WHEN
                     ps.vacant_or_filled = 'vacant'
@@ -1038,38 +1037,25 @@ function readVacancyLogPeriod(req, res) {
     return { organisationID, clusterID, year, month };
 }
 
-// The log has no indexes and holds every month, so the month is copied into #vacancy_log once
-// (one scan) and the report aggregates that; joining the log directly gets plans that time out.
-// `select` reads from #vacancy_log m joined to mmt_organisation mo, and may use @asOf: the end
-// of the logged month, when a vacancy counts as abolished after five years.
-function queryVacancyLogMonth(request, { organisationID, clusterID, year, month }, select) {
+// Runs `select` against one month of tbl_hr_strength_snapshot. `select` receives the WHERE
+// clause (month, plus organisation / cluster when chosen) and reads tbl_hr_strength_snapshot s
+// joined to mmt_organisation mo.
+function queryVacancySnapshotMonth(request, { organisationID, clusterID, year, month }, select) {
     request.input("year", sql.Int, year);
     request.input("month", sql.Int, month);
     if (organisationID !== 0) request.input("organisationID", sql.Int, organisationID);
     if (clusterID !== 0) request.input("clusterID", sql.Int, clusterID);
-    const where = [];
+    const where = ["s.snapshot_year = @year", "s.snapshot_month = @month"];
     if (organisationID !== 0) where.push("mo.organisation_id = @organisationID");
     if (clusterID !== 0) where.push("mo.hr_cluster_id = @clusterID");
-    return request.query(`
-        SELECT
-            l.organisation_id,
-            TRY_CAST(l.department_id AS INT) AS department_id,
-            TRY_CAST(l.post_id AS INT) AS post_id,
-            l.post_code,
-            l.vacant_or_filled,
-            l.date_of_arise_in_vacancy,
-            l.exception_abolish
-        INTO #vacancy_log
-        FROM tbl_hr_post_strength_log l
-        WHERE l.log_year = @year AND l.log_month = @month;
-
-        DECLARE @asOf DATE = EOMONTH(DATEFROMPARTS(@year, @month, 1));
-
-        ${select(where.length ? `WHERE ${where.join(" AND ")}` : "")}
-
-        DROP TABLE #vacancy_log;
-    `);
+    return request.query(select(`WHERE ${where.join(" AND ")}`));
 }
+
+const SNAPSHOT_POST_COUNTS = `
+    SUM(s.sanctioned_strength) AS total_sanctioned_strength,
+    SUM(s.filled_post) AS filled_post,
+    SUM(s.live_post) AS totalLivePost,
+    SUM(s.abolished_post) AS totalAbolishedPost`;
 
 // Post counts for one group of #vacancy_log rows, as in getDepartmentWiseEmpContByOrg.
 const LOG_POST_COUNTS = `
@@ -1096,23 +1082,21 @@ async function getDepartmentWiseEmpContByOrgFiltered(req, res) {
 
     try {
         const conn = await pool;
-        // Same columns as getDepartmentWiseEmpContByOrg, read from the month's log.
-        const result = await queryVacancyLogMonth(conn.request(), period, (where) => `
+        // Same columns as getDepartmentWiseEmpContByOrg, read from the month's snapshot.
+        const result = await queryVacancySnapshotMonth(conn.request(), period, (where) => `
             SELECT
                 mo.organisation_id,
                 mo.organisation_name,
-                d.department_id,
-                d.department_name,
-                mmtc.class,
-                ${LOG_POST_COUNTS}
-            FROM #vacancy_log m
-            INNER JOIN mmt_organisation mo ON m.organisation_id = mo.organisation_id
-            LEFT JOIN mmt_hr_department d ON m.department_id = d.department_id
-            LEFT JOIN mmt_hr_post p ON m.post_id = p.post_id
-            LEFT JOIN mmt_class mmtc ON p.class_id = mmtc.class_id
+                s.department_id,
+                s.department_name,
+                s.class,
+                ${SNAPSHOT_POST_COUNTS}
+            FROM tbl_hr_strength_snapshot s
+            INNER JOIN mmt_organisation mo ON s.organisation_id = mo.organisation_id
             ${where}
-            GROUP BY mo.organisation_name, mmtc.class, d.department_id, d.department_name, mo.organisation_id
-            ORDER BY mo.organisation_name, mmtc.class;
+             GROUP BY mo.organisation_name, s.class, s.department_id, s.department_name, mo.organisation_id
+            HAVING SUM(s.sanctioned_strength) > 0
+            ORDER BY mo.organisation_name, s.class;
         `);
 
         res.json(result.recordset);

@@ -5,6 +5,7 @@ import {
   fetchHrStaffingOverviewReport,
   fetchTotalManpowerClassWiseReport,
   fetchTotalManpowerSanctionActual,
+  fetchVacancyLogYearsAndMonths,
 } from '../../api';
 import { useHRPermissions } from '../../hooks/useHRPermissions';
 import ReportLayout, { FilterSelect, ToggleField } from './components/ReportLayout';
@@ -17,6 +18,8 @@ import {
   leafColumns,
   normaliseOrgName,
   orgNamesIn,
+  parseSnapshotPeriod,
+  snapshotPeriodOptions,
   sortColumns,
   totalRow,
   trimLabels,
@@ -29,17 +32,23 @@ const isNonPortReport = (r) => Number(r.orgCategory) === NON_PORT_CATEGORY;
 
 const GENDER_CLASS_SERIAL = { 'CLASS 1': 1, 'CLASS 2': 2, 'CLASS 3': 3, 'CLASS 4': 4 };
 
+// snapshot: true = the backend reads a month's HR snapshot when ?year&month is sent, so the
+// report gets a Period filter (Major Ports only; Non-Major Ports read their monthly upload).
 const MIS = {
   staffingOverview: {
-    fetch: (r) =>
-      isNonPortReport(r) ? fetchHrNonPortStaffingOverview(r.orgCategory) : fetchHrStaffingOverviewReport(r.orgCategory),
+    fetch: (r, f) =>
+      isNonPortReport(r)
+        ? fetchHrNonPortStaffingOverview(r.orgCategory)
+        : fetchHrStaffingOverviewReport(r.orgCategory, f.period),
+    snapshot: true,
     labelKey: 'Organisation',
     orgFilter: 'rows',
     totals: true,
   },
   // H-2.2.x  Total Manpower Sanction and actual (Department / Class filters)
   sanctionActual: {
-    fetch: (r, f) => fetchTotalManpowerSanctionActual(0, f.classId || 0, r.orgCategory, f.deptCategory),
+    fetch: (r, f) => fetchTotalManpowerSanctionActual(0, f.classId || 0, r.orgCategory, f.deptCategory, f.period),
+    snapshot: true,
     labelKey: 'Department',
     orgFilter: 'group',
     sortColumns: true,
@@ -48,7 +57,8 @@ const MIS = {
   },
   // H-2.3.x  Gender Wise Manpower (the backend already includes the Total rows)
   genderWise: {
-    fetch: (r) => fetchHrGenderWiseReport(r.orgCategory),
+    fetch: (r, f) => fetchHrGenderWiseReport(r.orgCategory, f.period),
+    snapshot: true,
     labelKey: 'CLASS',
     orgFilter: 'column',
     keep: ['CLASS', 'GENDER'],
@@ -58,7 +68,8 @@ const MIS = {
   },
   // H-2.4.x  Actual Manpower Regular - Class Wise
   classWise: {
-    fetch: (r, f) => fetchTotalManpowerClassWiseReport(r.orgCategory, f.deptCategory),
+    fetch: (r, f) => fetchTotalManpowerClassWiseReport(r.orgCategory, f.deptCategory, f.period),
+    snapshot: true,
     labelKey: 'Department',
     orgFilter: 'group',
     totals: true,
@@ -76,7 +87,7 @@ const NON_PORT_GENDER_WISE = {
 
 export default function MisReport({ report, categoryFilter, onBack, notify }) {
   const config = report.mis === 'genderWise' && isNonPortReport(report) ? NON_PORT_GENDER_WISE : MIS[report.mis];
-  const { isMinistryView, orgName: sessionOrgName } = useHRPermissions();
+  const { isMinistryView, orgId: sessionOrgId, orgName: sessionOrgName } = useHRPermissions();
 
   const [data, setData] = useState({ columnDefs: [], rowData: [] });
   const [loading, setLoading] = useState(true);
@@ -91,6 +102,31 @@ export default function MisReport({ report, categoryFilter, onBack, notify }) {
   const showClusterToggle = Boolean(report.clusterToggle) && !isNonPortReport(report);
   const deptCategory = showClusterToggle && withCluster ? 1 : 0;
 
+  // Period: '' = current position, else "YYYY-M" (a month with a successful HR snapshot).
+  // Non-Major Ports read their latest monthly upload instead, so they have no Period filter.
+  const supportsPeriod = Boolean(config.snapshot) && !isNonPortReport(report);
+  const [periodValue, setPeriodValue] = useState('');
+  const [periodOptions, setPeriodOptions] = useState([]);
+  const period = useMemo(
+    () => (supportsPeriod ? parseSnapshotPeriod(periodValue) : null),
+    [supportsPeriod, periodValue]
+  );
+
+  // Ministry users: months with a snapshot for any organisation (0); others: their own.
+  const scopeOrgId = isMinistryView ? 0 : sessionOrgId;
+  useEffect(() => {
+    if (!supportsPeriod || scopeOrgId == null) return undefined;
+    let alive = true;
+    fetchVacancyLogYearsAndMonths(scopeOrgId, 'mis')
+      .then((res) => {
+        if (alive) setPeriodOptions(snapshotPeriodOptions(Array.isArray(res.data) ? res.data : []));
+      })
+      .catch(() => {
+        if (alive) setPeriodOptions([]);
+      });
+    return () => { alive = false; };
+  }, [supportsPeriod, scopeOrgId]);
+
   const notifyRef = useRef(notify);
   useEffect(() => { notifyRef.current = notify; }, [notify]);
 
@@ -98,7 +134,7 @@ export default function MisReport({ report, categoryFilter, onBack, notify }) {
     setLoading(true);
     setEmptyMessage('');
     try {
-      const res = await config.fetch(report, { classId, deptCategory });
+      const res = await config.fetch(report, { classId, deptCategory, period });
       if (signal?.aborted) return;
       setData({
         period: res.data?.period,
@@ -109,7 +145,7 @@ export default function MisReport({ report, categoryFilter, onBack, notify }) {
       if (signal?.aborted) return;
       setData({ columnDefs: [], rowData: [] });
       if (err?.response?.status === 404) {
-        setEmptyMessage('Data not found.');
+        setEmptyMessage(period ? 'No HR snapshot was recorded for that month.' : 'Data not found.');
       } else {
         setEmptyMessage('Could not load the report.');
         notifyRef.current?.(COMMON_TOASTS.loadFailed('The report'));
@@ -117,7 +153,7 @@ export default function MisReport({ report, categoryFilter, onBack, notify }) {
     } finally {
       if (!signal?.aborted) setLoading(false);
     }
-  }, [config, report, classId, deptCategory]);
+  }, [config, report, classId, deptCategory, period]);
 
   useEffect(() => {
     const controller = { aborted: false };
@@ -199,15 +235,27 @@ export default function MisReport({ report, categoryFilter, onBack, notify }) {
     setDepartment('');
     setClassId('');
     setWithCluster(true);
+    setPeriodValue('');
   };
 
   const filtersActive =
-    orgName !== defaultOrg || Boolean(department || classId) || (showClusterToggle && !withCluster);
+    orgName !== defaultOrg ||
+    Boolean(department || classId || (supportsPeriod && periodValue)) ||
+    (showClusterToggle && !withCluster);
   const clusterLabel = withCluster ? 'With Cluster' : 'Without Cluster';
 
   const filters = (
     <>
       {categoryFilter}
+      {supportsPeriod && (
+        <FilterSelect
+          label="Period"
+          value={periodValue}
+          onChange={setPeriodValue}
+          options={periodOptions}
+          placeholder="Current position"
+        />
+      )}
       {isMinistryView && (
         <FilterSelect
           label="Organisation"
@@ -242,7 +290,12 @@ export default function MisReport({ report, categoryFilter, onBack, notify }) {
   return (
     <ReportLayout
       report={report}
-      meta={[portCategoryLabel(report), showClusterToggle && clusterLabel, data.period && `Month ${data.period}`]
+      meta={[
+        portCategoryLabel(report),
+        showClusterToggle && clusterLabel,
+        // The backend sends period ("MM/YYYY") for a snapshot month and for Non-Major Ports' upload month
+        data.period ? `Month ${data.period}` : supportsPeriod && 'Current position',
+      ]
         .filter(Boolean)
         .join(' • ')}
       onBack={onBack}

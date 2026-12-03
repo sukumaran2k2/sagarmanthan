@@ -59,6 +59,7 @@ import candidateCaDocumentTab from "./controllers/HR/caAppointmentOrderUploader.
 import hrDepartmentTab from "./controllers/HR/hrDepartment.js";
 import hrPostTab from "./controllers/HR/hrPost.js";
 import hrManagementTab from "./controllers/HR/hrManagement.js";
+import hrSnapshotTab from "./controllers/HR/hrSnapshot.js";
 import hrEmployeeTab from "./controllers/HR/hrEmployee.js";
 import hrTrainingTab from "./controllers/HR/hrTraining.js";
 import vacancyStatusTab from "./controllers/HR/vacancyStatus.js";
@@ -977,7 +978,10 @@ router.get("/get-strength-data/:Id", auth, requireModulePermission("HR_MANAGEMEN
 // router.post("/post-revival-date", auth, requireModulePermission("HR_MANAGEMENT", "create"), hrManagementTab.postReviveDate);
 router.post("/update-revive-post-approval", auth, requireModulePermission("HR_MANAGEMENT", "update"), hrManagementTab.updateRevivePostApprovalDetails);
 
-// router.delete("/delete-hr-post-data/:postId/:postCode", auth, requireModulePermission("HR_MANAGEMENT", "delete"), hrManagementTab.deleteHrPostData);
+// HR monthly snapshot runs (superadmin only)
+router.get("/hr/snapshots/runs", auth, requireSuperAdmin, hrSnapshotTab.getSnapshotRuns);
+router.post("/hr/snapshots/run", auth, requireSuperAdmin, hrSnapshotTab.runSnapshot);
+
 router.get("/get-hr-all-data/:organisationID", auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getHRAllData);
 router.get('/get-transfer-in-employees-by-organisation/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getTransferInEmployeeListByOrgId);
 router.get('/get-emp-details-for-vacancy-management/:employeeID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrEmployeeTab.getEmpDetailsForVacancyManagement);
@@ -1075,6 +1079,8 @@ router.get('/get-emp-going-to-retire-within-six-months/:clusterID/:organisationI
 router.get('/get-department-wise-post-status/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getDepartmentWiseEmpContByOrg);
 // router.get('/get-community-wise-count-by-orgget-community-wise-count-by-org/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getCommunityWiseCountByOrg);
 // router.get('/get-hr-dashboard-content-data-filter/:clusterID/:organisationID/:year/:month', auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getHRDashboardContentDataFiltered);
+// Months that have a successful HR snapshot (?scope=mis leaves out backfilled months)
+router.get('/get-year-and-month/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), hrManagementTab.getYearAndMonth);
 router.get('/get-department-wise-emp-count-by-org-data-filter/:clusterID/:organisationID/:year/:month', auth, requireModulePermission("HR_MANAGEMENT", "read"), vacancyStatusTab.getDepartmentWiseEmpContByOrgFiltered);
 router.get('/get-admin-hr-dashboard-content/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getAdminHRDashboardContentData);
 router.get('/get-admin-hr-gender-wise-cont-by-org/:clusterID/:organisationID', auth, requireModulePermission("HR_MANAGEMENT", "read"), pinOwnOrganisation(), vacancyStatusTab.getAdminViewGenderWiseContByOrg);

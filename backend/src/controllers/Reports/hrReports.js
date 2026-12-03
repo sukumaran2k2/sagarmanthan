@@ -1,6 +1,6 @@
 import { pool } from "../../db.js";
 import { isWideRole } from "../../middleware/dataScope.js";
-
+import sql from "mssql";
 
 const NON_PORT_CATEGORY = 3;
 
@@ -166,7 +166,11 @@ async function sendNonPortGenderWise(conn, res) {
   return sendNonPortReport(res, records, columnDefs, rowData);
 }
 
+// H-1.x  Total Manpower Sanction and Actual. Live data, or a month's snapshot with ?year&month
 async function getTotalManpowerSanctionActual(req, res) {
+  const { period, error: periodError } = readMisPeriod(req);
+  if (periodError) return res.status(400).json({ error: periodError });
+
   const departmentID = parseInt(req.params.departmentID, 10);
   const orgCategory = parseInt(req.params.orgCategory, 10);
   const deptCategory = parseInt(req.params.deptCategory, 10);
@@ -182,13 +186,17 @@ async function getTotalManpowerSanctionActual(req, res) {
   const byCategory = deptCategory > 0;
 
   try {
+    const conn = await pool;
+
     if (orgCategory === NON_PORT_CATEGORY) {
-      const conn = await pool;
       return await sendNonPortSanctionActual(conn, Number(classID), res);
     }
 
-    const conn = await pool;
+    // 404 when the month asked for has no usable snapshot
+    if (!(await ensureMisSnapshot(conn, period, res))) return;
+
     const request = conn.request();
+    const sourceSql = misSourceSql(request, period); // fills #hr_post (live or the month's snapshot)
     request.input("orgCategory", orgCategory);
     request.input("departmentID", departmentParam);
     request.input("classID", classParam);
@@ -199,29 +207,27 @@ async function getTotalManpowerSanctionActual(req, res) {
     const categoryGuard = byCategory ? "AND dc.department_category_id IS NOT NULL" : "";
 
     const result = await request.query(`
+      ${sourceSql}
+
       WITH base AS (
         SELECT
-          p.post_id,
-          p.organisation_id,
+          h.organisation_id,
           REPLACE(o.organisation_name, '.', ' ') AS organisation_name,
-          p.sanctioned_strength,
+          h.sanctioned_strength,
+          h.filled,
           d.department_id,
           d.department_name,
           dc.department_category_id,
-          dc.department_category_name,
-          (SELECT COUNT(*)
-             FROM tbl_hr_post_strength ps
-            WHERE ps.post_id = p.post_id
-              AND ps.vacant_or_filled = 'filled') AS filled
-        FROM mmt_hr_post p
-        JOIN mmt_organisation o  ON o.organisation_id = p.organisation_id
-        JOIN mmt_hr_department d ON d.department_id = p.department_id
+          dc.department_category_name
+        FROM #hr_post h
+        JOIN mmt_organisation o  ON o.organisation_id = h.organisation_id
+        JOIN mmt_hr_department d ON d.department_id = h.department_id
         LEFT JOIN mmt_hr_department_category dc
                ON dc.department_category_id = d.department_category_id
         WHERE o.organisation_category_id = @orgCategory
           AND o.organisation_id <> 4
-          AND (@departmentID IS NULL OR p.department_id = @departmentID)
-          AND (@classID IS NULL OR p.class_id = @classID)
+          AND (@departmentID IS NULL OR h.department_id = @departmentID)
+          AND (@classID IS NULL OR h.class_id = @classID)
           ${categoryGuard}
       )
       SELECT
@@ -273,494 +279,216 @@ async function getTotalManpowerSanctionActual(req, res) {
       })),
     ];
 
-    res.json({ columnDefs, rowData });
+    res.json({ period: periodLabel(period), columnDefs, rowData });
   } catch (err) {
     console.error("Error occurred while fetching MIS Manpower Report", err);
-    res.status(500).json({ error: "Failed to fetch MIS Manpower Report" });
+    if (!res.headersSent) res.status(500).json({ error: "Failed to fetch MIS Manpower Report" });
   }
 }
 
+const periodLabel = (period) =>
+  period ? `${String(period.month).padStart(2, "0")}/${period.year}` : null;
+
+// Runs selectSql after #hr_post / #hr_contract are filled (live, or the month's snapshot).
+// Returns the rows, or null when a 404 for a missing snapshot month has already been sent.
+async function queryMis(conn, period, res, bind, selectSql) {
+  if (!(await ensureMisSnapshot(conn, period, res))) return null;
+  const request = conn.request();
+  const sourceSql = misSourceSql(request, period);
+  bind(request);
+  const result = await request.query(`${sourceSql}\n${selectSql}`);
+  return result.recordset ?? [];
+}
+
+const CLASS_LABELS = { 1: "CLASS 1", 2: "CLASS 2", 3: "CLASS 3", 4: "CLASS 4" };
+const GENDER_ORDER = ["Male", "Female", "Transgender"];
+
+// H-2.3  Gender Wise Manpower (Major Ports). Live, or a month's snapshot with ?year&month
 async function getHRGenderWiseCountMajorReport(req, res) {
+  const { period, error: periodError } = readMisPeriod(req);
+  if (periodError) return res.status(400).json({ error: periodError });
   const orgCategory = Number.parseInt(req.params.orgCategory, 10);
   if (!Number.isInteger(orgCategory)) {
     return res.status(400).json({ error: "Invalid organisation category" });
   }
-  const conn = await pool;
-  const request = await conn.request();
 
   try {
-    if (Number(orgCategory) === NON_PORT_CATEGORY) {
+    const conn = await pool;
+    if (orgCategory === NON_PORT_CATEGORY) {
       return await sendNonPortGenderWise(conn, res);
     }
 
-    request.input("orgCategory", orgCategory);
+    const records = await queryMis(conn, period, res, (r) => r.input("orgCategory", sql.Int, orgCategory), `
+      SELECT h.class_id,
+             REPLACE(o.organisation_name, '.', ' ') AS organisation_name,
+             SUM(ISNULL(h.male, 0)) AS male,
+             SUM(ISNULL(h.female, 0)) AS female,
+             SUM(ISNULL(h.transgender, 0)) AS transgender
+      FROM #hr_post h
+      JOIN mmt_organisation o ON o.organisation_id = h.organisation_id
+      WHERE o.organisation_category_id = @orgCategory AND o.organisation_id <> 4
+      GROUP BY h.class_id, o.organisation_name;
+    `);
+    if (!records) return;
 
-    const query = `
-            DECLARE @sql NVARCHAR(MAX) = '';
-DECLARE @selectCols NVARCHAR(MAX) = '';
+    const countOf = (r, gender) => Number(r[gender.toLowerCase()]) || 0;
+    const orgs = [...new Set(
+      records.filter((r) => GENDER_ORDER.some((g) => countOf(r, g) > 0)).map((r) => r.organisation_name)
+    )].sort(byName);
+    if (!orgs.length) return noData(res);
 
-SELECT @selectCols = STRING_AGG(QUOTENAME(o.organisation_name), ', ')
-FROM (
-    SELECT DISTINCT REPLACE(mo.organisation_name, '.', ' ') AS organisation_name
-    FROM tbl_employee_master em
-    JOIN tbl_hr_post_strength ps ON ps.emp_master_id = em.emp_master_id
-    JOIN mmt_hr_post mhp ON mhp.post_id = ps.post_id
-    JOIN mmt_hr_department d ON mhp.department_id = d.department_id
-    JOIN mmt_organisation mo ON mhp.organisation_id = mo.organisation_id
-    WHERE mo.organisation_category_id = @orgCategory AND mo.organisation_id != 4
-) o;
-
-SET @sql = '
-WITH CTE AS (
-    SELECT
-        mhp.class_id,
-        REPLACE(mo.organisation_name, ''.'', '' '') AS organisation_name,
-        em.emp_gender,
-        COUNT(*) AS CNT
-    FROM tbl_employee_master em
-    JOIN tbl_hr_post_strength ps ON ps.emp_master_id = em.emp_master_id
-    JOIN mmt_hr_post mhp ON mhp.post_id = ps.post_id
-    JOIN mmt_hr_department d ON mhp.department_id = d.department_id
-    JOIN mmt_organisation mo ON mhp.organisation_id = mo.organisation_id
-    WHERE mo.organisation_category_id = @orgCategory AND mo.organisation_id != 4
-      AND em.emp_gender IN (''Male'', ''Female'', ''Transgender'')
-    GROUP BY mhp.class_id, mo.organisation_name, em.emp_gender
-),
-Classified AS (
-    SELECT
-        organisation_name,
-        CASE class_id
-            WHEN 1 THEN ''CLASS 1''
-            WHEN 2 THEN ''CLASS 2''
-            WHEN 3 THEN ''CLASS 3''
-            WHEN 4 THEN ''CLASS 4''
-        END AS CLASS,
-        emp_gender,
-        SUM(CNT) AS emp_count
-    FROM CTE
-    GROUP BY organisation_name, class_id, emp_gender
-),
-WithClassTotal AS (
-    SELECT * FROM Classified
-    UNION ALL
-    SELECT
-        organisation_name,
-        CLASS,
-        ''Total'' AS emp_gender,
-        SUM(emp_count)
-    FROM Classified
-    GROUP BY organisation_name, CLASS
-),
-WithGrandTotal AS (
-    SELECT * FROM WithClassTotal
-    UNION ALL
-    SELECT
-        organisation_name,
-        ''Total'' AS CLASS,
-        emp_gender,
-        SUM(emp_count)
-    FROM Classified
-    GROUP BY organisation_name, emp_gender
-    UNION ALL
-    SELECT
-        organisation_name,
-        ''Total'' AS CLASS,
-        ''Total'' AS emp_gender,
-        SUM(emp_count)
-    FROM Classified
-    GROUP BY organisation_name
-),
-Pivoted AS (
-    SELECT
-        CLASS,
-        emp_gender,
-        organisation_name,
-        emp_count
-    FROM WithGrandTotal
-),
-Final AS (
-    SELECT
-        CLASS,
-        emp_gender,
-        ' + @selectCols + ',
-        ROW_NUMBER() OVER (PARTITION BY CLASS ORDER BY
-            CASE emp_gender
-                WHEN ''Male'' THEN 1
-                WHEN ''Female'' THEN 2
-                WHEN ''Transgender'' THEN 3
-                WHEN ''Total'' THEN 4
-                ELSE 5 END
-        ) AS rn
-    FROM Pivoted
-    PIVOT (
-        SUM(emp_count)
-        FOR organisation_name IN (' + @selectCols + ')
-    ) AS pvt
-)
-SELECT
-    CASE WHEN rn = 1 THEN CLASS ELSE '''' END AS CLASS,
-    emp_gender AS GENDER,
-    ' + @selectCols + '
-FROM Final
-ORDER BY
-    CASE CLASS
-        WHEN ''CLASS 1'' THEN 1
-        WHEN ''CLASS 2'' THEN 2
-        WHEN ''CLASS 3'' THEN 3
-        WHEN ''CLASS 4'' THEN 4
-        WHEN ''Total'' THEN 5
-        ELSE 6
-    END,
-    CASE emp_gender
-        WHEN ''Male'' THEN 1
-        WHEN ''Female'' THEN 2
-        WHEN ''Transgender'' THEN 3
-        WHEN ''Total'' THEN 4
-        ELSE 5
-    END;';
-
-EXEC sp_executesql @sql, N'@orgCategory INT', @orgCategory = @orgCategory;
-        `;
-
-    const result = await request.query(query);
-
-    const rowData = result.recordset;
-
-    if (!rowData || rowData.length === 0) {
-      return res.status(404).json({ error: "No data available" });
-    }
-
-    const columnNames = Object.keys(rowData[0]);
-
-    const columnDefs = columnNames.map((columnName) => ({
-      headerName: columnName,
-      field: columnName,
-      headerClass: "headerGroup",
-      cellStyle: { textAlign: "center" },
-    }));
-
-    res.json({ columnDefs, rowData });
-  } catch (err) {
-    console.error(
-      "Error occurred while fetching MIS Gender Wise Major Port Report",
-      err
-    );
-    res.status(500).json({ error: err });
-  }
-}
-
-async function getTotalManpowerClassWiseReport(req, res) {
-  const orgCategory = req.params.orgCategory;
-  const deptCategory = req.params.deptCategory;
-  const conn = await pool;
-  const request = await conn.request();
-
-  request.input("orgCategory", orgCategory);
-  let query;
-
-
-  try {
-    if (Number(orgCategory) === NON_PORT_CATEGORY) {
-      return await sendNonPortClassWise(conn, res);
-    }
-
-       if(!deptCategory || deptCategory==0){
-            query = `
-                DECLARE @sql NVARCHAR(MAX) = '';
-                DECLARE @selectCols NVARCHAR(MAX) = '';
-                ;WITH Orgs AS (
-                    SELECT DISTINCT o.organisation_id, REPLACE(o.organisation_name, '.', ' ') AS organisation_name
-                    FROM mmt_organisation o
-                    JOIN mmt_hr_post p ON o.organisation_id = p.organisation_id
-                    WHERE o.organisation_category_id = @orgCategory AND o.organisation_id != 4
-                )
-                SELECT @selectCols = STRING_AGG(
-                    CAST(
-                        'SUM(CASE WHEN p.organisation_id = ' + CAST(o.organisation_id AS NVARCHAR) +
-                        ' AND p.class_id = 1 AND ps.vacant_or_filled = ''filled'' THEN 1 ELSE 0 END) AS [' + REPLACE(o.organisation_name, ']', ']]') + '_CLASS 1], ' +
-
-                        'SUM(CASE WHEN p.organisation_id = ' + CAST(o.organisation_id AS NVARCHAR) +
-                        ' AND p.class_id = 2 AND ps.vacant_or_filled = ''filled'' THEN 1 ELSE 0 END) AS [' + REPLACE(o.organisation_name, ']', ']]') + '_CLASS 2], ' +
-
-                        'SUM(CASE WHEN p.organisation_id = ' + CAST(o.organisation_id AS NVARCHAR) +
-                        ' AND p.class_id = 3 AND ps.vacant_or_filled = ''filled'' THEN 1 ELSE 0 END) AS [' + REPLACE(o.organisation_name, ']', ']]') + '_CLASS 3], ' +
-
-                        'SUM(CASE WHEN p.organisation_id = ' + CAST(o.organisation_id AS NVARCHAR) +
-                        ' AND p.class_id = 4 AND ps.vacant_or_filled = ''filled'' THEN 1 ELSE 0 END) AS [' + REPLACE(o.organisation_name, ']', ']]') + '_CLASS 4], ' +
-
-                        'SUM(CASE WHEN p.organisation_id = ' + CAST(o.organisation_id AS NVARCHAR) +
-                        ' AND p.class_id IN (1, 2, 3, 4) AND ps.vacant_or_filled = ''filled'' THEN 1 ELSE 0 END) AS [' + REPLACE(o.organisation_name, ']', ']]') + '_Total_Filled]'
-                    AS NVARCHAR(MAX))
-                , ', ')
-                FROM Orgs o;
-                SET @sql = N'
-                    SELECT
-                        d.department_name AS Department,
-                        ' + ISNULL(@selectCols, 'NULL AS [No_Data]') + '
-                    FROM mmt_hr_department d
-                    LEFT JOIN mmt_hr_post p ON d.department_id = p.department_id
-                    LEFT JOIN mmt_organisation o ON p.organisation_id = o.organisation_id
-                    LEFT JOIN tbl_hr_post_strength ps ON ps.post_id = p.post_id
-                    WHERE o.organisation_category_id = @orgCategory AND o.organisation_id != 4
-                    GROUP BY d.department_id, d.department_name
-                    ORDER BY d.department_name;
-                ';
-                EXEC sp_executesql @sql, N'@orgCategory INT', @orgCategory;
-            `;
-         }  else {
-          query = `
-            DECLARE @sql NVARCHAR(MAX) = '';
-            DECLARE @selectCols NVARCHAR(MAX) = '';
-
-            ;WITH Orgs AS (
-                SELECT DISTINCT o.organisation_id, REPLACE(o.organisation_name, '.', ' ') AS organisation_name
-                FROM mmt_organisation o
-                JOIN mmt_hr_post p ON o.organisation_id = p.organisation_id
-                WHERE o.organisation_category_id = @orgCategory AND o.organisation_id != 4
-            )
-            SELECT @selectCols = STRING_AGG(
-                CAST(
-                    'SUM(CASE WHEN p.organisation_id = ' + CAST(o.organisation_id AS NVARCHAR) +
-                    ' AND p.class_id = 1 AND ps.vacant_or_filled = ''filled'' THEN 1 ELSE 0 END) AS [' + REPLACE(o.organisation_name, ']', ']]') + '_CLASS 1], ' +
-
-                    'SUM(CASE WHEN p.organisation_id = ' + CAST(o.organisation_id AS NVARCHAR) +
-                    ' AND p.class_id = 2 AND ps.vacant_or_filled = ''filled'' THEN 1 ELSE 0 END) AS [' + REPLACE(o.organisation_name, ']', ']]') + '_CLASS 2], ' +
-
-                    'SUM(CASE WHEN p.organisation_id = ' + CAST(o.organisation_id AS NVARCHAR) +
-                    ' AND p.class_id = 3 AND ps.vacant_or_filled = ''filled'' THEN 1 ELSE 0 END) AS [' + REPLACE(o.organisation_name, ']', ']]') + '_CLASS 3], ' +
-
-                    'SUM(CASE WHEN p.organisation_id = ' + CAST(o.organisation_id AS NVARCHAR) +
-                    ' AND p.class_id = 4 AND ps.vacant_or_filled = ''filled'' THEN 1 ELSE 0 END) AS [' + REPLACE(o.organisation_name, ']', ']]') + '_CLASS 4], ' +
-
-                    'SUM(CASE WHEN p.organisation_id = ' + CAST(o.organisation_id AS NVARCHAR) +
-                    ' AND p.class_id IN (1,2,3,4) AND ps.vacant_or_filled = ''filled'' THEN 1 ELSE 0 END) AS [' + REPLACE(o.organisation_name, ']', ']]') + '_Total_Filled]'
-                AS NVARCHAR(MAX))
-            , ', ')
-            FROM Orgs o;
-
-            SET @sql = N'
-                SELECT
-                    ISNULL(dc.department_category_name, '''') AS Department,
-                    ' + ISNULL(@selectCols, 'NULL AS [No_Data]') + '
-                FROM mmt_hr_department d
-                LEFT JOIN mmt_hr_department_category dc ON d.department_category_id = dc.department_category_id
-                LEFT JOIN mmt_hr_post p ON d.department_id = p.department_id
-                LEFT JOIN mmt_organisation o ON p.organisation_id = o.organisation_id
-                LEFT JOIN tbl_hr_post_strength ps ON ps.post_id = p.post_id
-                WHERE o.organisation_category_id = @orgCategory AND o.organisation_id != 4
-                GROUP BY dc.department_category_name
-                ORDER BY dc.department_category_name;
-            ';
-
-            EXEC sp_executesql @sql, N'@orgCategory INT', @orgCategory;
-          `;
-        }
-
-
-
-        const result = await request.query(query);
-    const rowData = result.recordset;
-
-    if (!rowData || rowData.length === 0) {
-      return res.status(404).json({ error: "No data available" });
-    }
-
-    const columnNames = Object.keys(rowData[0]);
-    const dynamicCols = columnNames.filter((col) => col !== "Department");
-
-    const groupedColumns = {};
-
-    dynamicCols.forEach((col) => {
-      const match = col.match(
-        /^(.+?)_(CLASS 1|CLASS 2|CLASS 3|CLASS 4|Total_Filled)$/
-      );
-      if (match) {
-        const orgCode = match[1].replace(/\./g, ' ');  // Remove dots from organization name
-        const classType = match[2].replace("_Filled", "");
-
-        if (!groupedColumns[orgCode]) {
-          groupedColumns[orgCode] = [];
-        }
-
-        groupedColumns[orgCode].push({
-          headerName: classType.replace("Total_Filled", "Total"),
-          field: col,
-          cellStyle: { textAlign: "center" },
+    // One block per class (and a Total block): a row per gender that has employees, then Total.
+    // CLASS is shown on the block's first row only, as before.
+    const sections = [
+      ...[1, 2, 3, 4].map((id) => ({ label: CLASS_LABELS[id], rows: records.filter((r) => Number(r.class_id) === id) })),
+      { label: "Total", rows: records },
+    ];
+    const rowData = [];
+    sections.forEach(({ label, rows }) => {
+      const sum = (gender, org) =>
+        rows.filter((r) => r.organisation_name === org).reduce((n, r) => n + countOf(r, gender), 0);
+      const genders = GENDER_ORDER.filter((g) => orgs.some((org) => sum(g, org) > 0));
+      if (!genders.length) return;
+      [...genders, "Total"].forEach((gender, i) => {
+        const row = { CLASS: i === 0 ? label : "", GENDER: gender };
+        orgs.forEach((org) => {
+          row[org] = gender === "Total" ? genders.reduce((n, g) => n + sum(g, org), 0) : sum(gender, org);
         });
-      }
+        rowData.push(row);
+      });
     });
 
-    const columnDefs = [
-      {
-        headerName: "Department",
-        field: "Department",
-        headerClass: "headerGroup",
-        pinned: "left",
-        cellStyle: { fontWeight: "bold" },
-      },
-      ...Object.keys(groupedColumns).map((orgCode) => ({
-        headerName: orgCode,
-        children: groupedColumns[orgCode],
-      })),
-    ];
-
-    res.json({ columnDefs, rowData });
+    const columnDefs = ["CLASS", "GENDER", ...orgs].map((name) => column(name));
+    res.json({ period: periodLabel(period), columnDefs, rowData });
   } catch (err) {
-    console.error(
-      "Error occurred while fetching total manpower class wise report",
-      err
-    );
-    res.status(500).json({ error: err });
+    console.error("Error occurred while fetching MIS Gender Wise Major Port Report", err);
+    if (!res.headersSent) res.status(500).json({ error: "Could not load the report." });
   }
 }
 
-async function getHRStaffingOverviewReport(req, res) {
+// H-2.4  Actual Manpower Regular - Class Wise. Live, or a month's snapshot with ?year&month
+async function getTotalManpowerClassWiseReport(req, res) {
+  const { period, error: periodError } = readMisPeriod(req);
+  if (periodError) return res.status(400).json({ error: periodError });
   const orgCategory = Number.parseInt(req.params.orgCategory, 10);
   if (!Number.isInteger(orgCategory)) {
     return res.status(400).json({ error: "Invalid organisation category" });
   }
-  const conn = await pool;
-  const request = await conn.request();
-
-  request.input("orgCategory", orgCategory);
+  const byCategory = Number.parseInt(req.params.deptCategory, 10) > 0;
 
   try {
-    const query = `
-            SELECT
-    ROW_NUMBER() OVER (ORDER BY o.organisation_name) AS [Sl No],
-    o.organisation_name AS [Organisation],
-
-    -- Regular Officers
-    ISNULL((SELECT SUM(sanctioned_strength)
-            FROM mmt_hr_post
-            WHERE class_id IN (1,2) AND organisation_id = o.organisation_id), 0) AS [Reg Officers Sanctioned],
-
-    ISNULL((SELECT COUNT(ps.post_code)
-            FROM tbl_hr_post_strength ps
-            INNER JOIN mmt_hr_post p ON ps.post_id = p.post_id
-            WHERE p.class_id IN (1,2) AND ps.vacant_or_filled = 'filled' AND ps.organisation_id = o.organisation_id), 0) AS [Reg Officers Actual],
-
-    -- Regular Non-Officers
-    ISNULL((SELECT SUM(sanctioned_strength)
-            FROM mmt_hr_post
-            WHERE class_id IN (3,4) AND organisation_id = o.organisation_id), 0) AS [Reg Non-Officers Sanctioned],
-
-    ISNULL((SELECT COUNT(ps.post_code)
-            FROM tbl_hr_post_strength ps
-            INNER JOIN mmt_hr_post p ON ps.post_id = p.post_id
-            WHERE p.class_id IN (3,4) AND ps.vacant_or_filled = 'filled' AND ps.organisation_id = o.organisation_id), 0) AS [Reg Non-Officers Actual],
-
-    -- Regular Total
-    ISNULL((SELECT SUM(sanctioned_strength)
-            FROM mmt_hr_post
-            WHERE organisation_id = o.organisation_id), 0) AS [Reg Total Sanctioned],
-
-    ISNULL((SELECT COUNT(post_code)
-            FROM tbl_hr_post_strength
-            WHERE vacant_or_filled = 'filled' AND organisation_id = o.organisation_id), 0) AS [Reg Total Actual],
-
-    -- Contract Officers
-    ISNULL((SELECT
-            SUM(ISNULL(officers_direct_engagement,0) + ISNULL(officers_retired_from_govt,0) +
-                ISNULL(officers_retd_from_own_organ,0) + ISNULL(officers_through_agency,0) +
-                ISNULL(officers_for_ministry,0))
-            FROM tbl_hr_contract_data
-            WHERE organisation_id = o.organisation_id), 0) AS [Contract Officers],
-
-    -- Contract Non-Officers
-    ISNULL((SELECT
-            SUM(ISNULL(non_officers_direct_engagement,0) + ISNULL(non_officers_retired_from_govt,0) +
-                ISNULL(non_officers_retd_from_own_organ,0) + ISNULL(non_officers_through_agency,0) +
-                ISNULL(non_officers_for_ministry,0))
-            FROM tbl_hr_contract_data
-            WHERE organisation_id = o.organisation_id), 0) AS [Contract Non-Officers],
-
-    -- Contract Total
-    ISNULL((SELECT
-            SUM(ISNULL(officers_direct_engagement,0) + ISNULL(officers_retired_from_govt,0) +
-                ISNULL(officers_retd_from_own_organ,0) + ISNULL(officers_through_agency,0) +
-                ISNULL(officers_for_ministry,0))
-            FROM tbl_hr_contract_data
-            WHERE organisation_id = o.organisation_id), 0)
-    +
-    ISNULL((SELECT
-            SUM(ISNULL(non_officers_direct_engagement,0) + ISNULL(non_officers_retired_from_govt,0) +
-                ISNULL(non_officers_retd_from_own_organ,0) + ISNULL(non_officers_through_agency,0) +
-                ISNULL(non_officers_for_ministry,0))
-            FROM tbl_hr_contract_data
-            WHERE organisation_id = o.organisation_id), 0) AS [Contract Total],
-
-    -- Total Officers (Regular + Contract)
-    ISNULL((SELECT COUNT(ps.post_code)
-            FROM tbl_hr_post_strength ps
-            INNER JOIN mmt_hr_post p ON ps.post_id = p.post_id
-            WHERE p.class_id IN (1,2) AND ps.vacant_or_filled = 'filled' AND ps.organisation_id = o.organisation_id), 0)
-    +
-    ISNULL((SELECT
-            SUM(ISNULL(officers_direct_engagement,0) + ISNULL(officers_retired_from_govt,0) +
-                ISNULL(officers_retd_from_own_organ,0) + ISNULL(officers_through_agency,0) +
-                ISNULL(officers_for_ministry,0))
-            FROM tbl_hr_contract_data
-            WHERE organisation_id = o.organisation_id), 0) AS [Total Officers],
-
-    -- Total Non-Officers (Regular + Contract)
-    ISNULL((SELECT COUNT(ps.post_code)
-            FROM tbl_hr_post_strength ps
-            INNER JOIN mmt_hr_post p ON ps.post_id = p.post_id
-            WHERE p.class_id IN (3,4) AND ps.vacant_or_filled = 'filled' AND ps.organisation_id = o.organisation_id), 0)
-    +
-    ISNULL((SELECT
-            SUM(ISNULL(non_officers_direct_engagement,0) + ISNULL(non_officers_retired_from_govt,0) +
-                ISNULL(non_officers_retd_from_own_organ,0) + ISNULL(non_officers_through_agency,0) +
-                ISNULL(non_officers_for_ministry,0))
-            FROM tbl_hr_contract_data
-            WHERE organisation_id = o.organisation_id), 0) AS [Total Non-Officers],
-
-    -- Grand Total (All)
-    (
-        ISNULL((SELECT COUNT(ps.post_code)
-                FROM tbl_hr_post_strength ps
-                INNER JOIN mmt_hr_post p ON ps.post_id = p.post_id
-                WHERE p.class_id IN (1,2) AND ps.vacant_or_filled = 'filled' AND ps.organisation_id = o.organisation_id), 0)
-        +
-        ISNULL((SELECT COUNT(ps.post_code)
-                FROM tbl_hr_post_strength ps
-                INNER JOIN mmt_hr_post p ON ps.post_id = p.post_id
-                WHERE p.class_id IN (3,4) AND ps.vacant_or_filled = 'filled' AND ps.organisation_id = o.organisation_id), 0)
-        +
-        ISNULL((SELECT
-                SUM(ISNULL(officers_direct_engagement,0) + ISNULL(officers_retired_from_govt,0) +
-                    ISNULL(officers_retd_from_own_organ,0) + ISNULL(officers_through_agency,0) +
-                    ISNULL(officers_for_ministry,0))
-                FROM tbl_hr_contract_data
-                WHERE organisation_id = o.organisation_id), 0)
-        +
-        ISNULL((SELECT
-                SUM(ISNULL(non_officers_direct_engagement,0) + ISNULL(non_officers_retired_from_govt,0) +
-                    ISNULL(non_officers_retd_from_own_organ,0) + ISNULL(non_officers_through_agency,0) +
-                    ISNULL(non_officers_for_ministry,0))
-                FROM tbl_hr_contract_data
-                WHERE organisation_id = o.organisation_id), 0)
-    ) AS [Grand Total]
-
-FROM mmt_organisation o
-WHERE o.organisation_category_id = @orgCategory AND o.organisation_id != 4
-ORDER BY o.organisation_name;
-        `;
-
-    const result = await request.query(query);
-
-    const rowData = result.recordset;
-
-    if (!rowData || rowData.length === 0) {
-      return res.status(404).json({ error: "No data available" });
+    const conn = await pool;
+    if (orgCategory === NON_PORT_CATEGORY) {
+      return await sendNonPortClassWise(conn, res);
     }
 
-    const columnNames = Object.keys(rowData[0]);
+    // Static SQL only: departments, or department clusters (departments without one -> '')
+    const groupSql = byCategory
+      ? { select: "ISNULL(dc.department_category_name, '') AS groupKey, ISNULL(dc.department_category_name, '') AS Department",
+          groupBy: "dc.department_category_name" }
+      : { select: "CAST(d.department_id AS NVARCHAR(50)) AS groupKey, d.department_name AS Department",
+          groupBy: "d.department_id, d.department_name" };
+
+    const records = await queryMis(conn, period, res, (r) => r.input("orgCategory", sql.Int, orgCategory), `
+      SELECT ${groupSql.select},
+             REPLACE(o.organisation_name, '.', ' ') AS organisation_name,
+             h.class_id,
+             SUM(ISNULL(h.filled, 0)) AS filled
+      FROM #hr_post h
+      JOIN mmt_organisation o  ON o.organisation_id = h.organisation_id
+      JOIN mmt_hr_department d ON d.department_id = h.department_id
+      LEFT JOIN mmt_hr_department_category dc ON dc.department_category_id = d.department_category_id
+      WHERE o.organisation_category_id = @orgCategory AND o.organisation_id <> 4
+      GROUP BY ${groupSql.groupBy}, o.organisation_name, h.class_id;
+    `);
+    if (!records) return;
+    if (!records.length) return noData(res);
+
+    const orgs = [...new Set(records.map((r) => r.organisation_name))].sort(byName);
+    const suffixes = ["CLASS 1", "CLASS 2", "CLASS 3", "CLASS 4", "Total_Filled"];
+    const groups = new Map();
+    records.forEach((r) => {
+      if (!groups.has(r.groupKey)) {
+        const row = { Department: r.Department ?? "" };
+        orgs.forEach((org) => suffixes.forEach((sfx) => { row[`${org}_${sfx}`] = 0; }));
+        groups.set(r.groupKey, row);
+      }
+      const label = CLASS_LABELS[Number(r.class_id)];
+      if (!label) return; // posts outside classes 1-4 were never counted
+      const row = groups.get(r.groupKey);
+      row[`${r.organisation_name}_${label}`] += r.filled;
+      row[`${r.organisation_name}_Total_Filled`] += r.filled;
+    });
+    const rowData = [...groups.values()].sort((a, b) => byName(String(a.Department), String(b.Department)));
+
+    const columnDefs = [
+      { headerName: "Department", field: "Department", headerClass: "headerGroup", pinned: "left", cellStyle: { fontWeight: "bold" } },
+      ...orgs.map((org) => ({
+        headerName: org,
+        children: suffixes.map((sfx) => ({
+          headerName: sfx === "Total_Filled" ? "Total" : sfx,
+          field: `${org}_${sfx}`,
+          cellStyle: { textAlign: "center" },
+        })),
+      })),
+    ];
+
+    res.json({ period: periodLabel(period), columnDefs, rowData });
+  } catch (err) {
+    console.error("Error occurred while fetching total manpower class wise report", err);
+    if (!res.headersSent) res.status(500).json({ error: "Could not load the report." });
+  }
+}
+
+// H-2.1  Manpower Overview (Major Ports). Live, or a month's snapshot with ?year&month
+// Officers: class 1 & 2; non-officers: class 3 & 4
+async function getHRStaffingOverviewReport(req, res) {
+  const { period, error: periodError } = readMisPeriod(req);
+  if (periodError) return res.status(400).json({ error: periodError });
+  const orgCategory = Number.parseInt(req.params.orgCategory, 10);
+  if (!Number.isInteger(orgCategory)) {
+    return res.status(400).json({ error: "Invalid organisation category" });
+  }
+
+  try {
+    const conn = await pool;
+    const rowData = await queryMis(conn, period, res, (r) => r.input("orgCategory", sql.Int, orgCategory), `
+      SELECT
+          ROW_NUMBER() OVER (ORDER BY o.organisation_name) AS [Sl No],
+          o.organisation_name AS [Organisation],
+          ISNULL(r.officers_sanctioned, 0)     AS [Reg Officers Sanctioned],
+          ISNULL(r.officers_actual, 0)         AS [Reg Officers Actual],
+          ISNULL(r.non_officers_sanctioned, 0) AS [Reg Non-Officers Sanctioned],
+          ISNULL(r.non_officers_actual, 0)     AS [Reg Non-Officers Actual],
+          ISNULL(r.total_sanctioned, 0)        AS [Reg Total Sanctioned],
+          ISNULL(r.total_actual, 0)            AS [Reg Total Actual],
+          ISNULL(c.officers, 0)                AS [Contract Officers],
+          ISNULL(c.non_officers, 0)            AS [Contract Non-Officers],
+          ISNULL(c.officers, 0) + ISNULL(c.non_officers, 0) AS [Contract Total],
+          ISNULL(r.officers_actual, 0) + ISNULL(c.officers, 0) AS [Total Officers],
+          ISNULL(r.non_officers_actual, 0) + ISNULL(c.non_officers, 0) AS [Total Non-Officers],
+          ISNULL(r.total_actual, 0) + ISNULL(c.officers, 0) + ISNULL(c.non_officers, 0) AS [Grand Total]
+      FROM mmt_organisation o
+      LEFT JOIN (
+          SELECT organisation_id,
+                 SUM(CASE WHEN class_id IN (1, 2) THEN sanctioned_strength END) AS officers_sanctioned,
+                 SUM(CASE WHEN class_id IN (1, 2) THEN filled END)              AS officers_actual,
+                 SUM(CASE WHEN class_id IN (3, 4) THEN sanctioned_strength END) AS non_officers_sanctioned,
+                 SUM(CASE WHEN class_id IN (3, 4) THEN filled END)              AS non_officers_actual,
+                 SUM(sanctioned_strength) AS total_sanctioned,
+                 SUM(filled)              AS total_actual
+          FROM #hr_post
+          GROUP BY organisation_id
+      ) r ON r.organisation_id = o.organisation_id
+      LEFT JOIN #hr_contract c ON c.organisation_id = o.organisation_id
+      WHERE o.organisation_category_id = @orgCategory AND o.organisation_id <> 4
+      ORDER BY o.organisation_name;
+    `);
+    if (!rowData) return;
+    if (!rowData.length) return noData(res);
 
     const columnDefs = [
       { headerName: "Organisation", field: "Organisation", width: 320 },
-
       {
         headerName: "Regular",
         children: [
@@ -787,7 +515,6 @@ ORDER BY o.organisation_name;
           },
         ],
       },
-
       {
         headerName: "Contract",
         children: [
@@ -796,7 +523,6 @@ ORDER BY o.organisation_name;
           { headerName: "Total", field: "Contract Total", type: "numericColumn" },
         ],
       },
-
       {
         headerName: "Grand Total",
         children: [
@@ -807,16 +533,13 @@ ORDER BY o.organisation_name;
       },
     ];
 
-
-    res.json({ columnDefs, rowData });
+    res.json({ period: periodLabel(period), columnDefs, rowData });
   } catch (err) {
-    console.error(
-      "Error occurred while fetching MIS Gender Wise Major Port Report",
-      err
-    );
-    res.status(500).json({ error: err });
+    console.error("Error occurred while fetching MIS Staffing Overview Report", err);
+    if (!res.headersSent) res.status(500).json({ error: "Could not load the report." });
   }
 }
+
 async function getTrainingDetailsReport(req, res) {
   try {
     const conn = await pool;
@@ -920,206 +643,6 @@ async function getTrainingDetailsReport(req, res) {
   }
 }
 
-// async function hrAnticipatedReportData(req, res) {
-//   const classID = parseInt(req.params.classID, 10);
-//   const organisationID = parseInt(req.params.organisationID, 10);
-//   const methodOfAppointment = req.params.methodOfAppointment;
-
-//   const conn = await pool;
-//   const request = conn.request();
-
-//   const currentYear = new Date().getFullYear();
-//   const isAfterMarch = new Date().getMonth() > 2; // April = 3
-
-//   const startYear = isAfterMarch ? currentYear : currentYear - 1;
-//   const endYear = startYear + 1;
-
-//   const financialYearStart = `${startYear}-04-01`;
-//   const financialYearEnd = `${endYear}-03-31`;// Define fiscalYearEnd for SQL query
-
-//   request.input("classID", classID);
-//   request.input("organisationID", organisationID);
-//   request.input("methodOfAppointment", methodOfAppointment);
-//   request.input("financialYearStart", financialYearStart);
-//   request.input("financialYearEnd", financialYearEnd); // Add financialYearEnd as input
-
-//   let activityQuery;
-//   let dynamicDateColumns = []; // Array to hold dynamic date columns for columnDefs
-
-//   if (methodOfAppointment == 'Direct Recruitment') {
-//     activityQuery = `,CONVERT(VARCHAR, a.A_process_initiated_date, 120) AS [Process started but advertisement yet to be published],
-//         CONVERT(VARCHAR, a.A_notification_adv_issued_date,120) AS [Notification/Adv Issued],
-//         CONVERT(VARCHAR, a.A_exam_conducted_date,120) AS [Exam Conducted/Selection Process Completed],
-//         CONVERT(VARCHAR, a.A_interview_conducted_date,120) AS [Interview Conducted],
-//         CONVERT(VARCHAR, a.A_selection_process_completed_date,120) AS [Selection Process Completed],
-//         CONVERT(VARCHAR, a.A_result_declared_date,120) AS [Result Declared],
-//         CONVERT(VARCHAR, a.A_appointment_letter_issued_date,120) AS [Appointment Letter issued]`;
-
-//     dynamicDateColumns = [
-//       {
-//         headerName: "Process started but advertisement yet to be published",
-//         field: "Process started but advertisement yet to be published",
-//         width: 320,
-//       },
-//       {
-//         headerName: "Notification/Adv Issued",
-//         field: "Notification/Adv Issued",
-//         width: 220,
-//       },
-//       {
-//         headerName: "Exam Conducted/Selection Process Completed",
-//         field: "Exam Conducted/Selection Process Completed",
-//         width: 350,
-//       },
-//       {
-//         headerName: "Interview Conducted",
-//         field: "Interview Conducted",
-//         width: 200,
-//       },
-//       {
-//         headerName: "Selection Process Completed",
-//         field: "Selection Process Completed",
-//         width: 250,
-//       },
-//       {
-//         headerName: "Result Declared",
-//         field: "Result Declared",
-//         width: 180,
-//       },
-//       {
-//         headerName: "Appointment Letter issued",
-//         field: "Appointment Letter issued",
-//         width: 220,
-//       },
-//     ];
-//   } else { // Assuming 'Promotion' for any other case based on your previous code
-//     activityQuery = `
-//         ,CONVERT(VARCHAR, a.A_process_initiated_date, 120) AS [Process initiated vc not received],
-//         CONVERT(VARCHAR, a.A_vigilance_clr_received_date,120) AS [Vigilance clearance received],
-//         CONVERT(VARCHAR, a.A_dpc_conducted_date,120) AS [DPC Conducted],
-//         CONVERT(VARCHAR, a.A_approval_by_ca_date,120) AS [Approval by Competent authority],
-//         CONVERT(VARCHAR, a.A_promotion_order_issued_date,120) AS [Promotion order issued]`;
-
-//     dynamicDateColumns = [
-//       {
-//         headerName: "Process initiated vc not received",
-//         field: "Process initiated vc not received",
-//         width: 260,
-//       },
-//       {
-//         headerName: "Vigilance clearance received",
-//         field: "Vigilance clearance received",
-//         width: 220,
-//       },
-//       {
-//         headerName: "DPC Conducted",
-//         field: "DPC Conducted",
-//         width: 180,
-//       },
-//       {
-//         headerName: "Approval by Competent authority",
-//         field: "Approval by Competent authority",
-//         width: 280,
-//       },
-//       {
-//         headerName: "Promotion order issued",
-//         field: "Promotion order issued",
-//         width: 230,
-//       },
-//     ];
-//   }
-
-//   try {
-//     const result = await request.query(`
-//       SELECT
-//         d.department_name AS Department,
-//         post.post_name AS 'Name of the Post',
-//         ps.post_code,
-//         em_sub.emp_name AS 'Current Occupant',
-//         CONVERT(VARCHAR, em_sub.emp_dor, 120) AS 'Date of Retirement'
-//         ${activityQuery}
-//       FROM tbl_hr_post_strength ps
-//       LEFT JOIN tbl_hr_anticipated_vacancies_details a ON ps.post_code = a.post_code
-//       INNER JOIN mmt_hr_post post ON ps.post_id = post.post_id
-//       INNER JOIN mmt_hr_department d ON post.department_id = d.department_id
-//       INNER JOIN tbl_employee_master em_sub ON ps.emp_master_id = em_sub.emp_master_id
-//       WHERE
-//         ps.vacant_or_filled = 'filled'
-//         AND LTRIM(RTRIM(LOWER(ps.expected_anticipated_vacancy))) = LOWER(@methodOfAppointment)
-//         AND em_sub.emp_status=1
-//         AND em_sub.emp_dor BETWEEN @financialYearStart AND @financialYearEnd
-//         AND ps.organisation_id != 4
-//         AND ps.organisation_id = @organisationID
-//         AND post.class_id = @classID
-//       GROUP BY
-//           d.department_name,
-//           post.post_name,
-//           ps.post_code,
-//           em_sub.emp_name,
-//           em_sub.emp_dor
-//           ${methodOfAppointment == 'Direct Recruitment'
-//             ? `,a.A_process_initiated_date, a.A_notification_adv_issued_date, a.A_exam_conducted_date, a.A_interview_conducted_date, a.A_selection_process_completed_date, a.A_result_declared_date, a.A_appointment_letter_issued_date`
-//             : `,a.A_process_initiated_date, a.A_vigilance_clr_received_date, a.A_dpc_conducted_date, a.A_approval_by_ca_date, a.A_promotion_order_issued_date`
-//           }
-//       ORDER BY post.post_name
-//     `);
-
-//     const rowData = result.recordset;
-
-//     if (rowData.length === 0) {
-//       return res.status(404).json({ error: "No data available" });
-//     }
-
-//     let columnDefs = [
-//       {
-//         headerName: "Department",
-//         field: "Department",
-//         width: 150,
-//         headerClass: "headerGroup",
-//         cellStyle: { textAlign: "center" },
-//       },
-//       {
-//         headerName: "Post Name",
-//         field: "Name of the Post",
-//         headerClass: "headerGroup",
-//         cellStyle: { textAlign: "center" },
-//         width: 200,
-//       },
-//       {
-//         headerName: "Post Code",
-//         field: "post_code",
-//         headerClass: "headerGroup",
-//         cellStyle: { textAlign: "center" },
-//         width: 120,
-//       },
-//       {
-//         headerName: "Current Occupant",
-//         field: "Current Occupant",
-//         headerClass: "headerGroup",
-//         cellStyle: { textAlign: "center" },
-//         width: 180,
-//       },
-//       {
-//         headerName: "Date of Retirement", // Added Date of Retirement
-//         field: "Date of Retirement",
-//         headerClass: "headerGroup",
-//         cellStyle: { textAlign: "center" },
-//         width: 180,
-//       },
-//       {
-//         headerName: "Date on which",
-//         headerClass: "headercenter",
-//         children: dynamicDateColumns, // Dynamically assign children based on methodOfAppointment
-//       },
-//     ];
-
-//     res.json({ columnDefs, rowData });
-//   } catch (err) {
-//     console.error(err.message); // Use console.error for errors
-//     return res.status(500).json({ error: "Internal Server Error" }); // More descriptive error
-//   }
-// }
-
 async function getContractDetailsReport(req, res) {
   try {
     const conn = await pool;
@@ -1214,6 +737,83 @@ async function getContractDetailsReport(req, res) {
   }
 }
 
+// MIS reports read #hr_post and #hr_contract: live data, or a month's snapshot with ?year&month
+
+function readMisPeriod(req) {
+  const { year, month } = req.query ?? {};
+  if (year === undefined && month === undefined) return { period: null };
+  const y = Number.parseInt(year, 10);
+  const m = Number.parseInt(month, 10);
+  if (!(y >= 2000 && y <= 2100) || !(m >= 1 && m <= 12)) return { error: "Invalid year or month." };
+  return { period: { year: y, month: m } };
+}
+
+// 404 unless the month has a usable snapshot (not backfilled)
+async function ensureMisSnapshot(conn, period, res) {
+  if (!period) return true;
+  const result = await conn.request()
+    .input("snapYear", sql.Int, period.year)
+    .input("snapMonth", sql.Int, period.month)
+    .query(`SELECT 1 AS ok FROM tbl_hr_snapshot_run
+            WHERE snapshot_year = @snapYear AND snapshot_month = @snapMonth
+              AND status = 'SUCCESS' AND source <> 'LOG_BACKFILL'`);
+  if (result.recordset.length) return true;
+  res.status(404).json({ error: "No HR snapshot is available for that month." });
+  return false;
+}
+
+// Creates #hr_post and #hr_contract (run in the same batch as the report query)
+function misSourceSql(request, period) {
+  if (period) {
+    request.input("snapYear", sql.Int, period.year);
+    request.input("snapMonth", sql.Int, period.month);
+    return `
+      SELECT organisation_id, department_id, class_id,
+             sanctioned_master AS sanctioned_strength, filled_post AS filled,
+             ISNULL(filled_male, 0) + ISNULL(filled_female, 0) + ISNULL(filled_transgender, 0) AS employees,
+             filled_male AS male, filled_female AS female, filled_transgender AS transgender
+      INTO #hr_post
+      FROM tbl_hr_strength_snapshot
+      WHERE snapshot_year = @snapYear AND snapshot_month = @snapMonth;
+
+      SELECT organisation_id, contract_officers AS officers, contract_non_officers AS non_officers
+      INTO #hr_contract
+      FROM tbl_hr_contract_snapshot
+      WHERE snapshot_year = @snapYear AND snapshot_month = @snapMonth;
+    `;
+  }
+  // Count strength rows per post first; joining before grouping is very slow
+  return `
+    SELECT p.organisation_id, p.department_id, p.class_id, p.sanctioned_strength,
+           ISNULL(s.filled, 0) AS filled, ISNULL(s.employees, 0) AS employees,
+           ISNULL(s.male, 0) AS male, ISNULL(s.female, 0) AS female, ISNULL(s.transgender, 0) AS transgender
+    INTO #hr_post
+    FROM mmt_hr_post p
+    LEFT JOIN (
+        SELECT ps.post_id,
+               COUNT(CASE WHEN ps.vacant_or_filled = 'filled' THEN 1 END) AS filled,
+               COUNT(em.emp_master_id) AS employees,
+               COUNT(CASE WHEN em.emp_gender = 'Male' THEN 1 END) AS male,
+               COUNT(CASE WHEN em.emp_gender = 'Female' THEN 1 END) AS female,
+               COUNT(CASE WHEN em.emp_gender = 'Transgender' THEN 1 END) AS transgender
+        FROM tbl_hr_post_strength ps
+        LEFT JOIN tbl_employee_master em ON em.emp_master_id = ps.emp_master_id
+        GROUP BY ps.post_id
+    ) s ON s.post_id = p.post_id
+    OPTION (MAXDOP 1);
+
+    SELECT organisation_id,
+           SUM(ISNULL(officers_direct_engagement,0) + ISNULL(officers_retired_from_govt,0) +
+               ISNULL(officers_retd_from_own_organ,0) + ISNULL(officers_through_agency,0) +
+               ISNULL(officers_for_ministry,0)) AS officers,
+           SUM(ISNULL(non_officers_direct_engagement,0) + ISNULL(non_officers_retired_from_govt,0) +
+               ISNULL(non_officers_retd_from_own_organ,0) + ISNULL(non_officers_through_agency,0) +
+               ISNULL(non_officers_for_ministry,0)) AS non_officers
+    INTO #hr_contract
+    FROM tbl_hr_contract_data
+    GROUP BY organisation_id;
+  `;
+}
 
 export default {
   getTotalManpowerClassWiseReport,
