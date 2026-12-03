@@ -305,15 +305,6 @@ export default function Dashboard({ triggerNotification }) {
             recorded against visits, so every choice matches something.
           */}
           <div className="space-y-1">
-            <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Officer</label>
-            <select value={officerName} onChange={(e) => setOfficerName(e.target.value)}
-              className="module-form-select cursor-pointer">
-              <option value="0">--Show All--</option>
-              {officers.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </div>
-
-          <div className="space-y-1">
             <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Organisation</label>
             <select value={organisationId} onChange={(e) => setOrganisationId(Number(e.target.value))}
               className="module-form-select cursor-pointer">
@@ -332,7 +323,15 @@ export default function Dashboard({ triggerNotification }) {
               {designations.map((d) => <option key={d.id} value={d.id}>{d.designation}</option>)}
             </select>
           </div>
-
+          
+          <div className="space-y-1">
+            <label className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Officer</label>
+            <select value={officerName} onChange={(e) => setOfficerName(e.target.value)}
+              className="module-form-select cursor-pointer">
+              <option value="0">--Show All--</option>
+              {officers.map((n) => <option key={n} value={n}>{n}</option>)}
+            </select>
+          </div>
         
           {hasActiveFilters && (
             <div className="flex items-end">
