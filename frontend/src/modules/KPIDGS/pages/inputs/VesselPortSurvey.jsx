@@ -117,7 +117,7 @@ export default function VesselPortSurvey({ triggerNotification }) {
                     : DGS_TOASTS.added('Vessel Survey'));
       navigate(editId ? '/kpi/dgs/data-list/vessel-port-survey' : '/kpi/dgs/input-forms');
     } catch (err) {
-      if (err?.response?.status === 400) notify(DGS_TOASTS.duplicate('year/month/MMD combination'));
+      if ([400, 409].includes(err?.response?.status)) notify(DGS_TOASTS.duplicate('year/month/MMD combination'));
       else notify(DGS_TOASTS.saveFailed(false, getErrorMessage(err)));
     } finally {
       setSaving(false);

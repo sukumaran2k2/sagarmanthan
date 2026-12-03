@@ -1,72 +1,78 @@
+import sql from "mssql";
 import { pool } from "../../db.js";
+import { resolveUserId } from "./kpiEntryCommon.js";
+
+// K-2.8 Vessel and Port Survey / Audits by MMDs (tbl_vessel_survey).
+// One row per year + month + MMD: an add or edit that would repeat one is refused (409), checked under lock
+// in the same transaction as the write. The acting user comes from the JWT, not the request body.
+// tbl_vessel_survey_log keeps the vessels surveyed per year + month; it is worked out again from the
+// survey rows after every add, edit and delete, so it always matches them.
+
+const DUPLICATE = "Data for this year, month and MMD already exists. Edit it from the Data List instead.";
+
+// Sets the month's total to the sum of its survey rows (inserting the month's row if needed)
+async function rebuildMonthTotal(transaction, year, month, userId) {
+    const request = new sql.Request(transaction);
+    request.input("year", sql.Int, year);
+    request.input("month", sql.Int, month);
+    request.input("userId", sql.Int, userId);
+    await request.query(`
+        DECLARE @total DECIMAL(12,2) = (SELECT ISNULL(SUM(actual_no_of_vessels), 0)
+            FROM tbl_vessel_survey WHERE year = @year AND month = @month);
+        IF EXISTS (SELECT 1 FROM tbl_vessel_survey_log WITH (UPDLOCK, HOLDLOCK) WHERE year = @year AND month = @month)
+            UPDATE tbl_vessel_survey_log
+            SET total_survey_carried = @total, updated_by = @userId, updated_date = GETDATE()
+            WHERE year = @year AND month = @month;
+        ELSE
+            INSERT INTO tbl_vessel_survey_log (year, month, total_survey_carried, created_by, created_date)
+            VALUES (@year, @month, @total, @userId, GETDATE());`);
+}
+
+// True when another row (not excludeId) already has this year + month + MMD; takes a lock on the range
+async function periodTaken(transaction, { year, month, mmdId, excludeId = null }) {
+    const request = new sql.Request(transaction);
+    request.input("year", sql.Int, year);
+    request.input("month", sql.Int, month);
+    request.input("mmdId", sql.Int, mmdId);
+    request.input("excludeId", sql.Int, excludeId);
+    const result = await request.query(`
+        SELECT TOP 1 id FROM tbl_vessel_survey WITH (UPDLOCK, HOLDLOCK)
+        WHERE year = @year AND month = @month AND mmd_id = @mmdId AND (@excludeId IS NULL OR id <> @excludeId)`);
+    return result.recordset.length > 0;
+}
+
+function surveyInputs(request, body, userId) {
+    request.input("year", sql.Int, Number(body.year));
+    request.input("month", sql.Int, Number(body.month));
+    request.input("mmdId", sql.Int, Number(body.mmdId));
+    request.input("surveyorsPosted", body.surveyorsPosted);
+    request.input("targetVessels", body.targetVessels);
+    request.input("actualVessels", body.actualVessels);
+    request.input("percentageAchieved", body.percentageAchieved);
+    request.input("userId", sql.Int, userId);
+}
 
 async function submitVesselSurveyData(req, res) {
-    const { year, month, mmdId, surveyorsPosted, targetVessels, actualVessels, percentageAchieved, userId } = req.body;
-    const conn = await pool;
-
+    const userId = resolveUserId(req);
+    const { year, month, mmdId } = req.body;
+    const transaction = new sql.Transaction(await pool);
     try {
-        const request = conn.request();
-        request.input("year", year);
-        request.input("month", month);
-        request.input("mmdId", mmdId);
-        request.input("surveyorsPosted", surveyorsPosted);
-        request.input("targetVessels", targetVessels);
-        request.input("actualVessels", actualVessels);
-        request.input("percentageAchieved", percentageAchieved);
-        request.input("userId", userId);
-
-        const result = await request.query(`
-            INSERT INTO tbl_vessel_survey 
-            (year, month, mmd_id, no_of_surveyors_posted, target_no_of_vessels, actual_no_of_vessels, percent_vessel_survey_achieved, created_by, created_date) 
-            VALUES (@year, @month, @mmdId, @surveyorsPosted, @targetVessels, @actualVessels, @percentageAchieved, @userId, getDate())
-        `);
-
-        if (result.rowsAffected[0] > 0) {
-            const checkRequest = conn.request();
-            checkRequest.input("year", year);
-            checkRequest.input("month", month);
-
-            const checkResult = await checkRequest.query(`
-                SELECT id, total_survey_carried 
-                FROM tbl_vessel_survey_log 
-                WHERE year = @year AND month = @month
-            `);
-
-            if (checkResult.recordset.length > 0) {
-                const currentTotal = parseInt(checkResult.recordset[0].total_survey_carried, 10) || 0;
-                const updatedTotal = currentTotal + parseInt(actualVessels, 10);
-
-                const updateRequest = conn.request();
-                updateRequest.input("id", checkResult.recordset[0].id);
-                updateRequest.input("updatedTotal", updatedTotal);
-                updateRequest.input("userId", userId);
-
-                await updateRequest.query(`
-                    UPDATE tbl_vessel_survey_log 
-                    SET total_survey_carried = @updatedTotal, 
-                        updated_by = @userId, 
-                        updated_date = getDate() 
-                    WHERE id = @id
-                `);
-            } else {
-                const insertLogRequest = conn.request();
-                insertLogRequest.input("year", year);
-                insertLogRequest.input("month", month);
-                insertLogRequest.input("totalSurveyCarried", parseInt(actualVessels, 10));
-                insertLogRequest.input("userId", userId);
-
-                await insertLogRequest.query(`
-                    INSERT INTO tbl_vessel_survey_log 
-                    (year, month, total_survey_carried, created_by, created_date) 
-                    VALUES (@year, @month, @totalSurveyCarried, @userId, getDate())
-                `);
-            }
-
-            return res.status(201).send("Vessel survey data added and logged successfully.");
-        } else {
-            return res.status(400).send("Error adding vessel survey data.");
+        await transaction.begin();
+        if (await periodTaken(transaction, { year: Number(year), month: Number(month), mmdId: Number(mmdId) })) {
+            await transaction.rollback();
+            return res.status(409).json({ message: DUPLICATE });
         }
+        const request = new sql.Request(transaction);
+        surveyInputs(request, req.body, userId);
+        await request.query(`
+            INSERT INTO tbl_vessel_survey
+            (year, month, mmd_id, no_of_surveyors_posted, target_no_of_vessels, actual_no_of_vessels, percent_vessel_survey_achieved, created_by, created_date)
+            VALUES (@year, @month, @mmdId, @surveyorsPosted, @targetVessels, @actualVessels, @percentageAchieved, @userId, GETDATE())`);
+        await rebuildMonthTotal(transaction, Number(year), Number(month), userId);
+        await transaction.commit();
+        return res.status(201).send("Vessel survey data added and logged successfully.");
     } catch (error) {
+        try { await transaction.rollback(); } catch { /* already rolled back */ }
         console.error("Error submitting vessel survey data:", error);
         return res.sendStatus(500);
     }
@@ -105,125 +111,70 @@ async function getVesselSurveyData(req, res) {
 
 
 async function updateVesselSurveyData(req, res) {
-    const { vesselSurveyId, year, month, mmdId, surveyorsPosted, targetVessels, actualVessels, percentageAchieved, userId } = req.body;
-    const conn = await pool;
-
+    const userId = resolveUserId(req);
+    const { vesselSurveyId, year, month, mmdId } = req.body;
+    const transaction = new sql.Transaction(await pool);
     try {
-        const request = conn.request();
-        request.input("vesselSurveyId", vesselSurveyId);
-        request.input("year", year);
-        request.input("month", month);
-        request.input("mmdId", mmdId);
-        request.input("surveyorsPosted", surveyorsPosted);
-        request.input("targetVessels", targetVessels);
-        request.input("actualVessels", actualVessels);
-        request.input("percentageAchieved", percentageAchieved);
-        request.input("userId", userId);
-
-        const existingRequest = conn.request();
-        existingRequest.input("vesselSurveyId", vesselSurveyId);
-
-        const existingResult = await existingRequest.query(`
-            SELECT actual_no_of_vessels 
-            FROM tbl_vessel_survey 
-            WHERE id = @vesselSurveyId
-        `);
-
-        if (existingResult.recordset.length === 0) {
+        await transaction.begin();
+        const existingRequest = new sql.Request(transaction);
+        existingRequest.input("vesselSurveyId", sql.Int, Number(vesselSurveyId));
+        const existing = (await existingRequest.query(`
+            SELECT year, month FROM tbl_vessel_survey WITH (UPDLOCK, HOLDLOCK) WHERE id = @vesselSurveyId`)).recordset[0];
+        if (!existing) {
+            await transaction.rollback();
             return res.status(404).json({ message: 'No record found to update.' });
         }
-
-        const previousActualVessels = parseInt(existingResult.recordset[0].actual_no_of_vessels, 10) || 0;
-        const difference = parseInt(actualVessels, 10) - previousActualVessels;
-
-        const result = await request.query(`
+        if (await periodTaken(transaction, { year: Number(year), month: Number(month), mmdId: Number(mmdId), excludeId: Number(vesselSurveyId) })) {
+            await transaction.rollback();
+            return res.status(409).json({ message: DUPLICATE });
+        }
+        const request = new sql.Request(transaction);
+        surveyInputs(request, req.body, userId);
+        request.input("vesselSurveyId", sql.Int, Number(vesselSurveyId));
+        await request.query(`
             UPDATE tbl_vessel_survey
-            SET 
-                year = @year, 
-                month = @month, 
-                mmd_id = @mmdId, 
-                no_of_surveyors_posted = @surveyorsPosted, 
-                target_no_of_vessels = @targetVessels, 
-                actual_no_of_vessels = @actualVessels, 
-                percent_vessel_survey_achieved = @percentageAchieved, 
-                updated_by = @userId, 
-                updated_date = getDate()
-            WHERE id = @vesselSurveyId
-        `);
-
-        if (result.rowsAffected[0] > 0) {
-            const checkRequest = conn.request();
-            checkRequest.input("year", year);
-            checkRequest.input("month", month);
-
-            const checkResult = await checkRequest.query(`
-                SELECT id, total_survey_carried 
-                FROM tbl_vessel_survey_log 
-                WHERE year = @year AND month = @month
-            `);
-
-            if (checkResult.recordset.length > 0) {
-                const currentTotal = parseInt(checkResult.recordset[0].total_survey_carried, 10) || 0;
-                const updatedTotal = currentTotal + difference;
-
-                const updateLogRequest = conn.request();
-                updateLogRequest.input("id", checkResult.recordset[0].id);
-                updateLogRequest.input("updatedTotal", updatedTotal);
-                updateLogRequest.input("userId", userId);
-
-                await updateLogRequest.query(`
-                    UPDATE tbl_vessel_survey_log 
-                    SET total_survey_carried = @updatedTotal, 
-                        updated_by = @userId, 
-                        updated_date = getDate() 
-                    WHERE id = @id
-                `);
-            } else {
-                const insertLogRequest = conn.request();
-                insertLogRequest.input("year", year);
-                insertLogRequest.input("month", month);
-                insertLogRequest.input("totalSurveyCarried", parseInt(actualVessels, 10));
-                insertLogRequest.input("userId", userId);
-
-                await insertLogRequest.query(`
-                    INSERT INTO tbl_vessel_survey_log 
-                    (year, month, total_survey_carried, created_by, created_date) 
-                    VALUES (@year, @month, @totalSurveyCarried, @userId, getDate())
-                `);
-            }
-
-            return res.status(200).json({ message: 'Vessel survey data updated successfully.' });
-        } else {
-            return res.status(404).json({ message: 'No record found to update.' });
+            SET year = @year, month = @month, mmd_id = @mmdId,
+                no_of_surveyors_posted = @surveyorsPosted, target_no_of_vessels = @targetVessels,
+                actual_no_of_vessels = @actualVessels, percent_vessel_survey_achieved = @percentageAchieved,
+                updated_by = @userId, updated_date = GETDATE()
+            WHERE id = @vesselSurveyId`);
+        // The new month, and the old one when the row moved to another month
+        await rebuildMonthTotal(transaction, Number(year), Number(month), userId);
+        if (existing.year !== Number(year) || existing.month !== Number(month)) {
+            await rebuildMonthTotal(transaction, existing.year, existing.month, userId);
         }
+        await transaction.commit();
+        return res.status(200).json({ message: 'Vessel survey data updated successfully.' });
     } catch (error) {
+        try { await transaction.rollback(); } catch { /* already rolled back */ }
         console.error("Error updating vessel survey data:", error);
         return res.status(500).json({ message: 'Error updating vessel survey data.' });
     }
 }
 
 
-
-async function deleteDgsKpi2_8_Data(req, res) 
-{
-    const id = req.params.id;
-   
-    const conn = await pool;
-    const request = conn.request();
-    request.input("id", id);
- 
+async function deleteDgsKpi2_8_Data(req, res) {
+    const userId = resolveUserId(req);
+    const transaction = new sql.Transaction(await pool);
     try {
-        const result = await request.query(`
-            DELETE FROM tbl_vessel_survey WHERE id = @id;        
-        `);
-
-        res.sendStatus(200);
-    }
-    catch (err) {
-        console.log(err);
+        await transaction.begin();
+        const request = new sql.Request(transaction);
+        request.input("id", sql.Int, Number(req.params.id));
+        const deleted = (await request.query(`
+            DELETE FROM tbl_vessel_survey OUTPUT DELETED.year, DELETED.month WHERE id = @id`)).recordset[0];
+        if (!deleted) {
+            await transaction.rollback();
+            return res.status(404).json({ message: 'No record found to delete.' });
+        }
+        await rebuildMonthTotal(transaction, deleted.year, deleted.month, userId);
+        await transaction.commit();
+        return res.sendStatus(200);
+    } catch (err) {
+        try { await transaction.rollback(); } catch { /* already rolled back */ }
+        console.error(err);
         return res.sendStatus(500);
     }
-};
+}
 
 
 async function getVesselSurveyDataById(req, res) {
