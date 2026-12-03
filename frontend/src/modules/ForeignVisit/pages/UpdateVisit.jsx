@@ -135,7 +135,6 @@ export default function UpdateVisit({ visitId, onBack, onSaved, triggerNotificat
       setVisitCompleted(row.visited_completed == null ? '' : String(Number(row.visited_completed)));
       setNotVisitedReason(row.reason_for_not_visited || '');
     } catch (err) {
-      console.error('Foreign Visit: record load failed', err);
       setLoadError('This visit could not be loaded.');
       notify(FV_TOASTS.loadFailed('visit', err));
     } finally {
@@ -171,7 +170,6 @@ export default function UpdateVisit({ visitId, onBack, onSaved, triggerNotificat
     try {
       await downloadVisitDocument(fileName);
     } catch (err) {
-      console.error('Foreign Visit: download failed', err);
       notify(FV_TOASTS.downloadFailed(err));
     }
   };
@@ -183,7 +181,6 @@ export default function UpdateVisit({ visitId, onBack, onSaved, triggerNotificat
       notify(FV_TOASTS.documentUploaded(label));
       return true;
     } catch (err) {
-      console.error(`Foreign Visit: ${label} upload failed`, err);
       notify(FV_TOASTS.documentUploadFailed(label, err));
       return false;
     }
@@ -206,7 +203,6 @@ export default function UpdateVisit({ visitId, onBack, onSaved, triggerNotificat
       await loadRecord();
       onSaved?.();
     } catch (err) {
-      console.error('Foreign Visit: proposal update failed', err);
       notify(FV_TOASTS.updateFailed('proposal details', err));
     } finally {
       setSaving(false);
@@ -259,7 +255,6 @@ export default function UpdateVisit({ visitId, onBack, onSaved, triggerNotificat
       await loadRecord();
       onSaved?.();
     } catch (err) {
-      console.error('Foreign Visit: sanction update failed', err);
       notify(FV_TOASTS.updateFailed('sanction details', err));
     } finally {
       setSaving(false);
@@ -303,7 +298,6 @@ export default function UpdateVisit({ visitId, onBack, onSaved, triggerNotificat
       await loadRecord();
       onSaved?.();
     } catch (err) {
-      console.error('Foreign Visit: visit outcome update failed', err);
       notify(FV_TOASTS.updateFailed('visit outcome', err));
     } finally {
       setSaving(false);

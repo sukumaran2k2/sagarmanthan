@@ -135,7 +135,6 @@ const toggleableCols = [
       })
       .catch((err) => {
         if (cancelled) return;
-        console.error('Foreign Visit: list load failed', err);
         setLoadError('The foreign visit list could not be loaded.');
         notify(FV_TOASTS.loadFailed('foreign visit list', err));
       })
@@ -277,7 +276,6 @@ const yearOptions = useMemo(
     try {
       await downloadVisitDocument(fileName);
     } catch (err) {
-      console.error('Foreign Visit: download failed', err);
       notify(FV_TOASTS.downloadFailed(err));
     }
   }, [notify]);

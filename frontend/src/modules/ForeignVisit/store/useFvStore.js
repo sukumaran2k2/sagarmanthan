@@ -74,7 +74,6 @@ export const useFvStore = create((set, get) => ({
     ]);
 
     const failed = [orgRes, desigRes, typeRes, stageRes, countryRes].filter((r) => r.status === 'rejected');
-    failed.forEach((r) => console.error('Failed to load Foreign Visit reference data:', r.reason));
 
     const data = (res) => (res.status === 'fulfilled' ? res.value.data || [] : []);
 

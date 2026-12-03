@@ -127,8 +127,6 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, callback) => {
-  
-const fileFilter = (req, file, callback) => {
     const allowedTypes = {
         '.pdf': 'application/pdf',
         '.jpg': 'image/jpeg',
@@ -144,19 +142,6 @@ const fileFilter = (req, file, callback) => {
     }
 
     return callback(null, false);
-};
-
-
-  const extension = path.extname(file.originalname).toLowerCase();
-  const allowedMimeTypes = allowedTypes[extension];
-
-  // Validate both extension and MIME type
-  if (allowedMimeTypes && allowedMimeTypes.includes(file.mimetype)) {
-    return callback(null, true);
-  }
-
-  // Reject unsupported or mismatched files
-  return callback(null, false);
 };
 
 
@@ -392,7 +377,6 @@ async function getOFVData(req, res) {
         res.json(result.recordset);
     }
     } catch (err) {
-        console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -465,12 +449,6 @@ async function getUploadData(req, res) {
             alias: 'ofv',
             orgColumn: 'organisation'
         });
-
-        console.log('OFV user scope:', {
-    userId: req.user?.userId,
-    dataScopeCode: req.user?.dataScopeCode,
-    organisationId: req.user?.organisationId
-});
 
         const query = `
             SELECT doc.*
@@ -956,8 +934,10 @@ async function addOFVDocument(req, res) {
             });
         }
 
-        // Validate OFV ID and document type
-        if (!Number.isInteger(ID) || ID <= 0) {
+        // Validate OFV ID and document type.
+        // ID = -1 is accepted for new records: the frontend sends -1 when attaching a
+        // document immediately after creating a visit (the create endpoint returns no id).
+        if (!Number.isInteger(ID) || ID === 0 || ID < -1) {
             deleteFile(req.uniqueFileName);
             return res.status(400).json({
                 error: "Invalid official foreign visit ID."
@@ -1088,7 +1068,6 @@ async function getOFVReport(req, res) {
 
         const { orgID, roleId } = req.params;
 
-        console.log("OFV Report Filters:", req.body);
 
         const whereClause = [];
 
@@ -1546,7 +1525,6 @@ async function getDetailYearOFVReport(req, res){
         res.json({ columnDefs, rowData });
 
     } catch (err) {
-        console.log(err);
         return res.sendStatus(500);
     }
 
@@ -1825,7 +1803,6 @@ async function getDetailNameOFVReport(req, res){
         res.json({ columnDefs, rowData });
 
     } catch (err) {
-        console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -2062,7 +2039,6 @@ async function getOFVChart(req, res) {
 
     } catch (err) {
 
-        console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -2085,8 +2061,6 @@ async function getCountOFV(req, res) {
     // if (roleId == 6 || roleId == 7) {
     //     whereClause.push("organisation = @orgID");
     // }
-    console.log(orgID, "orgID")
-    
     const wideRole = await isWideRole(Number(roleId));
     const numericOrgID = Number(orgID);
 
@@ -2097,10 +2071,8 @@ async function getCountOFV(req, res) {
             whereClause.push("1 = 0");
         }
     } else if (numericOrgID > 0) {
-        // Wide-role users can optionally filter by organisation
         whereClause.push("organisation = @orgID");
     }
-console.log(numericOrgID, wideRole, "orgID")
     if (year !== 0 && year) {
         whereClause.push("year = @year");
     }
@@ -2135,11 +2107,9 @@ console.log(numericOrgID, wideRole, "orgID")
             count: result.recordset,
             type: typeVisit.recordset
         };
-        // console.log(combinedResult, "combinedResult")
         res.json(combinedResult);
 
     } catch (err) {
-        console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -2217,7 +2187,6 @@ async function getOnGoingListOFV(req, res) {
         const result = await request.query(query);
         res.json(result.recordset);
     } catch (err) {
-        console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -2278,6 +2247,23 @@ async function updateProposedInformation(req, res) {
 
         if (Array.isArray(cityNames)) {
             cityNames = cityNames.join(',');
+        }
+
+        // Verify the caller's org owns this record before updating.
+        const ownerCheck = new sql.Request(tx);
+        ownerCheck.input('checkID', sql.Int, ID);
+        const ownerScope = applyDataScope(ownerCheck, req.user, {
+            strategy: 'directOrgColumn',
+            alias: 'ofv',
+            orgColumn: 'organisation'
+        });
+        const ownerResult = await ownerCheck.query(
+            `SELECT 1 FROM tbl_official_foreign_visit AS ofv WHERE ofv.id = @checkID ${ownerScope.whereSql}`
+        );
+        if (!ownerResult.recordset.length) {
+            await tx.rollback();
+            transactionStarted = false;
+            return res.status(403).json({ error: 'You do not have permission to update this record.' });
         }
 
         // Resolve organisation within this transaction.
@@ -2402,6 +2388,22 @@ async function updateSanctionedInfo(req, res) {
 
         const userID = req.user.userId;
         const conn = await pool;
+
+        // Verify the caller's org owns this record before updating.
+        const ownerCheck = conn.request();
+        ownerCheck.input('checkID', sql.Int, ID);
+        const ownerScope = applyDataScope(ownerCheck, req.user, {
+            strategy: 'directOrgColumn',
+            alias: 'ofv',
+            orgColumn: 'organisation'
+        });
+        const ownerResult = await ownerCheck.query(
+            `SELECT 1 FROM tbl_official_foreign_visit AS ofv WHERE ofv.id = @checkID ${ownerScope.whereSql}`
+        );
+        if (!ownerResult.recordset.length) {
+            return res.status(403).json({ error: 'You do not have permission to update this record.' });
+        }
+
         const request = conn.request();
 
         let ofvStage;
@@ -2467,6 +2469,22 @@ async function updateVisitTab(req, res) {
 
         const userID = req.user.userId;
         const conn = await pool;
+
+        // Verify the caller's org owns this record before updating.
+        const ownerCheck = conn.request();
+        ownerCheck.input('checkID', sql.Int, ID);
+        const ownerScope = applyDataScope(ownerCheck, req.user, {
+            strategy: 'directOrgColumn',
+            alias: 'ofv',
+            orgColumn: 'organisation'
+        });
+        const ownerResult = await ownerCheck.query(
+            `SELECT 1 FROM tbl_official_foreign_visit AS ofv WHERE ofv.id = @checkID ${ownerScope.whereSql}`
+        );
+        if (!ownerResult.recordset.length) {
+            return res.status(403).json({ error: 'You do not have permission to update this record.' });
+        }
+
         const request = conn.request();
 
         let ofvStage;

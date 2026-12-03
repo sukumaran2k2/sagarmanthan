@@ -253,7 +253,6 @@ export default function Dashboard({ triggerNotification }) {
 
       const failed = [chartRes, countRes, ongoingRes].find((r) => r.status === 'rejected');
       if (failed) {
-        console.error('Foreign Visit: dashboard load failed', failed.reason);
         notify(FV_TOASTS.loadFailed('dashboard', failed.reason));
       }
     } finally {
@@ -280,7 +279,7 @@ export default function Dashboard({ triggerNotification }) {
           .filter(Boolean);
         setOfficers([...new Set(names)].sort());
       })
-      .catch((err) => console.error('Foreign Visit: officer list failed', err));
+      .catch(() => {});
     return () => { cancelled = true; };
   }, []);
 
