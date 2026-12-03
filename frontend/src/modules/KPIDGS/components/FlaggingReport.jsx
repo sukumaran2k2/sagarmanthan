@@ -51,7 +51,6 @@ export default function FlaggingReport({ kind, code, fetchFn, triggerNotificatio
       })
       .catch((err) => {
         if (cancelled) return;
-        console.error(`Error loading flagging ${kind} report:`, err);
         notify(COMMON_TOASTS.loadFailed(titleFor(kind)));
         setRows([]);
       })

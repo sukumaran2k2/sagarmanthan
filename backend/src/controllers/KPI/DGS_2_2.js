@@ -1,8 +1,5 @@
-import multer from 'multer';
-import sql from 'mssql';
 import fs from 'fs';
 import path from 'path';
-import xlsx from 'xlsx';
 import { pool } from "../../db.js";
 import { fileURLToPath } from 'url';
 
@@ -29,18 +26,15 @@ async function downloadSampleDocument(req, res) {
         }
     } catch (err) {
         console.error(err);
-        res.status(500).send({ message: err.message });
+        res.status(500).send({ message: "Internal server error" });
     }
 }
 
 
 async function getKpi2_2_List(req, res) {
     const conn = await pool;
-    // const userID = req.params.userID;
 
     try {
-        // const userResult = await conn.query(` SELECT role_id FROM tbl_user WHERE user_id = ${userID} `);
-        // const { role_id } = userResult.recordset[0];
 
         const result = await conn.query(`
             SELECT 
@@ -70,7 +64,7 @@ async function getKpi2_2_List(req, res) {
         // }
 
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -105,7 +99,7 @@ async function checkData_2_2(req, res)
         }
     
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.status(500).json({ message: "An error occurred while checking the data."});
     }
 };
@@ -200,31 +194,37 @@ async function addDgsKpi2_2_1Data(req, res)
                     remarks_for_rejections, 
                     general_remarks
                 )
-                VALUES ( @applicationNumber,
-                    @shipyardName, 
-                    @noOfVessels, 
-                    @contractualValue, 
-                    @contractDate, 
-                    @contractDateFy, 
-                    @applicablicFinAssistance, 
-                    @estFinAssistance, 
-                    @expDateOfDelivery, 
-                    @expDateOfDeliveryFy, 
-                    @applicationDate, 
-                    @applicationDateFy, 
+                SELECT @applicationNumber,
+                    @shipyardName,
+                    @noOfVessels,
+                    @contractualValue,
+                    @contractDate,
+                    @contractDateFy,
+                    @applicablicFinAssistance,
+                    @estFinAssistance,
+                    @expDateOfDelivery,
+                    @expDateOfDeliveryFy,
+                    @applicationDate,
+                    @applicationDateFy,
                     @status,
-                    @approvalDate, 
-                    @rejectionDate, 
-                    @rejectionRemarks, 
+                    @approvalDate,
+                    @rejectionDate,
+                    @rejectionRemarks,
                     @generalRemarks
-                );
+                -- One row per application number: the check and the insert are one statement, under lock
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM tbl_kpi_dgs_2_2 WITH (UPDLOCK, HOLDLOCK)
+                    WHERE unique_application_no = @applicationNumber);
             `);
 
+                if (result.rowsAffected[0] === 0) {
+                    return res.status(409).json({ message: `Application number ${applicationNumber} already exists. Edit it from the Data List instead.` });
+                }
                 res.sendStatus(200);
       
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -304,7 +304,7 @@ async function editDgsKpi2_2_1Data(req, res)
       
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -323,7 +323,7 @@ async function getUpdateMmd_2_2Data(req, res)
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -350,7 +350,7 @@ async function downloadFASampleDocument(req, res) {
         }
     } catch (err) {
         console.error(err);
-        res.status(500).send({ message: err.message });
+        res.status(500).send({ message: "Internal server error" });
     }
 }
 
@@ -385,7 +385,7 @@ async function checkData_2_2_Fa(req, res)
         }
     
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.status(500).json({ message: "An error occurred while checking the data."});
     }
 };
@@ -498,8 +498,7 @@ async function addDgsKpi2_2_Fa_Data(req, res)
                 release_date_10, 
                 release_date_10_fy 
             )
-            VALUES
-            (
+            SELECT
                 @fundApplicationNumber,
                 @shipyardName, 
                 @fundApplicationDate, 
@@ -520,17 +519,21 @@ async function addDgsKpi2_2_Fa_Data(req, res)
                 @releaseDate90Fy, 
                 @amountReleased10, 
                 @releaseDate10, 
-                @releaseDate10Fy 
-            )
-
-
+                @releaseDate10Fy
+            -- One row per fund application number: the check and the insert are one statement, under lock
+            WHERE NOT EXISTS (
+                SELECT 1 FROM tbl_kpi_dgs_2_2_fa WITH (UPDLOCK, HOLDLOCK)
+                WHERE fund_application_no = @fundApplicationNumber)
         `);
-  
+
+        if (result.rowsAffected[0] === 0) {
+            return res.status(409).json({ message: `Fund application number ${fundApplicationNumber} already exists. Edit it from the Data List instead.` });
+        }
         res.sendStatus(200);
                
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -538,11 +541,8 @@ async function addDgsKpi2_2_Fa_Data(req, res)
 
 async function getKpi2_2_FA_List(req, res) {
     const conn = await pool;
-    // const userID = req.params.userID;
 
     try {
-        // const userResult = await conn.query(` SELECT role_id FROM tbl_user WHERE user_id = ${userID} `);
-        // const { role_id } = userResult.recordset[0];
 
         const result = await conn.query(`
         SELECT 
@@ -577,7 +577,7 @@ async function getKpi2_2_FA_List(req, res) {
         // }
 
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -697,7 +697,7 @@ async function editDgsKpi2_2_Fa_Data(req, res)
                
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -716,7 +716,7 @@ async function getUpdateMmd_2_2Fa_Data(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };

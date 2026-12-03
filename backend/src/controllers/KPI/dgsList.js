@@ -1,6 +1,4 @@
 import { pool } from "../../db.js";
-import path from 'path';
-import fs from 'fs';
 import sql from 'mssql';
 
 async function createDgsKpi2_1_1Data(req, res) {
@@ -110,14 +108,13 @@ async function createDgsKpi2_1_1Data(req, res) {
 
     } catch (err) {
         console.error("Error saving K-2.1.1:", err);
-        return res.status(500).json({ message: "Error saving Flagging - Ships & Tonnage", error: err.message });
+        return res.status(500).json({ message: "Error saving Flagging - Ships & Tonnage" });
     }
 }
 
 async function getPreviousCumulativeData(req, res) {
     const year = req.params.year;
     const month = req.params.month;
-    console.log(year)
     if (!year || !month) {
         return res.status(400).json({ message: "Year and month are required" });
     }
@@ -168,7 +165,6 @@ async function getPreviousCumulativeData(req, res) {
  
                 `)
                 const result = await request.query(query);
-                console.log("END", result, result.recordset);
 
         const data = {};
         for (let row of result.recordset) {
@@ -247,7 +243,7 @@ async function getKpi2_1_List(req, res) {
         res.json(result.recordset);
      
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -333,7 +329,7 @@ async function getUpdateMmd_2_1Data(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -341,10 +337,12 @@ async function getUpdateMmd_2_1Data(req, res) {
 async function editDgsKpi2_1Data(req, res) {
     const year = req.body.year;
     const month = req.body.month;
-    const shipAndTonnageTab = JSON.parse(req.body.shipAndTonnageTab);
+    let shipAndTonnageTab = req.body.shipAndTonnageTab;
+    if (typeof shipAndTonnageTab === "string") {
+        shipAndTonnageTab = JSON.parse(shipAndTonnageTab);
+    }
 
     const conn = await pool;
-    console.log(year, shipAndTonnageTab)
     try {
 
         for (let p = 0; p < shipAndTonnageTab.length; p++) {
@@ -403,12 +401,11 @@ async function editDgsKpi2_1Data(req, res) {
                         = LTRIM(RTRIM(REPLACE(REPLACE(@type, CHAR(13), ''), CHAR(10), '')))  ;`);
 
                 
-            console.log(type, 'rowsAffected:', result.rowsAffected);
         }
         res.sendStatus(201);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -446,7 +443,7 @@ async function getKpi2_6_1_List(req, res) {
         res.json(result.recordset);
 
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -470,7 +467,7 @@ async function getUpdateMmd_2_6_1Data(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -498,7 +495,7 @@ async function editDgsKpi2_6_1Data(req, res)
         res.sendStatus(200);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -526,7 +523,7 @@ async function deleteDgsKpi2_6_1Data(req, res)
         res.sendStatus(200);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -573,7 +570,7 @@ async function getKpi2_6_2_List(req, res) {
         res.json(result.recordset);
 
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -593,7 +590,7 @@ async function getUpdate_2_6_2Data(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -601,7 +598,10 @@ async function getUpdate_2_6_2Data(req, res) {
 async function editDgsKpi2_6_2Data(req, res) {
     const year = req.body.year;
     const month = req.body.month;
-    const flagStateInspectionTab = JSON.parse(req.body.flagStateInspectionTab);
+    let flagStateInspectionTab = req.body.flagStateInspectionTab;
+    if (typeof flagStateInspectionTab === "string") {
+        flagStateInspectionTab = JSON.parse(flagStateInspectionTab);
+    }
 
     const conn = await pool;
 
@@ -685,7 +685,7 @@ async function editDgsKpi2_6_2Data(req, res) {
         res.sendStatus(201);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -708,7 +708,7 @@ async function deleteDgsKpi2_6_2Data(req, res)
         res.sendStatus(200);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -748,7 +748,7 @@ async function getKpi2_7_1_List(req, res) {
         // }
 
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -773,7 +773,7 @@ async function getUpdateMmd_2_7_1Data(req, res)
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -803,7 +803,7 @@ async function editDgsKpi2_7_1Data(req, res)
         res.sendStatus(200);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -830,7 +830,7 @@ async function deleteMmd_2_7_1Data(req, res)
         res.sendStatus(200);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -872,7 +872,7 @@ async function getKpi2_7_2_List(req, res) {
         res.json(result.recordset);
  
     } catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 }
@@ -893,7 +893,7 @@ async function getUpdate_2_7_2Data(req, res) {
         res.json(result.recordset);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -901,11 +901,12 @@ async function getUpdate_2_7_2Data(req, res) {
 async function editDgsKpi2_7_2Data(req, res) {
     const year = req.body.year;
     const month = req.body.month;
-    const portStateInspectionTab = JSON.parse(req.body.portStateInspectionTab);
+    let portStateInspectionTab = req.body.portStateInspectionTab;
+    if (typeof portStateInspectionTab === "string") {
+        portStateInspectionTab = JSON.parse(portStateInspectionTab);
+    }
 
     const conn = await pool;
-
-    console.log(year, portStateInspectionTab)
 
     try {
         var total10YrsInspection = 0, total10to20YrsInspection = 0, total20YrsInspection = 0;
@@ -1000,7 +1001,7 @@ async function editDgsKpi2_7_2Data(req, res) {
         res.sendStatus(201);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };
@@ -1024,7 +1025,7 @@ async function deleteDgsKpi2_7_2Data(req, res)
         res.sendStatus(200);
     }
     catch (err) {
-        console.log(err);
+        console.error(err);
         return res.sendStatus(500);
     }
 };

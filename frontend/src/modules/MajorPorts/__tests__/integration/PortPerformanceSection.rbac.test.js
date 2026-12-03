@@ -170,8 +170,8 @@ describe('Port Performance section — ministry user', () => {
 
     await waitFor(() => expect(fetchDwellTimePeriods).toHaveBeenCalled());
     expect(screen.getByText('Upload Dwell Time')).toBeInTheDocument();
-    expect(screen.getByText(/upload checks \(9\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/overall must lie between import and export/i)).toBeInTheDocument();
+    expect(screen.getByText(/upload checks \(8\)/i)).toBeInTheDocument();
+    expect(screen.queryByText(/overall must lie between import and export/i)).not.toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /delete dwell time for september 2026-2027/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /update dwell time for september 2026-2027/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /download excel of the saved dwell time for september 2026-2027/i })).toBeInTheDocument();
@@ -194,18 +194,13 @@ describe('Port Performance section — ministry user', () => {
     await waitFor(() => expect(downloadDwellTimePeriodExcel).toHaveBeenCalledWith({ fiscalYear: '2026-2027', month: 9 }));
   });
 
-  it('updates a month: blocks an Overall outside Import..Export, then saves the corrected value', async () => {
+  it('updates a month: saves an Overall even when it is outside Import..Export', async () => {
     renderAt('dwell-time');
     fireEvent.click(await screen.findByRole('button', { name: /update dwell time for september 2026-2027/i }));
     const overall = await screen.findByLabelText('Jawaharlal Nehru Port Authority Monthly Overall');
     expect(overall).toHaveValue('20');
 
     fireEvent.change(overall, { target: { value: '40' } });
-    fireEvent.click(screen.getByRole('button', { name: /^update dwell time$/i }));
-    expect(await screen.findByText(/must be between monthly import \(10\) and monthly export \(30\)/i, { selector: 'li' })).toBeInTheDocument();
-    expect(updateDwellTimePeriod).not.toHaveBeenCalled();
-
-    fireEvent.change(overall, { target: { value: '25' } });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: /^update dwell time$/i }));
     });
@@ -214,7 +209,7 @@ describe('Port Performance section — ministry user', () => {
       month: 9,
       rows: [{
         rowKey: 'org-9',
-        values: { monthly_import: '10', monthly_export: '30', monthly_overall: '25', ytd_import: '', ytd_export: '', ytd_overall: '' },
+        values: { monthly_import: '10', monthly_export: '30', monthly_overall: '40', ytd_import: '', ytd_export: '', ytd_overall: '' },
       }],
     });
   });

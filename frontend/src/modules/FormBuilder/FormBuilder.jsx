@@ -1,16 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
-import { 
-  FileText, 
-  PlusCircle, 
-  Table, 
-  Layers, 
-  Sparkles, 
-  CheckCircle2, 
-  Send,
-  Eye,
-  Sliders,
-  Database
+import {
+  Sliders
 } from 'lucide-react';
 import FormBuilderStudio from './components/FormBuilderStudio';
 import FormDirectory from './components/FormDirectory';

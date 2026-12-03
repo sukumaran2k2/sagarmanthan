@@ -51,7 +51,6 @@ export default function FlagStateInspectionMmdWise({ triggerNotification }) {
         setMmds(list.filter((m) => m.status === 1 || m.status === true));
       })
       .catch((err) => {
-        console.error('Error loading MMD list:', err);
         notify(COMMON_TOASTS.loadFailed('MMD list'));
       });
   }, [notify]);
@@ -123,8 +122,7 @@ export default function FlagStateInspectionMmdWise({ triggerNotification }) {
       notify(DGS_TOASTS.added('Flag State Inspection - MMD Wise'));
       navigate('/kpi/dgs/input-forms');
     } catch (err) {
-      console.error('Error saving K-2.6.1:', err);
-      if (err?.response?.status === 400) {
+      if ([400, 409].includes(err?.response?.status)) {
         notify(DGS_TOASTS.duplicate('year/month/MMD combination'));
       } else {
         notify(DGS_TOASTS.saveFailed(isEdit, getErrorMessage(err)));

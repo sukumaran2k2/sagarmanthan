@@ -136,10 +136,10 @@ async function createMIVData(req, res) {
         await request.query(`
             INSERT INTO tbl_initiative (
                 organisation_id, initiative_id, initiative_name, project_detail, total_cost, category, outcomes, source_of_funding, status_on, status_current, physical_progress, reasons_for_drop, reasons_for_delay,
-                start_date, completion_date, actual_date, created_by, direct_Emp_Gen, inDirect_Emp_Gen, direct_Inv_Created, inDirect_Inv_Created, theme_Initiative, Feedback, Response, Outcomes_Remarks
+                start_date, completion_date, actual_date, created_by, direct_Emp_Gen, inDirect_Emp_Gen, direct_Inv_Created, inDirect_Inv_Created, theme_Initiative, Feedback, Response, Outcomes_Remarks, updated_date
             ) VALUES (
                 @organisationID, @initiativeID, @initiativeName, @projectDetail, @totalCost, @category, @outcomes, @sourceOfFunding, @statusOn, @statusCurrent, @physicalProgress, @reasonsForDrop, @reasonsForDelay,
-                @startDate, @completionDate, @actualDate, @userID, @directEmpGen, @inDirectEmpGen, @directInvCreated, @inDirectInvCreated, @themeInitiative, @Feedback, @Response, @OutcomesRemarks
+                @startDate, @completionDate, @actualDate, @userID, @directEmpGen, @inDirectEmpGen, @directInvCreated, @inDirectInvCreated, @themeInitiative, @Feedback, @Response, @OutcomesRemarks, GETDATE()
             )
         `);
 
@@ -454,6 +454,7 @@ async function getMIVData(req, res) {
                     OR tbl_initiative.initiative_name LIKE @searchTerm
                     OR tbl_initiative.project_detail LIKE @searchTerm
                     OR tbl_initiative.category LIKE @searchTerm
+                    OR ISNULL(tbl_initiative.status_current, tbl_initiative.status_on) LIKE @searchTerm
                     OR mmt_organisation.organisation_name LIKE @searchTerm
                 )
             `);
@@ -501,7 +502,7 @@ async function getMIVData(req, res) {
             );
 
             baseWhereClauses.push(`
-                tbl_initiative.category = @categoryFilter
+                LOWER(LTRIM(RTRIM(tbl_initiative.category))) = LOWER(@categoryFilter)
             `);
         }
 
@@ -556,6 +557,16 @@ async function getMIVData(req, res) {
                         tbl_initiative.status_current,
                         tbl_initiative.status_on
                     )) LIKE '%dropped%'
+                `);
+            } else if (
+                lowerStatus === "not_applicable" ||
+                lowerStatus === "not applicable"
+            ) {
+                filteredWhereClauses.push(`
+                    LOWER(ISNULL(
+                        tbl_initiative.status_current,
+                        tbl_initiative.status_on
+                    )) LIKE '%not applicable%'
                 `);
             }
         }
@@ -654,7 +665,15 @@ async function getMIVData(req, res) {
                         tbl_initiative.status_on
                     )) LIKE '%dropped%'
                     THEN 1 ELSE 0
-                END) AS dropped_count
+                END) AS dropped_count,
+
+                SUM(CASE
+                    WHEN LOWER(ISNULL(
+                        tbl_initiative.status_current,
+                        tbl_initiative.status_on
+                    )) LIKE '%not applicable%'
+                    THEN 1 ELSE 0
+                END) AS not_applicable_count
 
             ${fromClause}
             ${baseWhereSql};
@@ -668,7 +687,8 @@ async function getMIVData(req, res) {
             ui: countRow.ui_count || 0,
             completed: countRow.completed_count || 0,
             yetToStart: countRow.yet_to_start_count || 0,
-            dropped: countRow.dropped_count || 0
+            dropped: countRow.dropped_count || 0,
+            notApplicable: countRow.not_applicable_count || 0
         };
 
         const dataQuery = `

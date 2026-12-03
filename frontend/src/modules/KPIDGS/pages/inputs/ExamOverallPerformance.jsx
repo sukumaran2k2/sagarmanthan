@@ -145,7 +145,6 @@ export default function ExamOverallPerformance({ triggerNotification }) {
       if (err?.response?.status === 404) {
         notify(DGS_TOASTS.examRowsMissing(examTypeName(t)));
       } else {
-        console.error('Error loading K-2.3.2 rows:', err);
         notify(COMMON_TOASTS.loadFailed(`${SECTION} rows`));
       }
     });
@@ -203,7 +202,6 @@ export default function ExamOverallPerformance({ triggerNotification }) {
       notify(isEdit ? DGS_TOASTS.updated(SECTION) : DGS_TOASTS.added(SECTION));
       navigate(canView ? `/kpi/dgs/data-list/${SLUG}` : '/kpi/dgs/input-forms', { replace: isEdit });
     } catch (err) {
-      console.error('Error saving K-2.3.2:', err);
       // 409 on add: someone saved this year/month/type after the form's check
       if (!isEdit && err?.response?.status === 409) notify(DGS_TOASTS.duplicate('year, month and type'));
       else notify(DGS_TOASTS.saveFailed(isEdit, getErrorMessage(err)));

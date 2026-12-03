@@ -472,7 +472,6 @@ const editSbfapFor = useCallback(
       refresh();
       setPendingDelete(null);
     } catch (err) {
-      console.error(`Delete ${pendingDelete.section} failed:`, err);
       notify(DGS_TOASTS.deleteFailed(getErrorMessage(err)));
     } finally {
       setDeleting(false);

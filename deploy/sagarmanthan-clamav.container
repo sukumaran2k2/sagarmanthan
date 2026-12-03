@@ -1,0 +1,27 @@
+# ClamAV virus scanner for Sagarmanthan uploads (rootless podman Quadlet unit).
+# Installed by the deploy-production job in .gitlab-ci.yml into
+# ~/.config/containers/systemd/, which replaces @NETWORK@ with the network
+# the sagarmanthan-backend container is on. The backend reaches it at
+# sagarmanthan-clamav:3310 (CLAMD_HOST / CLAMD_PORT in backend/Dockerfile).
+
+[Unit]
+Description=Sagarmanthan ClamAV virus scanner
+
+[Container]
+Image=docker.io/clamav/clamav:stable
+ContainerName=sagarmanthan-clamav
+Volume=sagarmanthan-clamav-data:/var/lib/clamav
+Network=@NETWORK@
+HealthCmd=clamdscan --ping 1
+HealthInterval=60s
+HealthTimeout=10s
+HealthRetries=3
+HealthStartPeriod=300s
+
+[Service]
+Restart=always
+# First start pulls the image; the virus database download happens after that
+TimeoutStartSec=900
+
+[Install]
+WantedBy=default.target

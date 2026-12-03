@@ -234,7 +234,7 @@ export default function DwellEditModal({ period, onClose, onSaved, triggerNotifi
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-200 dark:border-slate-700">
             <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-              {rows ? `${changedCount} row${changedCount === 1 ? '' : 's'} changed · changed cells are highlighted. Overall must lie between Import and Export.` : ''}
+              {rows ? `${changedCount} row${changedCount === 1 ? '' : 's'} changed · changed cells are highlighted.` : ''}
             </p>
             <div className="flex justify-end gap-2">
               <button

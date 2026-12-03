@@ -8,7 +8,6 @@ import * as XLSX from 'xlsx';
 import { 
   FileText, 
   Search, 
-  Filter, 
   Building2, 
   CalendarDays, 
   CheckCircle, 
@@ -20,8 +19,6 @@ import {
   Sparkles,
   Copy,
   Edit,
-  Activity,
-  X
 } from 'lucide-react';
 import FormPreviewModal from './FormPreviewModal';
 
@@ -65,7 +62,6 @@ export default function FormDirectory({ triggerNotification, onViewSubmissions, 
         setActiveCount(res.data?.counts?.active ?? 0);
       })
       .catch((err) => {
-        console.error('Error loading forms:', err);
         setForms([]);
         setPagination(null);
         setLoadError(loadErrorMessage(err, 'forms'));
@@ -88,7 +84,6 @@ export default function FormDirectory({ triggerNotification, onViewSubmissions, 
       triggerNotification && triggerNotification(res.data.message, 'success');
       loadForms();
     } catch (err) {
-      console.error('Error cloning form:', err);
       triggerNotification && triggerNotification(err.response?.data?.message || `Could not clone "${form.formName}"`, 'error');
     }
   };
@@ -100,7 +95,6 @@ export default function FormDirectory({ triggerNotification, onViewSubmissions, 
     try {
       await api.delete(`/delete-form-builder-data/${target.id}`);
     } catch (err) {
-      console.error('Error deleting form:', err);
       triggerNotification && triggerNotification(err.response?.data?.message || `Could not delete "${target.formName}"`, 'error');
       return;
     }
@@ -155,8 +149,7 @@ export default function FormDirectory({ triggerNotification, onViewSubmissions, 
         return;
       }
       build(rows);
-    } catch (err) {
-      console.error('Directory export failed', err);
+    } catch {
       triggerNotification && triggerNotification('Could not export the forms', 'error');
     }
   };

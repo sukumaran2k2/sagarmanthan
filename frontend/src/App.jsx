@@ -5,12 +5,13 @@ import LoginView from './modules/Login/Login';
 import WelcomeView from './modules/Welcome/Welcome';
 import Loader from './components/Loader';
 import { Activity, Sparkles } from 'lucide-react';
+import { useLanguage } from './context/LanguageContext.jsx';
 import { TAB_USER_MODULE_PERMISSION, TAB_USER_MASTER_MANAGEMENT, TAB_USER_LIST, normalizeTab } from './utils/moduleAccess';
 import { resetAllStores } from './stores/resetRegistry';
 import { signOut, SESSION_EXPIRED_EVENT } from './utils/sessionRefresh';
 
 // Lazy-loaded feature modules for code splitting and instant initial page load
-const LandingView = lazy(() => import('./modules/Landing/Landing'));
+const HomeView = lazy(() => import('./modules/Home/HomeView'));
 const Projects = lazy(() => import('./modules/Projects/Projects'));
 const CSRProjectsView = lazy(() => import('./modules/CSRProjects/CSRProjects'));
 const GMISMOUView = lazy(() => import('./modules/GMISMOU/GMISMOU'));
@@ -161,6 +162,7 @@ const INITIAL_PROJECTS = [
 export default function App() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { t } = useLanguage();
 
   const [projects, setProjects] = useState(INITIAL_PROJECTS);
   const [toasts, setToasts] = useState([]);
@@ -274,7 +276,7 @@ export default function App() {
     <>
       <Suspense fallback={
         <div className="min-h-screen flex items-center justify-center bg-slate-50">
-          <Loader message="Loading Sagarmanthan portal telemetry..." fullPage={true} />
+          <Loader message={t('Loading Sagarmanthan portal telemetry...')} fullPage={true} />
         </div>
       }>
         <Routes>
@@ -294,9 +296,9 @@ export default function App() {
               />
             }
           >
-            {/* Landing Route */}
+            {/* Home: welcome banner and data entry status */}
             <Route index element={
-              <LandingView 
+              <HomeView
                 onNavigate={(tab, subKpi) => {
                   const norm = normalizeTab(tab);
                   const slug = ROUTE_MAP[norm] !== undefined ? ROUTE_MAP[norm] : norm;
@@ -598,15 +600,15 @@ export default function App() {
                 <div className="h-16 w-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mb-4 border border-blue-100 shadow-inner">
                   <Sparkles className="h-7 w-7 text-blue-600" />
                 </div>
-                <h3 className="text-sm font-bold text-slate-800 font-display">SAGARMANTHAN - Active Panel</h3>
+                <h3 className="text-sm font-bold text-slate-800 font-display">{t('SAGARMANTHAN - Active Panel')}</h3>
                 <p className="text-xs text-slate-500 max-w-md mt-1 leading-relaxed">
-                  This module is currently processing real-time telemetry from the Ministry databases.
+                  {t('This module is currently processing real-time telemetry from the Ministry databases.')}
                 </p>
                 <button
                   onClick={() => navigate('/')}
                   className="mt-6 px-4 py-2 bg-blue-650 hover:bg-blue-705 text-white font-bold text-xs rounded-lg shadow transition cursor-pointer"
                 >
-                  Back to Home
+                  {t('Back to Home')}
                 </button>
               </div>
             } />
@@ -630,10 +632,10 @@ export default function App() {
           <Activity className="h-4 w-4 text-blue-600 animate-pulse" />
           <div className="flex flex-col text-left">
             <span className="text-[11px] font-black text-slate-700 dark:text-slate-200 group-hover:underline">
-              Network Tester
+              {t('Network Tester')}
             </span>
             <span className="text-[9px] text-slate-400 font-semibold">
-              Speed & Latency
+              {t('Speed & Latency')}
             </span>
           </div>
         </div>
@@ -644,7 +646,7 @@ export default function App() {
             setShowNetworkCheck(true);
           }}
           className="w-14 h-14 bg-gradient-to-tr from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 active:scale-95 text-white rounded-full shadow-2xl cursor-pointer transition-all hover:shadow-blue-500/30 flex items-center justify-center ring-4 ring-blue-500/20 hover:ring-blue-500/40"
-          title="Check Network Speed & Compatibility"
+          title={t('Check Network Speed & Compatibility')}
           aria-label="Network Check"
         >
           <Activity className="h-6 w-6" />

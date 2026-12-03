@@ -9,72 +9,6 @@ import { getDataScope } from '../../middleware/dataScope.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-async function getOtherOrgVacancyDetails(req, res) {
-    try {
-        const organisationID = req.params.organisationID;
-        let year = parseInt(req.query.year);
-        let month = parseInt(req.query.month);
-
-        const today = new Date();
-
-        if (isNaN(year) || isNaN(month)) {
-            const lastMonthDate = new Date(today.getFullYear(), today.getMonth() - 1);
-            year = lastMonthDate.getFullYear();
-            month = lastMonthDate.getMonth() + 1;
-        }
-
-        const conn = await pool;
-        const request = conn.request();
-
-        request.input("organisationID", organisationID);
-        request.input("year", year);
-        request.input("month", month);
-
-        const result = await request.query(` 
-            SELECT
-                vd.[department],
-                vd.[post_id],
-                vd.[post_name],
-                vd.[class],
-                COUNT(*) AS sanctioned,
-                COUNT(CASE WHEN vd.vacant_or_filled != 'vacant' THEN 1 END) AS actual,
-                COUNT(CASE 
-                        WHEN vd.vacant_or_filled = 'vacant' AND DATEADD(YEAR, 5, [date_of_arise]) >= GETDATE() 
-                        THEN 1 
-                    END) AS live_vacancy,
-                COUNT(CASE 
-                        WHEN vd.vacant_or_filled = 'vacant' AND DATEADD(YEAR, 5, [date_of_arise]) < GETDATE() 
-                        THEN 1 
-                    END) AS abolished_vacancy,
-                COUNT(CASE 
-                        WHEN vd.vacant_or_filled = 'vacant' 
-                        THEN 1 
-                    END) AS total_vacancy
-            FROM tbl_hr_other_org_vacancy_details vd
-            --LEFT JOIN mmt_class cls ON vd.class = cls.class_id
-            WHERE vd.organisation_id = @organisationID 
-              AND vd.[Uploaded_year] = @year
-              AND vd.[Uploaded_month] = @month
-            GROUP BY vd.[department], vd.[post_id], vd.[post_name],vd.[class]
-            ORDER BY vd.[department], vd.[post_id];
-        `);
-
-        const rowData = result.recordset;
-        if (!Array.isArray(rowData) || rowData.length === 0) {
-            return res.status(200).json({
-                rowData: [],
-                message: 'No data available'
-            });
-        }
-
-        res.json({ rowData });
-
-    } catch (err) {
-        console.error("Error:", err.message);
-        res.status(500).send('Internal Server Error');
-    }
-}
-
 async function getHRDashboardContentOtherOrgData(req, res) {
     const organisationID = parseInt(req.params.organisationID);
     const clusterID = parseInt(req.params.clusterID);
@@ -1216,77 +1150,8 @@ async function deleteFile(fileName) {
     }
 }
 
-async function getClassOrgWise(req, res) {
-    let organisationID = parseInt(req.params.organisationID) || 0;
-    let clusterID = parseInt(req.params.clusterID) || 0;
-
-    const originalClusterID = clusterID;
-
-    try {
-        const conn = await pool;
-        const request = conn.request();
-
-        if (organisationID !== 0) {
-            request.input("organisationID", organisationID);
-        }
-
-        if (clusterID === 0 && organisationID !== 0) {
-            const clusterResult = await request.query(`
-                SELECT hr_cluster_id 
-                FROM dbo.mmt_organisation 
-                WHERE organisation_id = @organisationID
-            `);
-
-            clusterID = clusterResult.recordset.length
-                ? clusterResult.recordset[0].hr_cluster_id
-                : 0;
-        }
-
-        let query = "";
-
-        if (originalClusterID === 0) {
-            query = `
-                SELECT DISTINCT class
-                FROM (
-                    SELECT class FROM mmt_class
-                    UNION ALL
-                    SELECT class FROM tbl_hr_other_org_vacancy_details
-                ) t
-                ORDER BY class
-            `;
-        }
-
-        else if (clusterID === 1) {
-            query = `
-                SELECT DISTINCT class
-                FROM mmt_class
-                ORDER BY class
-            `;
-        }
-
-        else if (clusterID === 2) {
-            query = `
-                SELECT DISTINCT class
-                FROM tbl_hr_other_org_vacancy_details
-                WHERE organisation_id = @organisationID
-                ORDER BY class
-            `;
-        }
-
-        const result = await request.query(query);
-        return res.status(200).json(result.recordset);
-
-    } catch (err) {
-        console.error("Error fetching class list:", err);
-        return res.status(500).json({
-            message: "Error occurred while fetching data",
-            error: err.message
-        });
-    }
-}
-
 export default {
-    getOtherOrgVacancyDetails, getHRDashboardContentOtherOrgData, getOtherOrgAbolishingPostWithinmonth, getOtherOrgEmpGoingToRetireWithinSixMonths,
+     getHRDashboardContentOtherOrgData, getOtherOrgAbolishingPostWithinmonth, getOtherOrgEmpGoingToRetireWithinSixMonths,
     getOtherOrgGenderWiseCountByOrg, getOtherOrgCommunityWiseCountByOrg, getOtherOrgExperiencedEmpCount, getOtherOrgPwbdWiseCount, getLastUploadDate, getDataFromVacancyDetails, getFileUploadDetails,
-    fileUploadVacancyDetails, upload, pinUploadScope, deleteVacancyFile, getClassOrgWise
+    fileUploadVacancyDetails, upload, pinUploadScope, deleteVacancyFile
 }

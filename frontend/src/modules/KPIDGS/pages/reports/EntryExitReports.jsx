@@ -161,7 +161,6 @@ export function EntryExitAbstractReport({ code = 'K-2.4.1', triggerNotification,
       .then((res) => { if (!cancelled) { setPeriod(res.data?.period || null); setRows(res.data?.rowData || []); } })
       .catch((err) => {
         if (cancelled) return;
-        console.error('Error loading K-2.4.1 report:', err);
         notify(COMMON_TOASTS.loadFailed('Entry and Exit of Candidates'));
         setRows([]);
       })
@@ -328,7 +327,6 @@ export function EntryExitMonthlyReport({ code = 'K-2.4.2', triggerNotification, 
       .then((res) => { if (!cancelled) setData(res.data); })
       .catch((err) => {
         if (cancelled) return;
-        console.error('Error loading K-2.4.2 report:', err);
         notify(COMMON_TOASTS.loadFailed('Entry and Exit Monthly Trends'));
       })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -372,7 +370,6 @@ export function EntryExitYearlyReport({ code = 'K-2.4.3', triggerNotification, f
       .then((res) => { if (!cancelled) setData(res.data); })
       .catch((err) => {
         if (cancelled) return;
-        console.error('Error loading K-2.4.3 report:', err);
         notify(COMMON_TOASTS.loadFailed('Entry and Exit Yearly Trends'));
       })
       .finally(() => { if (!cancelled) setLoading(false); });

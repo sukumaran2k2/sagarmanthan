@@ -3,6 +3,7 @@ import { axiosInstance as api } from '../api';
 import { ChevronDown, Globe, Type, Sun, Moon, Bell } from 'lucide-react';
 import sagarmanthanLogo from '../assets/sagarmanthan_logo.png';
 import { useTheme } from '../context/ThemeContext.jsx';
+import { useLanguage } from '../context/LanguageContext.jsx';
 import { isOrgSeniorOfficer, getCurrentUserId, isOrganisationUser, getSessionClaims } from '../utils/authSession';
 import { TAB_USER_MODULE_PERMISSION } from '../utils/moduleAccess';
 import NotificationPanel from './NotificationPanel';
@@ -16,7 +17,7 @@ function getGreeting() {
 
 export default function Header({ onLogout, onProfileClick, onUserManagementClick }) {
   const { isDarkMode, toggleDarkMode } = useTheme();
-  const [lang, setLang] = useState('EN');
+  const { lang, switchLanguage, t } = useLanguage();
   const [fontSize, setFontSize] = useState(16); // Standard browser baseline default (16px)
   const [showFontSlider, setShowFontSlider] = useState(false);
   const [showAvatarDropdown, setShowAvatarDropdown] = useState(false);
@@ -112,12 +113,10 @@ export default function Header({ onLogout, onProfileClick, onUserManagementClick
               />
               <div className="hidden lg:block">
                 <p className="text-[10px] uppercase tracking-wider text-slate-300 font-semibold leading-tight">
-                  {lang === 'HI' ? 'भारत सरकार' : 'Government of India'}
+                  {t('Government of India')}
                 </p>
                 <p className="text-xs font-bold text-white tracking-tight leading-tight">
-                  {lang === 'HI'
-                    ? 'पत्तन, पोत परिवहन और जलमार्ग मंत्रालय'
-                    : 'Ministry of Ports, Shipping and Waterways'}
+                  {t('Ministry of Ports, Shipping and Waterways')}
                 </p>
               </div>
             </div>
@@ -133,12 +132,10 @@ export default function Header({ onLogout, onProfileClick, onUserManagementClick
               </div>
               <div>
                 <span className="text-sm sm:text-lg font-black tracking-wider bg-gradient-to-r from-white to-cyan-200 bg-clip-text text-transparent font-display">
-                  {lang === 'HI' ? 'सागरमंथन' : 'SAGARMANTHAN'}
+                  {t('SAGARMANTHAN')}
                 </span>
                 <span className="block text-[8px] sm:text-[9px] text-cyan-300 font-mono tracking-widest uppercase -mt-1">
-                  {lang === 'HI'
-                    ? 'पत्तन, पोत परिवहन और जलमार्ग मंत्रालय'
-                    : 'Ministry of Ports, Shipping and Waterways'}
+                  {t('Ministry of Ports, Shipping and Waterways')}
                 </span>
               </div>
             </div>
@@ -148,17 +145,17 @@ export default function Header({ onLogout, onProfileClick, onUserManagementClick
           <div className="flex items-center space-x-3 sm:space-x-5">
             {/* User Greeting */}
             <div className="hidden lg:flex flex-col text-right">
-              <span className="text-[11px] text-slate-300">Welcome Back</span>
+              <span className="text-[11px] text-slate-300">{t('Welcome Back')}</span>
               <span className="text-xs font-medium text-white flex items-center gap-1.5">
                 <span className="h-2 w-2 rounded-full bg-emerald-400 inline-block border-black" />
-                {getGreeting()}, <strong className="text-white">{userName || 'User'}</strong> |{' '}
+                {t(getGreeting())}, <strong className="text-white">{userName || t('User')}</strong> |{' '}
                 <span className="text-slate-300 font-normal">{userOrg || '—'}</span>
               </span>
             </div>
 
             {/* App Version badge */}
             <span className="hidden sm:inline-block px-2.5 py-0.5 bg-white/10 text-cyan-300 border border-white/10 rounded-full text-[10px] font-mono font-semibold">
-              Version 3.0
+              {t('Version')} 3.0
             </span>
 
             {/* Actions Bar */}
@@ -172,7 +169,7 @@ export default function Header({ onLogout, onProfileClick, onUserManagementClick
                   if (langDetailsRef.current) langDetailsRef.current.open = false;
                 }}
                 className="relative p-1.5 rounded-lg transition-all cursor-pointer text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center"
-                title="Notifications & Alerts"
+                title={t('Notifications & Alerts')}
                 aria-label="Open Notifications"
               >
                 <Bell className="h-4 w-4" />
@@ -195,18 +192,18 @@ export default function Header({ onLogout, onProfileClick, onUserManagementClick
                 {/* Dropdown Trigger Button */}
                 <summary
                   className="list-none outline-none cursor-pointer p-1.5 text-slate-300 hover:text-white hover:bg-white/10 rounded-lg transition-colors flex items-center space-x-1"
-                  title="Change Language"
+                  title={t('Change Language')}
                 >
                   <Globe className="h-4 w-4" />
                   <span className="text-[10px] font-bold tracking-wider">{lang}</span>
                 </summary>
 
                 {/* Language Dropdown Menu */}
-                <div className="absolute right-0 mt-2 w-32 py-1 bg-[#0a2540] border border-white/10 rounded-xl shadow-2xl z-50 flex flex-col">
+                <div className="absolute right-0 mt-2 w-32 py-1 bg-[#0a2540] border border-white/10 rounded-xl shadow-2xl z-50 flex flex-col notranslate">
                   {/* English Option */}
                   <button
                     onClick={() => {
-                      setLang('EN');
+                      switchLanguage('EN');
                       langDetailsRef.current.open = false;
                     }}
                     className="flex items-center justify-between px-3 py-2 text-xs text-slate-200 hover:bg-white/10 hover:text-white text-left cursor-pointer"
@@ -218,12 +215,12 @@ export default function Header({ onLogout, onProfileClick, onUserManagementClick
                   {/* Hindi Option */}
                   <button
                     onClick={() => {
-                      setLang('HI');
+                      switchLanguage('HI');
                       langDetailsRef.current.open = false;
                     }}
                     className="flex items-center justify-between px-3 py-2 text-xs text-slate-200 hover:bg-white/10 hover:text-white text-left cursor-pointer"
                   >
-                    <span>Hindi</span>
+                    <span>{t('Hindi')}</span>
                     {lang === 'HI' && <span className="text-cyan-400 font-bold text-xs">✓</span>}
                   </button>
                 </div>
@@ -242,7 +239,7 @@ export default function Header({ onLogout, onProfileClick, onUserManagementClick
                       ? 'text-cyan-300 bg-white/15 shadow-inner'
                       : 'text-slate-300 hover:text-white hover:bg-white/10'
                   }`}
-                  title="Font Accessibility Settings"
+                  title={t('Font Accessibility Settings')}
                 >
                   <Type className="h-4 w-4" />
                 </button>
@@ -292,7 +289,7 @@ export default function Header({ onLogout, onProfileClick, onUserManagementClick
               <button
                 onClick={toggleDarkMode}
                 className="p-1.5 rounded-lg transition-all cursor-pointer text-slate-300 hover:text-white hover:bg-white/10 flex items-center justify-center"
-                title={isDarkMode ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+                title={isDarkMode ? t('Switch to Light Mode') : t('Switch to Dark Mode')}
               >
                 {isDarkMode ? (
                   <Sun className="h-4 w-4 text-amber-400 fill-amber-350" />
@@ -340,7 +337,7 @@ export default function Header({ onLogout, onProfileClick, onUserManagementClick
                       }}
                       className="block px-4 py-2 text-xs text-slate-200 hover:bg-white/10 hover:text-white"
                     >
-                      Profile Settings
+                      {t('Profile Settings')}
                     </a>
                     {isOrgSeniorOfficer() && (
                       <a
@@ -365,7 +362,7 @@ export default function Header({ onLogout, onProfileClick, onUserManagementClick
                       }}
                       className="block px-4 py-2 text-xs text-red-400 hover:bg-white/10 font-medium"
                     >
-                      Sign Out
+                      {t('Sign Out')}
                     </a>
                   </div>
                 )}

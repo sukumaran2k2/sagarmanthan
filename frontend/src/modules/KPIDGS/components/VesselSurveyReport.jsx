@@ -51,7 +51,6 @@ export default function VesselSurveyReport({ code, title, fetchFn, triggerNotifi
       })
       .catch((err) => {
         if (cancelled) return;
-        console.error(`Error loading report ${code}:`, err);
         notify(COMMON_TOASTS.loadFailed(title));
         setRows([]);
         setServerCols([]);

@@ -13,7 +13,6 @@ export default function ReportsList() {
   const [page, setPage] = useState(1);
 
   const access = useMemo(() => getReportAccess(), []);
-  console.log("report access:", access, "reports:", REPORTS.map(r => [r.code, r.audience]));
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();

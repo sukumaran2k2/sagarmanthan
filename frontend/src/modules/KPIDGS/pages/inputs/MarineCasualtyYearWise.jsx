@@ -53,7 +53,6 @@ export default function MarineCasualtyYearWise({ triggerNotification }) {
       })
       .catch((err) => {
         if (cancelled) return;
-        console.error('Error checking K-2.5.2 year:', err);
         setCheck({ year, exists: false }); // a failed check should not lock the form
       });
     return () => { cancelled = true; };
@@ -83,7 +82,6 @@ export default function MarineCasualtyYearWise({ triggerNotification }) {
       }
       navigate(canView ? `/kpi/dgs/data-list/${YEAR_WISE_SLUG}` : '/kpi/dgs/input-forms', { replace: isEdit });
     } catch (err) {
-      console.error('Error saving K-2.5.2:', err);
       if (!isEdit && err?.response?.status === 409) notify(DGS_TOASTS.duplicate('year'));
       else notify(DGS_TOASTS.saveFailed(isEdit, getErrorMessage(err)));
     } finally {

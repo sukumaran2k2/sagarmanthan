@@ -31,6 +31,7 @@ import {
     parseDwellSheet,
     parseRowValues,
 } from "./dwellTimeSheet.js";
+import { scanFile } from "../../utils/clamav.js";
 
 /**
  * KPI Major Ports — Port Performance: Dwell Time uploaded from Excel.
@@ -217,6 +218,7 @@ async function getDwellPeriods(req, res) {
 
     const fiscalYear = req.query.fiscalYear ? normaliseFiscalYear(req.query.fiscalYear) : null;
     if (req.query.fiscalYear && !fiscalYear) return sendError(res, 400, "Financial year must look like 2025-2026.");
+    const month = parseMonth(req.query.month);
     const { page, limit, search } = parseListQuery(req.query);
 
     try {
@@ -226,6 +228,10 @@ async function getDwellPeriods(req, res) {
         if (fiscalYear) {
             request.input("fyFilter", sql.NVarChar(20), fiscalYear);
             parts.push("d.fiscal_year = @fyFilter");
+        }
+        if (month) {
+            request.input("monthFilter", sql.Int, month);
+            parts.push("d.month = @monthFilter");
         }
         if (search) {
             request.input("search", sql.NVarChar(200), `%${search}%`);
@@ -245,6 +251,8 @@ async function getDwellPeriods(req, res) {
                        MAX(CASE WHEN d.is_overall = 1 THEN d.monthly_import END) AS monthly_import,
                        MAX(CASE WHEN d.is_overall = 1 THEN d.monthly_export END) AS monthly_export,
                        MAX(CASE WHEN d.is_overall = 1 THEN d.monthly_overall END) AS monthly_overall,
+                       MAX(CASE WHEN d.is_overall = 1 THEN d.ytd_import END) AS ytd_import,
+                       MAX(CASE WHEN d.is_overall = 1 THEN d.ytd_export END) AS ytd_export,
                        MAX(CASE WHEN d.is_overall = 1 THEN d.ytd_overall END) AS ytd_overall,
                        MAX(COALESCE(d.updated_date, d.created_date)) AS last_updated
                 FROM tbl_kpi_time_performance_dwell d
@@ -376,6 +384,28 @@ async function uploadDwellSheet(req, res) {
         await fs.mkdir(UPLOAD_DIR, { recursive: true });
         savedPath = path.join(UPLOAD_DIR, fileName);
         await fs.writeFile(savedPath, req.file.buffer);
+
+        // Antivirus scan (ClamAV) before anything is saved; fails closed like the other uploads
+        const scanResult = await scanFile(savedPath);
+        if (scanResult.status === "infected") {
+            console.warn("[KPI Dwell] Malware detected:", scanResult.threat, "| user:", userId);
+            await fs.unlink(savedPath).catch(() => {});
+            savedPath = null;
+            return res.status(422).json({
+                success: false,
+                status: "infected",
+                message: "File rejected: malware or virus detected.",
+            });
+        }
+        if (scanResult.status !== "clean") {
+            await fs.unlink(savedPath).catch(() => {});
+            savedPath = null;
+            return res.status(503).json({
+                success: false,
+                status: "scanner_error",
+                message: "File scanning service is unavailable. Please try again later.",
+            });
+        }
 
         transaction = new sql.Transaction(conn);
         await transaction.begin();

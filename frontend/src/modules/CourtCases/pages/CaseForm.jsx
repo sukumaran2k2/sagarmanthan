@@ -1,7 +1,8 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronRight } from "lucide-react";
 import { FieldRenderer } from "../formEngine/fields";
+import { useCourtCasePermissions } from "../hooks/useCourtCasePermissions";
 import "./CourtCases.css";
 
 const isEmpty = (f, v) => {
@@ -19,6 +20,12 @@ export default function CaseForm({
   const values = useStore((s) => s.values);
   const errors = useStore((s) => s.errors);
   const saving = useStore((s) => s.saving);
+
+  // edit link (?edit= or ?caseId=) needs update permission, a new case needs create permission
+  const [params] = useSearchParams();
+  const isEdit = Boolean(params.get("edit") || params.get("caseId"));
+  const { canAdd, canEdit } = useCourtCasePermissions();
+  const allowed = isEdit ? canEdit : canAdd;
 
   const current = schema.steps[step];
   const isLast = step === schema.steps.length - 1;
@@ -48,6 +55,7 @@ export default function CaseForm({
   };
 
   const submit = async () => {
+    if (!allowed) return;
     const { values: latest, setErrors, setSaving, setStep } = useStore.getState();
     const missing = current.fields
       .filter((f) => visible(f) && f.required && isEmpty(f, latest[f.name]))
@@ -73,6 +81,21 @@ export default function CaseForm({
       setSaving(false);
     }
   };
+
+  if (!allowed) {
+    return (
+      <div className="cc-card">
+        <div className="cc-body">
+          <div className="cc-error">
+            You do not have permission to {isEdit ? "edit" : "add"} Court Cases.
+          </div>
+          <div className="cc-footer">
+            <button type="button" className="cc-btn cancel" onClick={() => navigate(-1)}>Go Back</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="cc-card">

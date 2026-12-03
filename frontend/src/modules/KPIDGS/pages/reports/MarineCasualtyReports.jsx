@@ -71,7 +71,6 @@ function useReport(fetchFn, params, what, notify) {
       .then((res) => { if (!cancelled) setState({ key, data: res.data }); })
       .catch((err) => {
         if (cancelled) return;
-        console.error(`Error loading ${what}:`, err);
         notify(COMMON_TOASTS.loadFailed(what));
         setState({ key, data: null });
       });

@@ -2,6 +2,7 @@
 
 import { pool } from "../../db.js";
 import { getDataScope } from "../../middleware/dataScope.js";
+import { isSuperAdminUser } from "../../middleware/userAdmin.js";
 import sql from 'mssql';
 
 async function getLumpSumProjectList(req, res) {
@@ -29,74 +30,61 @@ if (
         const request = conn.request();
 
         if (!isWide) {
-    request.input(
-        'organisationID',
-        sql.Int,
-        organisationId
-    );
-}
+            request.input('organisationID', sql.Int, organisationId );
+        }
 
-//         console.log("LumpSum Project Scope:", {
-//     organisationId: scope.organisationId,
-//     denied: scope.denied
-// });
        const result = await request.query(`
-    SELECT
-        p.project_id,
-        p.project_name
-    FROM tbl_project p
-    WHERE
-        p.on_sub_project_available = 0
-        AND p.status = 1
-        AND ISNULL(p.project_stage_id, 0) != 14
-        ${isWide ? '' : 'AND p.organisation_id = @organisationID'}
+        SELECT p.project_id, p.project_name
+        FROM tbl_project p
+        WHERE
+            p.on_sub_project_available = 0
+            AND p.status = 1
+            AND ISNULL(p.project_stage_id, 0) != 14
+            ${isWide ? '' : 'AND p.organisation_id = @organisationID'}
 
-    UNION
+        UNION
 
-    SELECT DISTINCT
-        p.project_id,
-        p.project_name
-    FROM tbl_project p
-    INNER JOIN tbl_sub_project sp
-        ON sp.project_id = p.project_id
-    WHERE
-        p.on_sub_project_available = 1
-        AND ISNULL(sp.sub_status, 1) = 1
-        AND ISNULL(sp.sub_project_stage_id, 0) != 14
-        ${isWide ? '' : 'AND sp.sub_organisation_id = @organisationID'}
+        SELECT DISTINCT p.project_id, p.project_name
+        FROM tbl_project p
+        INNER JOIN tbl_sub_project sp ON sp.project_id = p.project_id
+        WHERE
+            p.on_sub_project_available = 1
+            AND ISNULL(sp.sub_status, 1) = 1
+            AND ISNULL(sp.sub_project_stage_id, 0) != 14
+            ${isWide ? '' : 'AND sp.sub_organisation_id = @organisationID'}
 
-    ORDER BY project_id DESC;
-`);
+        ORDER BY project_id DESC;
+    `);
 
-      const rows = (result.recordset || []).map(row => ({
-    value: row.project_id,
-    projectName: row.project_name,
-    label: `${row.project_id} - ${row.project_name}`
-}));
+        const rows = (result.recordset || []).map(row => ({
+        value: row.project_id,
+        projectName: row.project_name,
+        label: `${row.project_id} - ${row.project_name}`
+    }));
 
-return res.json(rows);
+    return res.json(rows);
+        }
+        catch (err) {
+            console.error("Error in getLumpSumProjectList:", err);
+            return res.status(500).json({
+                message: "Unable to load LumpSum project list"
+            });
+        // }
+        // catch (err) {
+        // console.error("Error in getLumpSumProjectList:", {
+        //     message: err.message,
+        //     code: err.code,
+        //     number: err.number,
+        //     state: err.state,
+        //     lineNumber: err.lineNumber,
+        //     stack: err.stack
+        // });
+
+        return res.status(500).json({
+            message: "Unable to load LumpSum project list",
+            error: err.message
+        });
     }
-    // catch (err) {
-    //     console.error("Error in getLumpSumProjectList:", err);
-    //     return res.status(500).json({
-    //         message: "Unable to load LumpSum project list"
-    //     });
-    // }
-    catch (err) {
-    console.error("Error in getLumpSumProjectList:", {
-        message: err.message,
-        code: err.code,
-        number: err.number,
-        state: err.state,
-        lineNumber: err.lineNumber,
-        stack: err.stack
-    });
-
-    return res.status(500).json({
-        message: "Unable to load LumpSum project list",
-        error: err.message
-    });
-}
 }
 
 async function createLumpSumData(req, res) {
@@ -276,17 +264,42 @@ async function createLumpSumData(req, res) {
 //     }
 // };
 
+// Organisation users only see lumpsum of their own organisation's projects (QC PRJ-BE-08),
+// using the same rule as getLumpSumProjectList; Ministry / Master users and the superadmin see all.
+// Returns { denied } when the user has no usable scope, else the SQL filter to add.
+function lumpSumScope(user, request) {
+    if (isSuperAdminUser(user)) return { denied: false, whereSql: '' };
+    const { organisationId, isWide, isOrganisation } = getDataScope(user || {});
+    if (isWide) return { denied: false, whereSql: '' };
+    if (!isOrganisation || !Number.isFinite(organisationId) || organisationId <= 0) {
+        return { denied: true, whereSql: '' };
+    }
+    request.input('scopeOrganisationID', sql.Int, organisationId);
+    return {
+        denied: false,
+        whereSql: ` AND project_id IN (
+            SELECT p.project_id FROM tbl_project p WHERE p.organisation_id = @scopeOrganisationID
+            UNION
+            SELECT sp.project_id FROM tbl_sub_project sp WHERE sp.sub_organisation_id = @scopeOrganisationID
+        )`,
+    };
+}
+
 async function getLumpSumList(req, res) {
     try {
-        console.log("hi")
         const conn = await pool;
-        const result = await conn.query(`
-            SELECT 
-                MAX(updated_date) AS updated_date,
-                project_id, 
-                project_name, 
+        const request = conn.request();
+        const scope = lumpSumScope(req.user, request);
+        if (scope.denied) return res.json([]);
+
+        const result = await request.query(`
+            SELECT
+                CONVERT(VARCHAR(10), MAX(updated_date), 23) AS updated_date,
+                project_id,
+                project_name,
                 SUM(activity_cost) AS activity_cost
             FROM tbl_lump_sum
+            WHERE 1 = 1 ${scope.whereSql}
             GROUP BY project_id, project_name
             ORDER BY project_id;
         `);
@@ -305,6 +318,8 @@ async function getLumpSumData(req, res) {
     const conn = await pool;
 
     const request = conn.request();
+    const scope = lumpSumScope(req.user, request);
+    if (scope.denied) return res.json([]);
 
     request.input('projectID', projectID);
 
@@ -317,7 +332,7 @@ async function getLumpSumData(req, res) {
         activity_cost,
         activity_date
       FROM tbl_lump_sum
-      WHERE project_id = @projectID
+      WHERE project_id = @projectID ${scope.whereSql}
       ORDER BY lumpsum_activity_id ASC
     `);
 
@@ -343,6 +358,25 @@ async function editLumpSumData(req, res) {
       return res.status(400).json({
         message: 'Invalid LumpSum data.'
       });
+    }
+
+    // Same row checks as createLumpSumData (QC PRJ-BE-07)
+    for (let p = 0; p < lumpSumDataTab.length; p++) {
+      const row = lumpSumDataTab[p] || {};
+      if (!String(row.projectName ?? '').trim()) {
+        return res.status(400).json({ message: `Project name missing at row ${p + 1}` });
+      }
+      if (!String(row.activityName ?? '').trim()) {
+        return res.status(400).json({ message: `Activity name missing at row ${p + 1}` });
+      }
+      const cost = Number(row.activityCost);
+      if (row.activityCost === undefined || row.activityCost === null || row.activityCost === ''
+        || !Number.isFinite(cost) || cost <= 0) {
+        return res.status(400).json({ message: `Invalid activity cost at row ${p + 1}` });
+      }
+      if (!row.activityDate) {
+        return res.status(400).json({ message: `Activity date missing at row ${p + 1}` });
+      }
     }
 
     const conn = await pool;
@@ -477,7 +511,7 @@ async function editLumpSumData(req, res) {
 async function deleteLumpSumData(req, res) {
   try {
     const lumpsumId = Number(req.params.lumpsumId);
-console.log(lumpsumId, "FDGDF")
+
     if (!Number.isInteger(lumpsumId) || lumpsumId <= 0) {
       return res.status(400).json({
         message: "Invalid LumpSum activity ID.",

@@ -1,4 +1,5 @@
 import { pool } from "../../db.js";
+import { touchCourtCase } from "./courtCaseTouch.js";
 
 //generateUniqueConciliationCaseId
 async function getLastConciliationNumber(req,res){
@@ -9,12 +10,10 @@ async function getLastConciliationNumber(req,res){
     request.input("organisationID", organisationID);
     try {
         const result = await request.query(`SELECT TOP 1 case_id FROM tbl_conciliation_cases WHERE organisation_id = @organisationID ORDER BY id DESC`);
-        // console.log(result)
         res.json(result.recordset);
         
     }
     catch (err) {
-        // console.log(err);
         return res.status(500).json({message: 'Internal Server Error'})
     }
 }
@@ -62,9 +61,9 @@ async function addConciliatorsData(req,res) {
             `);
         }
 
+        await touchCourtCase(caseID);
         res.status(201).json({ message: "conciliators Data added successfully." });
     } catch (err) {
-        // console.log(err);
         return res.status(500).json({ err: "Failed to add conciliators Data" });
     }
 }
@@ -107,9 +106,9 @@ async function addConciliationFirstParty(req, res) {
 
         }
 
+        await touchCourtCase(caseID);
         return res.status(201).json({ message: "first Parties Data added successfully." });
     } catch (err) {
-        // console.log(err);
         return res.status(500).json({ err: "Failed to add first parties" });
     }
 }
@@ -148,9 +147,9 @@ async function addSecondPartyData(req,res) {
                 VALUES (@caseID, @secondClaimDescription, @secondPartyclaimAmount)
             `);
         }
+        await touchCourtCase(caseID);
         return res.status(201).json({ message: "secondParties Data added successfully." });
     } catch (err) {
-        // console.log(err);
         return res.status(500).json({err: "failed to add second parties"});
     }
 }
@@ -192,67 +191,12 @@ async function addConciliationPrevConnCases(req, res) {
             `);
         }
 
+        await touchCourtCase(caseID);
         return res.status(201).json({ message: "Previous connected cases added successfully." });
     } catch (err) {
-        // console.log(err);
         return res.status(500).json({err: "failed to add details Previous connected cases" });
     }
 }
-
-
-async function addConciliationOtherCourtCaseOrg(req, res) {
-    const { otherOrg } = req.body;
-
-    if (!Array.isArray(otherOrg) || otherOrg.length === 0) {
-        return res.status(400).json({ error: "Invalid data" });
-    }
-
-    const conn = await pool;
-
-    try {
-        const existingOrgNames = [];
-
-        //check which organisations already exist in the database
-        const placeholders = otherOrg.map((_, index) => `@organisationName${index}`).join(', ');
-        const selectRequest = conn.request();
-        otherOrg.forEach((orgName, index) => {
-            selectRequest.input(`organisationName${index}`, orgName);
-        });
-
-        const result = await selectRequest.query(
-            `SELECT organisation_name FROM mmt_conciliation_first_party WHERE organisation_name IN (${placeholders})`
-        );
-
-        // Extract the existing organisation names from the result
-        result.recordset.forEach(row => existingOrgNames.push(row.organisation_name));
-
-        // Insert new organisations that don't already exist
-        for (const orgName of otherOrg) {
-            if (!existingOrgNames.includes(orgName)) {
-                const request = conn.request();
-                request.input("organisationName", orgName);
-                await request.query(`INSERT INTO mmt_conciliation_first_party (organisation_name,status) VALUES (@organisationName ,1) `);
-            }
-        }
-
-        // Fetch and return the organisation IDs for all input organisations (including both new and existing ones)
-        const finalSelectRequest = conn.request();
-        otherOrg.forEach((orgName, index) => {
-            finalSelectRequest.input(`organisationName${index}`, orgName);
-        });
-
-        const finalResult = await finalSelectRequest.query(
-            `SELECT organisation_id, organisation_name FROM mmt_conciliation_first_party WHERE organisation_name IN (${placeholders})`
-        );
-
-        res.json(finalResult.recordset);
-    } catch (err) {
-        // Log the error for debugging purposes (optional)
-        // console.log(err);
-        return res.status(500).json({ error: "Internal Server Error" });
-    }
-}
-
 
 //submit conciliationCourtCase
 async function createConciliationCourtCase(req, res) {
@@ -309,14 +253,14 @@ async function createConciliationCourtCase(req, res) {
         INSERT INTO tbl_conciliation_cases(
         case_id, 
         date_of_request_conciliation, date_of_reference_to_conciliators,
-        dept_division, is_pre_conn_case,case_name, created_date,
+        dept_division, is_pre_conn_case,case_name, created_date, updated_date,
         created_by, organisation_id, organisation_name
         ) 
         OUTPUT INSERTED.case_id
         VALUES 
         (@caseID, 
         @dateOfRequestConciliation, @dateOFReferenceConciliators,
-        @deptDivision, @prevConnCaseOrNot, @caseName, GETDATE(),
+        @deptDivision, @prevConnCaseOrNot, @caseName, GETDATE(), GETDATE(),
         @userID, @organisationID, @organisationName
         )`;
 
@@ -333,7 +277,6 @@ async function createConciliationCourtCase(req, res) {
         return res.status(201).json({ result });
         }
     } catch (error) {
-        console.log("Database error:", error);
         return res.status(500).json({ message: 'Failed to create or update conciliation court case' });
     }
 }
@@ -377,6 +320,7 @@ async function addConciliatorsHearingData(req, res) {
             `);
         }
 
+        await touchCourtCase(caseID);
         return res.status(201).json({ message: "ConciliatorsHearingData added successfully." });
     } catch (error) {
         // console.error(error.message)
@@ -502,61 +446,6 @@ async function createConciliationStatus(req,res) {
         }
     }
 
-
-    async function addConciliationOtherSecondParty(req, res) {
-        const { otherOrg } = req.body;
-        console.log("req.body",req.body)
-    
-        if (!Array.isArray(otherOrg) || otherOrg.length === 0) {
-            return res.status(400).json({ error: "Invalid data" });
-        }
-    
-        const conn = await pool;
-    
-        try {
-            const existingOrgNames = [];
-    
-            //check which organisations already exist in the database
-            const placeholders = otherOrg.map((_, index) => `@organisationName${index}`).join(', ');
-            const selectRequest = conn.request();
-            otherOrg.forEach((orgName, index) => {
-                selectRequest.input(`organisationName${index}`, orgName);
-            });
-    
-            const result = await selectRequest.query(
-                `SELECT organisation_name FROM mmt_conciliation_second_party WHERE organisation_name IN (${placeholders})`
-            );
-    
-            // Extract the existing organisation names from the result
-            result.recordset.forEach(row => existingOrgNames.push(row.organisation_name));
-    
-            // Insert new organisations that don't already exist
-            for (const orgName of otherOrg) {
-                if (!existingOrgNames.includes(orgName)) {
-                    const request = conn.request();
-                    request.input("organisationName", orgName);
-                    await request.query(`INSERT INTO mmt_conciliation_second_party (organisation_name,status) VALUES (@organisationName ,1) `);
-                }
-            }
-    
-            // Fetch and return the organisation IDs for all input organisations (including both new and existing ones)
-            const finalSelectRequest = conn.request();
-            otherOrg.forEach((orgName, index) => {
-                finalSelectRequest.input(`organisationName${index}`, orgName);
-            });
-    
-            const finalResult = await finalSelectRequest.query(
-                `SELECT organisation_id, organisation_name FROM mmt_conciliation_second_party WHERE organisation_name IN (${placeholders})`
-            );
-    
-            res.json(finalResult.recordset);
-        } catch (err) {
-            // Log the error for debugging purposes (optional)
-            // console.log(err);
-            return res.status(500).json({ error: "Internal Server Error" });
-        }
-    }
-
 async function addConciliationFirstPartyAndSecondParty(req,res) {
     const { caseID, firstParty, secondParty } = req.body;
 
@@ -586,10 +475,10 @@ async function addConciliationFirstPartyAndSecondParty(req,res) {
             .input("secondParty", secondPartyStr)
             .query(insertQuery);
 
+        await touchCourtCase(caseID);
         return res.status(201).json({ message: "Inserted successfully" });
 
     } catch (error) {
-        console.log("error", error);
         return res.status(500).json({ message: 'Internal Server Error' });
     }
 }
@@ -615,7 +504,7 @@ async function getConciliationFirstPartyAndSecondParty(req,res) {
 }
 
 export default {getLastConciliationNumber,addConciliationPrevConnCases,addConciliatorsData,
-    addConciliationFirstParty,addSecondPartyData,addConciliationOtherCourtCaseOrg,createConciliationCourtCase,
+    addConciliationFirstParty,addSecondPartyData,createConciliationCourtCase,
     addConciliatorsHearingData,createConciliationStatus,
-    getSubTablesCourtCaseData,addConciliationOtherSecondParty,addConciliationFirstPartyAndSecondParty,getConciliationFirstPartyAndSecondParty
+    getSubTablesCourtCaseData,addConciliationFirstPartyAndSecondParty,getConciliationFirstPartyAndSecondParty
 }

@@ -134,7 +134,28 @@ function buildHeader(defs, skip) {
   return { matrix, merges, leaves };
 }
 
-export default function ReportViewer() {
+async function writeClipboard(text) {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch (e) {
+    console.warn("Clipboard API failed", e);
+  }
+  // fallback for http:// sites
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  const ok = document.execCommand("copy");
+  ta.remove();
+  return ok;
+}
+
+function ReportViewerContent() {
   const { reportId } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -156,6 +177,8 @@ export default function ReportViewer() {
   const [pinned, setPinned] = useState([]);
 
   const [pg, setPg] = useState({ page: 0, pages: 1, total: 0, from: 0, to: 0 });
+
+  const [copyMsg, setCopyMsg] = useState("");
 
   const today = new Date().toLocaleDateString("en-GB").replace(/\//g, "-");
   const month = new Date().toLocaleString("en-US", { month: "long", year: "numeric" });
@@ -209,12 +232,12 @@ export default function ReportViewer() {
 
   const go = useCallback((target, row) => {
     const q = new URLSearchParams({
-      organisationID: row.organisation_id,
+      organisationID: row.organisation_id ?? access.organisationID ?? "",
       OrganisationName: row["Organisation Name"] ?? "",
       stage_id: target.stage,
     });
     navigate(`${BASE_PATH}/reports/${target.to}?${q}`);
-  }, [navigate]);
+  }, [navigate, access]);
 
   const columnDefs = useMemo(() => {
     if (!state.columnDefs.length) return [];
@@ -254,18 +277,23 @@ const toggleCol = (field) => {
 const copyTable = async () => {
   const api = gridApi.current;
   if (!api) return;
-  const cols = api.getAllDisplayedColumns().filter((c) => c.getColDef().field);
-  const lines = [["S.No", ...cols.filter((c) => !isSNo(c.getColDef().headerName)).map((c) => c.getColDef().headerName ?? c.getColDef().field)].join("\t")];
-  const dataCols = cols.filter((c) => !isSNo(c.getColDef().headerName));
-  let n = 1;
-  api.forEachNodeAfterFilterAndSort(
-    (node) => node.data && lines.push([n++, ...dataCols.map((c) => node.data[c.getColDef().field] ?? "")].join("\t"))
-  );
-  try {
-    await navigator.clipboard.writeText(lines.join("\n"));
-  } catch (e) {
-    console.warn("Copy failed", e);
-  }
+
+  const skip = (c) => HIDE.has(c.field) || hiddenCols.includes(c.field) || isSNo(c.headerName);
+  const { matrix, leaves } = buildHeader(state.columnDefs, skip);
+
+  const body = [];
+  api.forEachNodeAfterFilterAndSort((node) => {
+    if (node.data) body.push([body.length + 1, ...leaves.map((c) => node.data[c.field] ?? "")]);
+  });
+  if (pinned[0]) body.push(["", ...leaves.map((c) => pinned[0][c.field] ?? "")]);
+
+  const text = [...matrix, ...body]
+    .map((row) => row.map((v) => String(v).replace(/[\t\r\n]+/g, " ")).join("\t"))
+    .join("\n");
+
+  const ok = await writeClipboard(text);
+  setCopyMsg(ok ? "Copied!" : "Copy failed");
+  setTimeout(() => setCopyMsg(""), 2000);
 };
 const syncPaging = () => {
   const api = gridApi.current;
@@ -382,7 +410,7 @@ const exportExcel = () => {
               <div className="rpt-eyebrow">
                 <TrendingUp size={14} /> {report.code ? `Report No.: ${report.code}` : "Court Case Report"}
               </div>
-              <h3>{fullTitle}</h3>
+              {/* <h3>{fullTitle}</h3> */}
             </div>
 
             <div className="rpt-controls">
@@ -425,7 +453,7 @@ const exportExcel = () => {
               </div>
 
               <button type="button" className="rpt-btn" onClick={copyTable} disabled={state.loading || !!state.error}>
-                <Copy size={16} /> Copy
+                <Copy size={16} /> {copyMsg || "Copy"}
               </button>
 
               <div className="relative">
@@ -523,4 +551,9 @@ const exportExcel = () => {
       </div>
     </div>
   );
+}
+
+export default function ReportViewer() {
+  const location = useLocation();
+  return <ReportViewerContent key={location.key} />;
 }

@@ -78,7 +78,6 @@ function ExamTrendReportContent({
           setEmptyMessage(err.response.data?.error || 'No data available');
           return;
         }
-        console.error(`Error loading report ${code}:`, err);
         notify(COMMON_TOASTS.loadFailed(title));
       })
       .finally(() => { if (!cancelled) setLoading(false); });
@@ -185,7 +184,6 @@ function ExamTrendReportContent({
         : exportGridToExcel(options);
       notify(COMMON_TOASTS.excelExported(file, 'The report'));
     } catch (err) {
-      console.error(`Error exporting ${code}:`, err);
       notify(COMMON_TOASTS.exportFailed());
     }
   };

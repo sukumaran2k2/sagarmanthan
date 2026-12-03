@@ -101,7 +101,7 @@ function ReportView({ identity, notify }) {
       <FilterSelect
         label="Port Category"
         value={report.id}
-        onChange={(id) => id && navigate(`${REPORTS_BASE}/${id}`)}
+        onChange={(id) => id && navigate(`${REPORTS_BASE}/${id}`, { state: { filtersOpen: true } })}
         options={section.reports.map((r) => ({ value: r.id, label: portCategoryLabel(r) }))}
         placeholder="Select category"
       />

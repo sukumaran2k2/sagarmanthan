@@ -27,7 +27,6 @@ export default function MMDShipyard({ triggerNotification }) {
     fetchShipyardList()
       .then((res) => setRows(Array.isArray(res.data) ? res.data : []))
       .catch((err) => {
-        console.error('Error loading shipyard list:', err);
         notify(COMMON_TOASTS.loadFailed('Shipyard list'));
         setRows([]);
       })
@@ -82,7 +81,6 @@ export default function MMDShipyard({ triggerNotification }) {
   setReloadKey((k) => k + 1);
   closeForm();
     } catch (err) {
-    console.error('Error saving shipyard:', err);
     notify(DGS_TOASTS.saveFailed(!!editRow, getErrorMessage(err)));
     } finally {
     setSaving(false);
@@ -96,7 +94,6 @@ export default function MMDShipyard({ triggerNotification }) {
     await updateShipyardStatus(row.shipyard_id, next);
     notify(DGS_TOASTS.statusChanged(row.shipyard_name, next));
   } catch (err) {
-    console.error('Error updating shipyard status:', err);
     setRows((prev) => prev.map((r) => (r.shipyard_id === row.shipyard_id ? { ...r, status: row.status } : r)));
     notify(DGS_TOASTS.statusFailed(getErrorMessage(err)));
   }

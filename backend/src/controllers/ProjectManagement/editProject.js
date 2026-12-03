@@ -7,6 +7,8 @@ import { pool } from "../../db.js";
 import { fileURLToPath } from 'url';
 import { CONNREFUSED } from 'dns';
 import { escapesFolder } from '../../middleware/pathGuard.js';
+import { scanProjectUploads } from './projectUploadScan.js';
+import { checkProjectBasics } from './projectValidation.js';
 
 /** Bind empty/invalid FK ids as SQL NULL (avoids `col = ,` when interpolated/empty). */
 function bindNullableInt(request, name, value) {
@@ -133,8 +135,9 @@ async function getEdiProjectData(req, res)
         
         editProjectDetailsData = (`SELECT organisation_id, project_id, project_type, is_sagarmala_funded, project_name, project_brief, sanctioned_cost,
             mode_of_implememtation, implememtation_type, primary_ia_id, secondary_ia_id, project_category_id, scheme_id, initiative_id,
-            target_completion_date, project_output_id, project_outcome_id, capacity_addition, source_of_funding_id, gbs_components, 
-            iebr_components, ppp_components, loans_components, multilateral_components, state_gov_fund_components, pmmsy_components,
+            target_completion_date, project_output_id, project_outcome_id,  promoter_name, contractor_name, capacity_addition, 
+            source_of_funding_id, gbs_components, iebr_components, ppp_components, loans_components, multilateral_components,
+            state_gov_fund_components, pmmsy_components,
             sagarmala_components, other_source_funding_comp,  estimated_cost, primary_funding_agency_id, secondary_funding_agency_id, 
             state_id, district_id, taluka_id, village_id, mp_constituency_id, on_land_acquisition, land_area_req, 
             on_acquisition_completed, percent_land_acq, submitted_by, project_intiated_date, current_project_stage_id,
@@ -159,7 +162,8 @@ async function getEdiProjectData(req, res)
             sub_secondary_ia_id as secondary_ia_id, sub_project_category_id as project_category_id, 
             sub_scheme_id as scheme_id, sub_initiative_id as initiative_id, 
             sub_target_completion_date as target_completion_date, sub_project_output_id as project_output_id,
-            sub_project_outcome_id as project_outcome_id, sub_capacity_addition as capacity_addition, sub_source_of_funding_id as source_of_funding_id, 
+            sub_project_outcome_id as project_outcome_id, sub_promoter_name as promoter_name, sub_contractor_name as contractor_name,
+            sub_capacity_addition as capacity_addition, sub_source_of_funding_id as source_of_funding_id, 
             sub_estimated_cost as estimated_cost, sub_gbs_components as gbs_components, sub_iebr_components as iebr_components, 
             sub_ppp_components as ppp_components, sub_loans_components as loans_components, sub_multilateral_components as multilateral_components, 
             sub_state_gov_fund_components as state_gov_fund_components, sub_pmmsy_components as pmmsy_components,
@@ -214,6 +218,8 @@ async function updateViewProjectDetails(req, res)
     const newProjectOutputUnits = req.body.newProjectOutputUnits;
     let projectOutcome = req.body.projectOutcome;
     const newProjectOutcomeUnits = req.body.newProjectOutcomeUnits;
+    const nameOfPromoter         = req.body.nameOfPromoter;
+    const nameOfConcessionaire   = req.body.nameOfConcessionaire;
     const capacityAddition       = req.body.capacityAddition;
     let sourceOfFunding          = req.body.sourceOfFunding;
     let gbsComponents            = req.body.gbsComponents;
@@ -267,7 +273,12 @@ async function updateViewProjectDetails(req, res)
     }
     projectInitiatedDate = toSqlDateValue(projectInitiatedDate);
     targetCompletionDate = toSqlDateValue(targetCompletionDate);
-    
+
+    const basicsError = checkProjectBasics({ projectName, estimatedProjectCost, projectInitiatedDate, targetCompletionDate });
+    if (basicsError) {
+        return res.status(400).json({ message: basicsError });
+    }
+
     if (Array.isArray(projectCategory)) {
         projectCategory = projectCategory.join(",");
     }
@@ -366,6 +377,8 @@ async function updateViewProjectDetails(req, res)
     request.input("newProjectOutputUnits", newProjectOutputUnits);
     request.input("projectOutcome", projectOutcome);
     request.input("newProjectOutcomeUnits", newProjectOutcomeUnits);
+    request.input("nameOfPromoter", nameOfPromoter);
+    request.input("nameOfConcessionaire", nameOfConcessionaire);
     request.input("capacityAddition", capacityAddition);
     request.input("sourceOfFunding", sourceOfFunding);
     request.input("gbsComponents", gbsComponents);
@@ -477,7 +490,8 @@ async function updateViewProjectDetails(req, res)
                 primary_ia_id = @primaryImplementingAgency, secondary_ia_id = @secondaryImplementingAgencyId, 
                 project_category_id= @projectCategory, scheme_id = @scheme, initiative_id = @initiative, project_intiated_date = @projectInitiatedDate,
                 target_completion_date = @targetCompletionDate, project_output_id = @projectOutputId,
-                project_outcome_id = @projectOutcomeId, capacity_addition = @capacityAddition, source_of_funding_id = @sourceOfFunding,
+                project_outcome_id = @projectOutcomeId, promoter_name = @nameOfPromoter, contractor_name = @nameOfConcessionaire,
+                capacity_addition = @capacityAddition, source_of_funding_id = @sourceOfFunding,
                 is_sagarmala_funded = @sagarmalaFunding, gbs_components = @gbsComponents, iebr_components = @iebrComponents, 
                 ppp_components= @pppComponents, loans_components = @loansComponents, multilateral_components = @multiFundComponents,
                 state_gov_fund_components = @stateGovFundComponents, pmmsy_components = @pmmsyComponents, 
@@ -503,6 +517,7 @@ async function updateViewProjectDetails(req, res)
                 sub_secondary_ia_id = @secondaryImplementingAgencyId, sub_project_category_id= @projectCategory, sub_scheme_id = @scheme, 
                 sub_initiative_id = @initiative, sub_project_intiated_date = @projectInitiatedDate, sub_target_completion_date = @targetCompletionDate, 
                 sub_project_output_id = @projectOutputId, sub_project_outcome_id = @projectOutcomeId, sub_capacity_addition = @capacityAddition,
+                sub_promoter_name = @nameOfPromoter, sub_contractor_name = @nameOfConcessionaire,
                 sub_source_of_funding_id = @sourceOfFunding, sub_is_sagarmala_funded = @sagarmalaFunding, sub_gbs_components = @gbsComponents, 
                 sub_iebr_components = @iebrComponents, sub_ppp_components= @pppComponents, sub_loans_components = @loansComponents,
                 sub_multilateral_components = @multiFundComponents, sub_state_gov_fund_components = @stateGovFundComponents, sub_pmmsy_components = @pmmsyComponents, 
@@ -577,7 +592,8 @@ const storage = multer.diskStorage({
         callback(null, uploadDestination);
     },
     filename: (req, file, callback) => {
-        callback(null, file.originalname);
+        // Keep the temp file inside the upload folder (QC PRJ-BE-01)
+        callback(null, path.basename(file.originalname).replace(/[\\/]/g, ''));
     },
 });
 
@@ -603,6 +619,10 @@ async function addProjectDocumentUploader(req, res) {
         }
         if (escapesFolder(folderName)) {
             return res.status(400).json({ error: 'Invalid folder name' });
+        }
+        const scanError = await scanProjectUploads(req.files);
+        if (scanError) {
+            return res.status(scanError.status).json({ error: scanError.error });
         }
 
         const subfolder = isMainProject ? 'mainProject' : 'subProject';
@@ -788,6 +808,10 @@ async function editProjectDocumentUploader(req, res) {
         }
         if (escapesFolder(folderName)) {
             return res.status(400).json({ error: 'Invalid folder name' });
+        }
+        const scanError = await scanProjectUploads(req.files);
+        if (scanError) {
+            return res.status(scanError.status).json({ error: scanError.error });
         }
 
         const subfolder = isMainProject ? 'mainProject' : 'subProject';

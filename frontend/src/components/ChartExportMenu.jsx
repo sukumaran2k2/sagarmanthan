@@ -25,8 +25,10 @@ export default function ChartExportMenu({ chartRoot, fileName = 'chart', color =
   }, []);
 
   const getExporting = () => {
-    if (!chartRoot) return null;
-    if (!exportingRef.current) {
+    if (!chartRoot || chartRoot.isDisposed()) return null;
+    // A chart that is redrawn (e.g. on an Initiatives / Cost switch) gets a new root, and the
+    // exporter made for the old one would export nothing, so make a new one for the new root
+    if (!exportingRef.current || exportingRef.current.root !== chartRoot) {
       exportingRef.current = am5exporting.Exporting.new(chartRoot, {
         pngOptions: { quality: 1 },
         jpgOptions: { quality: 0.92 },

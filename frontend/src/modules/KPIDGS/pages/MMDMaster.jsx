@@ -32,7 +32,6 @@ export default function MMDMaster({ triggerNotification }) {
     fetchMmdList()
       .then((res) => setRows(Array.isArray(res.data) ? res.data : []))
       .catch((err) => {
-        console.error('Error loading MMD list:', err);
         notify(COMMON_TOASTS.loadFailed('MMD list'));
         setRows([]);
       })
@@ -87,7 +86,6 @@ export default function MMDMaster({ triggerNotification }) {
       setReloadKey((k) => k + 1);
       closeForm();
     } catch (err) {
-      console.error('Error saving MMD:', err);
       notify(DGS_TOASTS.saveFailed(!!editRow, getErrorMessage(err)));
     } finally {
       setSaving(false);
@@ -102,7 +100,6 @@ export default function MMDMaster({ triggerNotification }) {
       await updateMmdStatus(row.mmd_id, next);
       notify(DGS_TOASTS.statusChanged(row.mmd_name, next));
     } catch (err) {
-      console.error('Error updating MMD status:', err);
       setRows((prev) => prev.map((r) => (r.mmd_id === row.mmd_id ? { ...r, status: row.status } : r)));
       notify(DGS_TOASTS.statusFailed(getErrorMessage(err)));
     }

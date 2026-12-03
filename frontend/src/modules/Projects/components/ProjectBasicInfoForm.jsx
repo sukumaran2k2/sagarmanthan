@@ -62,6 +62,8 @@ const EMPTY_FORM = {
   projectOutcome: '',
   newProjectOutcome: '',
   newProjectOutcomeUnits: '',
+  nameOfPromoter: '',
+  nameOfConcessionaire: '',
   capacityAddition: '',
   sourceOfFunding: '',
   sagarmalaFunding: '',
@@ -197,8 +199,12 @@ function getInitialForm(initialData) {
     subProjectID: String(subProjectID || '').replace(/-/g, ''),
     projectName: initialData.projectName || raw.project_name || '',
     projectBrief: initialData.projectBrief || raw.project_brief || '',
+    // The project's own estimated cost first, as in the old portal. `initialData.cost` is the
+    // list's present cost (award / closure cost by stage), so it is only a last fallback.
     estimatedProjectCost:
-      initialData.estimatedProjectCost || initialData.cost || raw.estimated_cost || raw.sanctioned_cost || '',
+      raw.estimated_cost != null && String(raw.estimated_cost).trim() !== ''
+        ? raw.estimated_cost
+        : initialData.estimatedProjectCost || initialData.cost || raw.sanctioned_cost || '',
     projectType: initialData.projectType || raw.project_type || '',
     implementationMode:
       initialData.implementationMode ||
@@ -236,6 +242,8 @@ function getInitialForm(initialData) {
     // projectOutcome: firstNumericId(raw.project_outcome_id, initialData.projectOutcome),
     projectOutcome: String(raw.project_outcome_id ?? ""),
     newProjectOutcomeUnits: initialData.newProjectOutcomeUnits || raw.project_outcome_units || '',
+    nameOfPromoter: initialData.nameOfPromoter || raw.promoter_name || '',
+    nameOfConcessionaire: initialData.nameOfConcessionaire || raw.contractor_name || '',
     capacityAddition: initialData.capacityAddition || raw.capacity_addition || '',
     sourceOfFunding,
     sagarmalaFunding: deriveSagarmalaFunding(sourceOfFunding) || (raw.is_sagarmala_funded ? '1' : ''),
@@ -2001,6 +2009,30 @@ export default function ProjectBasicInfoForm({
                 </>
               ) : null}
 
+              <div>
+                <Label>Name of Promoter</Label>
+                <input
+                  type="text"
+                  value={formData.nameOfPromoter}
+                  onChange={(e) => handleInputChange('nameOfPromoter', e.target.value)}
+                  disabled={!canInteract}
+                  placeholder="Enter name of promoter"
+                  className={getInputClass('nameOfPromoter')}
+                />
+              </div>
+
+              <div>
+                <Label>Name of Concessionaire/Contractor</Label>
+                <input
+                  type="text"
+                  value={formData.nameOfConcessionaire}
+                  onChange={(e) => handleInputChange('nameOfConcessionaire', e.target.value)}
+                  disabled={!canInteract}
+                  placeholder="Enter name of concessionaire/contractor"
+                  className={getInputClass('nameOfConcessionaire')}
+                />
+              </div>
+              
               <div>
                 <Label>Capacity Addition (In MTPA)</Label>
                 <input

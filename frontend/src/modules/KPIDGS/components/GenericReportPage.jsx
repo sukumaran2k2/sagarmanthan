@@ -99,7 +99,6 @@ export default function GenericReportPage({
       })
       .catch((err) => {
         if (cancelled) return;
-        console.error(`Error loading report ${code}:`, err);
         notify(COMMON_TOASTS.loadFailed(title));
         setRows([]);
       })
@@ -258,7 +257,6 @@ export default function GenericReportPage({
       const file = saveGridFile(type, grid, { title: exportTitle, fileName });
       notify(COMMON_TOASTS.excelExported(file, 'The list'));
     } catch (err) {
-      console.error(`Error exporting ${code}:`, err);
       notify(COMMON_TOASTS.exportFailed());
     }
   };

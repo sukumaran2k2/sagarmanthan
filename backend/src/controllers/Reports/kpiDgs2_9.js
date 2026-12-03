@@ -1,4 +1,5 @@
 import { pool } from "../../db.js";
+import { resolveUserId } from "../KPI/kpiEntryCommon.js";
 
 async function getKpi2_9_1_report(req, res) {
     const conn = await pool;
@@ -213,7 +214,8 @@ async function getKpi2_9_1_capacity_utilisation(req, res) {
 
 async function addKpi2_9_1_capacity_utilisation(req, res) {
     const conn = await pool;
-    const { year, month, rowData, userId } = req.body;
+    const { year, month, rowData } = req.body;
+    const userId = resolveUserId(req); // the signed-in user, from the JWT
 
     if (!year || !month || !rowData || !Array.isArray(rowData)) {
         return res.status(400).json({ error: "Invalid input data" });
@@ -351,7 +353,8 @@ async function getCapacityUtilisationDetails(req, res) {
 
 
 async function updateCapacityUtilisation(req, res) {
-    const { year, month, rowData, userId } = req.body;
+    const { year, month, rowData } = req.body;
+    const userId = resolveUserId(req); // the signed-in user, from the JWT
 
     if (!year || !month || !rowData || !Array.isArray(rowData)) {
         return res.status(400).json({ error: "Invalid input data" });
@@ -484,7 +487,8 @@ async function getKpi2_9_4_placement_record(req, res) {
 
 async function addKpi2_9_4_placement_record(req, res) {
     const conn = await pool;
-    const { year, month, rowData, userId } = req.body;
+    const { year, month, rowData } = req.body;
+    const userId = resolveUserId(req); // the signed-in user, from the JWT
 
     if (!year || !month || !rowData || !Array.isArray(rowData)) {
         return res.status(400).json({ error: "Invalid input data" });
@@ -632,7 +636,8 @@ async function getPlacementRecordDetails(req, res) {
 
 async function editKpi2_9_4_placement_record(req, res) {
     const conn = await pool;
-    const { year, month, rowData, userId } = req.body;
+    const { year, month, rowData } = req.body;
+    const userId = resolveUserId(req); // the signed-in user, from the JWT
 
     if (!year || !month || !rowData || !Array.isArray(rowData)) {
         return res.status(400).json({ error: "Invalid input data" });

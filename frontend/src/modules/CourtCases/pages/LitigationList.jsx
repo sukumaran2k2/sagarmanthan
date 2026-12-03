@@ -1,7 +1,11 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { AgGridReact } from "ag-grid-react";
+import "ag-grid-community/styles/ag-grid.css";
+import "ag-grid-community/styles/ag-theme-quartz.css";
 import {
-  Pencil, Trash2, Search, Filter, ChevronDown, Copy, Check, ChevronLeft, ChevronRight, FileSpreadsheet, FileText, Loader2,
+  Search, Filter, ChevronDown, Copy, Check, FileSpreadsheet, FileText, Loader2,
+  Pencil, Trash2, ChevronLeft, ChevronRight,
 } from "lucide-react";
 import * as XLSX from "xlsx";
 import { useNotifier, toastSuccess, toastError } from "../../../utils/notify";
@@ -9,9 +13,7 @@ import ConfirmModal from "../../../components/ConfirmModal";
 import { exportExcel, exportPdf } from "./exportHelpers";
 import { fetchAllLitigationData } from "../api";
 import { useLitigationListStore as useStore } from "../store/caseListStore";
-import {getSessionOrganisationId,
-  getCurrentUserId,
-  getSessionClaims, } from "../../../utils/authSession";
+import { useCourtCasePermissions } from "../hooks/useCourtCasePermissions";
 
 const BASE_PATH = "/legal/court-cases";
 const ROW_OPTIONS = [10, 25, 50, 100];
@@ -27,7 +29,7 @@ const COLUMNS = [
   { key: "caseType", label: "Case Type", hiddenByDefault: true },
   { key: "created_date", label: "Created Date", date: true, hiddenByDefault: true },
   { key: "updated_date", label: "Updated Date", date: true },
-  { key: "stage", label: "Case Status", badge: true },
+  { key: "stage", label: "Case Status", badge: true, value: (r) => r.stage || "No status" },
 ];
 
 // the store hides "updated_date" by default; show it the first time this page opens in a session
@@ -54,6 +56,117 @@ function pageList(page, total) {
   return out;
 }
 
+const DEFAULT_COL = {
+  sortable: true, filter: true, resizable: true, wrapText: true,
+  wrapHeaderText: true, autoHeaderHeight: true,
+  flex: 1, minWidth: 130, cellStyle: { textAlign: "center" },
+};
+
+// natural order: CO05C2 comes before CO05C10
+const compare = (a, b) => String(a ?? "").localeCompare(String(b ?? ""), undefined, { numeric: true });
+
+const cellText = (row, col) => {
+  if (col.value) return col.value(row);
+  const v = row[col.key];
+  return col.date ? String(v ?? "").slice(0, 10) : v ?? "";
+};
+
+// blue and white look for the grid on this page only
+
+const GRID_CSS = `
+.case-grid {
+  --ag-border-color: #e2e8f0;
+  --ag-row-border-color: #edf1f7;
+  --ag-row-border-style: solid;
+  --ag-row-border-width: 1px;
+  --ag-odd-row-background-color: #ffffff;
+  --ag-row-hover-color: #f8fafc;
+}
+
+.case-grid .ag-root-wrapper {
+  border: 0 !important;
+  border-radius: 0;
+  font-family: inherit !important;
+}
+
+.case-grid .ag-header,
+.case-grid .ag-header-row,
+.case-grid .ag-header-cell {
+  background: #28408f !important;
+  color: #ffffff !important;
+}
+
+.case-grid .ag-header-cell-text {
+  font-family: inherit;
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .025em;
+}
+
+.case-grid .ag-header .ag-icon {
+  color: #ffffff !important;
+}
+
+.case-grid .ag-header-cell-label {
+  justify-content: center;
+}
+
+.case-grid .ag-row {
+  font-family: inherit;
+  font-size: 12.5px;
+  color: #1e293b;
+  border-bottom: 1px solid #edf1f7 !important;
+  border-top: 0 !important;
+}
+
+.case-grid .ag-cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-weight: 500;
+  line-height: 1.35;
+  border-bottom: 0 !important;
+}
+
+.case-grid .ag-cell.col-sno {
+  font-weight: 700;
+  color: #64748b;
+}
+
+.case-grid .ag-cell.col-org {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.case-page,
+.case-grid {
+  --case-font: var(--module-report-font-family, var(--font-sans, "Google Sans", system-ui, -apple-system, sans-serif));
+  --ag-font-family: var(--case-font);
+}
+
+.case-page,
+.case-page button,
+.case-page input,
+.case-page select,
+.case-grid,
+.case-grid .ag-root-wrapper,
+.case-grid .ag-row,
+.case-grid .ag-cell,
+.case-grid .ag-cell-value,
+.case-grid .ag-header-cell,
+.case-grid .ag-header-cell-text {
+  font-family: var(--case-font) !important;
+}
+
+/* same weight and spacing as the report list */
+.case-grid .ag-cell { font-weight: 600; }
+.case-grid .ag-header-cell-text { letter-spacing: .05em; }
+`;
+
+
 const menuBtn =
   "flex h-9 items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50";
 
@@ -70,17 +183,13 @@ export default function LitigationList({ triggerNotification }) {
     }
     alert(`${title}: ${message}`);
   };
-  const claims = getSessionClaims();
-
-  const userID = getCurrentUserId();
-
-  const roleID = Number(claims?.roleId ?? claims?.role_id);
-
-  const organisationID = getSessionOrganisationId();
+  const { canView, canEdit, canRemove, userId: userID, roleId, orgId, isOrgUser } = useCourtCasePermissions();
+  const roleID = Number(roleId);
+  const organisationID = Number(orgId ?? 0); // ministry logins may have no organisation: send 0
+  const identityMissing = !(roleID > 0) || (isOrgUser && !(organisationID > 0));
 
   const showOrg = ![6, 7].includes(roleID);
   const showOrgFilter = [1, 2, 3, 4, 5].includes(roleID);
-  const canDelete = roleID !== 8;
 
   const rows = useStore((s) => s.rows);
   const loading = useStore((s) => s.loading);
@@ -103,16 +212,14 @@ export default function LitigationList({ triggerNotification }) {
   const barRef = useRef(null);
 
   useEffect(() => {
-    if (!Number.isFinite(roleID) || !Number.isFinite(organisationID)) {
-      console.error("Missing Role ID or Organisation ID", {
-        roleID,
-        organisationID,
-      });
+    if (!canView) return;
+    if (identityMissing) {
+      useStore.setState({ rows: [], loading: false, error: "Your login has no role or organisation. Please sign in again." });
       return;
     }
 
     load(roleID, organisationID);
-  }, [load, roleID, organisationID]);
+  }, [load, canView, identityMissing, roleID, organisationID]);
 
   useEffect(() => {
     if (updatedDateShown) return;
@@ -131,7 +238,10 @@ export default function LitigationList({ triggerNotification }) {
     [rows]
   );
 
-  const visibleCols = COLUMNS.filter((c) => !hidden.includes(c.key) && (showOrg || !c.orgOnly));
+  const visibleCols = useMemo(
+    () => COLUMNS.filter((c) => !hidden.includes(c.key) && (showOrg || !c.orgOnly)),
+    [hidden, showOrg]
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -144,20 +254,16 @@ export default function LitigationList({ triggerNotification }) {
     });
   }, [rows, view, org, status, search]);
 
-  const total = filtered.length;
-  const pages = Math.max(1, Math.ceil(total / pageSize));
-  const safePage = Math.min(page, pages);
-  const start = (safePage - 1) * pageSize;
-  const pageRows = filtered.slice(start, start + pageSize);
-
-  useEffect(() => {
-    if (page > pages) setPage(pages);
-  }, [page, pages, setPage]);
+  const openForm = useCallback(
+    (row) => navigate(`${BASE_PATH}/input-form/litigation?edit=${encodeURIComponent(row.case_id)}`),
+    [navigate]
+  );
 
   const [pendingDelete, setPendingDelete] = useState(null); // the row
   const [deleting, setDeleting] = useState(false);
-  const handleDelete = (row) => setPendingDelete(row);
+  const handleDelete = useCallback((row) => setPendingDelete(row), []);
   const confirmDelete = async () => {
+    if (!canRemove) return;
     setDeleting(true);
     try {
       const ok = await deleteCase(pendingDelete.case_id, userID);
@@ -211,52 +317,45 @@ export default function LitigationList({ triggerNotification }) {
     }
   };
 
-  // exports exactly what is on screen (filters + visible columns)
+  // exports exactly what is on screen (filters, sorting, visible columns)
   const viewTable = () => ({
     headers: ["S.No", ...visibleCols.map((c) => c.label)],
-    rows: filtered.map((r, i) => [
-      i + 1,
-      ...visibleCols.map((c) => (c.badge ? stageText(r) : c.date ? String(r[c.key] ?? "").slice(0, 10) : r[c.key] ?? "")),
-    ]),
+    rows: shownRows().map((r, i) => [i + 1, ...visibleCols.map((c) => cellText(r, c))]),
     fileName: `Litigation Cases ${view}`,
   });
-  const exportView = () => { setMenu(null); exportExcel({ ...viewTable(), sheetName: "Litigation Cases" }); };
+  const exportView = () => {
+    setMenu(null);
+    const table = viewTable();
+    try {
+      exportExcel({ ...table, sheetName: "Litigation Cases" });
+      notify("success", `${table.fileName}.xlsx downloaded.`, "Export Complete");
+    } catch (e) {
+      console.error("Excel export failed", e);
+      notify("error", "Could not export to Excel. Please try again.", "Export Failed");
+    }
+  };
   const exportPdfFile = async () => {
     setMenu(null);
+    const table = viewTable();
     try {
-      await exportPdf({ ...viewTable(), title: `Litigation Cases (${view})` });
+      await exportPdf({ ...table, title: `Litigation Cases (${view})` });
+      notify("success", `${table.fileName}.pdf downloaded.`, "Export Complete");
     } catch (e) {
       console.error("PDF export failed", e);
-      alert("PDF export failed.");
+      notify("error", "Could not export to PDF. Please try again.", "Export Failed");
     }
   };
 
   const copyRows = async () => {
-    const text = [
-      ["S.No", ...visibleCols.map((c) => c.label)].join("\t"),
-      ...filtered.map((r, i) =>
-        [i + 1, ...visibleCols.map((c) => (c.badge ? stageText(r) : c.date ? String(r[c.key] ?? "").slice(0, 10) : r[c.key] ?? ""))].join("\t")
-      ),
-    ].join("\n");
+    const { headers, rows: body } = viewTable();
+    const text = [headers, ...body].map((r) => r.join("\t")).join("\n");
     try {
       await navigator.clipboard.writeText(text);
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     } catch {
-      alert("Copy failed.");
+      notify("error", "Could not copy to clipboard.", "Copy Failed");
     }
-  };
-
-  const cell = (r, c) => {
-    const v = r[c.key];
-    if (c.date) return v ? String(v).slice(0, 10) : "--";
-    if (c.badge)
-      return (
-        <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold text-white ${r.stage_id >= 1 ? "bg-blue-600" : "bg-sky-500"}`}>
-          {stageText(r)}
-        </span>
-      );
-    return v || "--";
   };
 
   const toggleBtn = (mode, label) => (
@@ -267,11 +366,103 @@ export default function LitigationList({ triggerNotification }) {
     </button>
   );
 
+  /* ---- AG Grid ---- */
+  const gridApi = useRef(null);
+  const restored = useRef(false); // don't overwrite the saved page before it is restored
+  const [pg, setPg] = useState({ page: 0, pages: 1, total: 0, from: 0, to: 0 });
+  const showGrid = !loading && !error;
+  const total = showGrid ? pg.total : 0; // rows left after all filters
+
+  useEffect(() => {
+    if (showGrid) return;
+    gridApi.current = null;
+    restored.current = false;
+  }, [showGrid]);
+
+  // search / filters reset the saved page to 1: move the grid there too
+  useEffect(() => {
+    const api = gridApi.current;
+    if (restored.current && api && api.paginationGetCurrentPage() !== page - 1) api.paginationGoToPage(page - 1);
+  }, [page]);
+
+  const syncPaging = (api) => {
+    const size = api.paginationGetPageSize();
+    const current = api.paginationGetCurrentPage();
+    const count = api.paginationGetRowCount();
+    setPg({
+      page: current,
+      pages: Math.max(1, api.paginationGetTotalPages()),
+      total: count,
+      from: count ? current * size + 1 : 0,
+      to: Math.min(count, (current + 1) * size),
+    });
+  };
+
+  const goPage = (n) => gridApi.current?.paginationGoToPage(n);
+
+  // rows as they are on screen: after the column filters and sorting (all pages)
+  const shownRows = () => {
+    const list = [];
+    gridApi.current?.forEachNodeAfterFilterAndSort((node) => list.push(node.data));
+    return list;
+  };
+
+  const columnDefs = useMemo(() => {
+    const defs = [
+      {
+        headerName: "S.No", colId: "__sno",
+        width: 70, minWidth: 70, maxWidth: 90, flex: 0,
+        pinned: "left", sortable: false, filter: false, cellClass: "col-sno",
+        valueGetter: (p) => (p.node?.rowIndex == null ? "" : p.node.rowIndex + 1),
+      },
+      ...visibleCols.map((c) => ({
+        colId: c.key,
+        headerName: c.label,
+        valueGetter: (p) => cellText(p.data, c) || "--",
+        comparator: compare,
+        ...(c.key === "organisation_name" && { minWidth: 230, cellClass: "col-org" }),
+        ...(c.badge && { cellRenderer: (p) => <span className="rounded-full bg-blue-600 px-3 py-0.5 text-[11px] font-bold leading-5 text-white">{p.value}</span> }),
+      })),
+    ];
+    if (canEdit || canRemove) {
+      defs.push({
+        headerName: "Action", colId: "__action",
+        width: 110, minWidth: 110, flex: 0, sortable: false, filter: false,
+        cellRenderer: (p) => (
+          <div className="flex items-center justify-center gap-2">
+            {canEdit && (
+              <button type="button" title="Edit" onClick={() => openForm(p.data)}
+                className="flex h-7 w-7 items-center justify-center rounded-md bg-amber-500 text-white hover:bg-amber-600">
+                <Pencil size={14} />
+              </button>
+            )}
+            {canRemove && (
+              <button type="button" title="Delete" onClick={() => handleDelete(p.data)}
+                className="flex h-7 w-7 items-center justify-center rounded-md bg-red-600 text-white hover:bg-red-700 disabled:opacity-60">
+                <Trash2 size={14} />
+              </button>
+            )}
+          </div>
+        ),
+      });
+    }
+    return defs;
+  }, [visibleCols, canEdit, canRemove, openForm, handleDelete]);
+
   const filterCount = (org ? 1 : 0) + (status ? 1 : 0);
   const clearFilters = () => { setOrg(""); setStatus(""); setPage(1); };
 
+  // keep this below all the hooks
+  if (!canView) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-600">
+        You do not have permission to view Court Cases.
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-4">
+    <div className="case-page space-y-4">
       {/* top row: Active/Disposed toggle (left) + All Litigation Data button (right) */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="inline-flex">
@@ -402,80 +593,80 @@ export default function LitigationList({ triggerNotification }) {
           </div>
         )}
 
-        {/* table */}
+        {/* grid */}
+        <style>{GRID_CSS}</style>
         <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200">
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-[#28408f] text-white">
-                <tr>
-                  <th className="w-16 px-4 py-3 text-center text-[11px] font-bold uppercase tracking-wide">S.No</th>
-                  {visibleCols.map((c) => (
-                    <th key={c.key} className="whitespace-nowrap px-4 py-3 text-center text-[11px] font-bold uppercase tracking-wide">{c.label}</th>
-                  ))}
-                  <th className="w-32 px-4 py-3 text-center text-[11px] font-bold uppercase tracking-wide">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-800">
-                {loading && (
-                  <tr><td colSpan={visibleCols.length + 2} className="py-12 text-center text-slate-400">Loading...</td></tr>
-                )}
-                {!loading && error && (
-                  <tr><td colSpan={visibleCols.length + 2} className="py-12 text-center text-red-600">{error}</td></tr>
-                )}
-                {!loading && !error && pageRows.length === 0 && (
-                  <tr><td colSpan={visibleCols.length + 2} className="py-12 text-center text-slate-400">No cases found.</td></tr>
-                )}
-                {!loading && !error && pageRows.map((r, i) => (
-                  <tr key={r.case_id} className="h-[42px] hover:bg-slate-50">
-                    <td className="px-4 py-1.5 text-center text-[12.5px] font-bold text-slate-500">{start + i + 1}</td>
-                    {visibleCols.map((c) => (
-                      <td key={c.key} className={`px-4 py-1.5 text-center text-[12.5px] ${c.key === "organisation_name" ? "font-bold text-slate-900" : "font-medium"}`}>{cell(r, c)}</td>
-                    ))}
-                    <td className="px-4 py-1.5">
-                      <div className="flex justify-center gap-2">
-                        <button type="button" title="Edit"
-                          onClick={() => navigate(`${BASE_PATH}/input-form/litigation?edit=${encodeURIComponent(r.case_id)}`)}
-                          className="rounded-md bg-amber-500 p-1.5 text-white hover:bg-amber-600"><Pencil size={14} /></button>
-                        {canDelete && (
-                          <button type="button" title="Delete" onClick={() => handleDelete(r)}
-                            className="rounded-md bg-red-600 p-1.5 text-white hover:bg-red-700"><Trash2 size={14} /></button>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* pagination */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-xs font-semibold text-slate-600">
-            <span>
-              Showing <b>{total === 0 ? 0 : start + 1}–{Math.min(start + pageSize, total)}</b> of <b>{total}</b>
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button type="button" disabled={safePage <= 1} onClick={() => setPage(safePage - 1)}
-                className="flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-3 font-semibold disabled:opacity-40">
-                <ChevronLeft size={14} /> Previous
-              </button>
-              {pageList(safePage, pages).map((n, i) =>
-                n === "…" ? (
-                  <span key={`d${i}`} className="px-1 text-slate-400">…</span>
-                ) : (
-                  <button key={n} type="button" onClick={() => setPage(n)}
-                    className={`h-8 w-8 rounded-lg border text-xs font-bold ${
-                      n === safePage ? "border-[#1e2f6b] bg-[#1e2f6b] text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                    }`}>
-                    {n}
-                  </button>
-                )
-              )}
-              <button type="button" disabled={safePage >= pages} onClick={() => setPage(safePage + 1)}
-                className="flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-3 font-semibold disabled:opacity-40">
-                Next <ChevronRight size={14} />
+          {loading && <div className="py-12 text-center text-slate-400"><Loader2 className="mx-auto animate-spin" size={22} /></div>}
+          {!loading && error && (
+            <div className="py-12 text-center text-sm text-red-500">
+              {error}{" "}
+              <button type="button" className="font-bold underline" onClick={() => load(roleID, organisationID)}>
+                Retry
               </button>
             </div>
-          </div>
+          )}
+
+          {showGrid && (
+            <>
+              <div className="ag-theme-quartz case-grid" style={{ width: "100%" }}>
+                <AgGridReact
+                  domLayout="autoHeight"
+                  rowHeight={42}
+                  headerHeight={36}
+                  columnDefs={columnDefs}
+                  defaultColDef={DEFAULT_COL}
+                  rowData={filtered}
+                  getRowId={(p) => String(p.data.case_id)}
+                  overlayNoRowsTemplate="<span>No cases found.</span>"
+                  suppressMovableColumns
+                  pagination
+                  paginationPageSize={pageSize}
+                  paginationPageSizeSelector={false}
+                  suppressPaginationPanel
+                  onGridReady={(p) => { gridApi.current = p.api; syncPaging(p.api); }}
+                  onFirstDataRendered={(p) => {
+                    p.api.paginationGoToPage(page - 1);
+                    restored.current = true;
+                  }}
+                  onPaginationChanged={(p) => {
+                    syncPaging(p.api);
+                    if (restored.current && p.newPage) setPage(p.api.paginationGetCurrentPage() + 1);
+                  }}
+                  onSortChanged={(p) => p.api.refreshCells({ columns: ["__sno"], force: true })}
+                  onFilterChanged={(p) => p.api.refreshCells({ columns: ["__sno"], force: true })}
+                />
+              </div>
+
+              {/* pagination */}
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-3 text-xs font-semibold text-slate-600">
+                <span>
+                  Showing <b>{pg.from}–{pg.to}</b> of <b>{pg.total}</b>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button type="button" disabled={pg.page <= 0} onClick={() => goPage(pg.page - 1)}
+                    className="flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-3 font-semibold disabled:opacity-40">
+                    <ChevronLeft size={14} /> Previous
+                  </button>
+                  {pageList(pg.page + 1, pg.pages).map((n, i) =>
+                    n === "…" ? (
+                      <span key={`d${i}`} className="px-1 text-slate-400">…</span>
+                    ) : (
+                      <button key={n} type="button" onClick={() => goPage(n - 1)}
+                        className={`h-8 w-8 rounded-lg border text-xs font-bold ${
+                          n === pg.page + 1 ? "border-[#1e2f6b] bg-[#1e2f6b] text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                        }`}>
+                        {n}
+                      </button>
+                    )
+                  )}
+                  <button type="button" disabled={pg.page >= pg.pages - 1} onClick={() => goPage(pg.page + 1)}
+                    className="flex h-8 items-center gap-1 rounded-lg border border-slate-200 px-3 font-semibold disabled:opacity-40">
+                    Next <ChevronRight size={14} />
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
         </div>
       </div>
 

@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { getCurrentUserId } from "../../../utils/authSession";
+import { useCourtCasePermissions } from "../hooks/useCourtCasePermissions";
 import { useReportStore } from "../store/reportStore";
 
 export default function CourtCaseReports() {
@@ -8,9 +8,15 @@ export default function CourtCaseReports() {
   const error = useReportStore((s) => s.error);
   const load = useReportStore((s) => s.load);
 
+  const { canView, userId } = useCourtCasePermissions();
+
   useEffect(() => {
-    load(getCurrentUserId());
-  }, [load]);
+    if (canView) load(userId);
+  }, [load, canView, userId]);
+
+  if (!canView) {
+    return <div className="text-center py-12 text-slate-500">You do not have permission to view Court Case reports.</div>;
+  }
 
   if (loading) return <div className="flex justify-center py-16"><div className="animate-spin h-8 w-8 border-4 border-blue-600 border-t-transparent rounded-full" /></div>;
   if (error) return <div className="text-center py-12 text-red-500">{error}</div>;

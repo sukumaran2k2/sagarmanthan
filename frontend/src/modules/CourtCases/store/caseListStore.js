@@ -35,8 +35,9 @@ export function createCaseListStore({ select, hiddenByDefault = [], errorMessage
         const data = res?.data ?? res;
         const all = Array.isArray(data) ? data : data?.data || [];
         set({ rows: select(all) });
-      } catch {
-        set({ error: errorMessage });
+      } catch (err) {
+        const denied = err?.response?.status === 403;
+        set({ rows: [], error: denied ? "You do not have permission to view Court Cases." : errorMessage });
       } finally {
         set({ loading: false });
       }

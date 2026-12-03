@@ -51,6 +51,7 @@ body {
 body {
   font-family: var(--font-sans);
   overflow-x: hidden;
+  top: 0 !important;
 }
 
 #root {
@@ -377,4 +378,31 @@ body {
 .ag-theme-quartz .ag-cell.ag-cell-wrap-text * {
   white-space: normal !important;
   word-break: break-word !important;
+}
+
+/* ── Hide Google Translate default UI ── */
+#google_translate_element {
+  display: none !important;
+}
+
+.goog-te-banner-frame,
+.goog-te-balloon-frame,
+#goog-gt-tt,
+.goog-tooltip,
+.goog-tooltip:hover,
+.goog-te-gadget {
+  display: none !important;
+}
+
+.goog-te-banner-frame.skiptranslate {
+  display: none !important;
+}
+
+.skiptranslate {
+  display: none !important;
+}
+
+.goog-text-highlight {
+  background-color: transparent !important;
+  box-shadow: none !important;
 }

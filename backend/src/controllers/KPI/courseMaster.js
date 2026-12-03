@@ -1,4 +1,5 @@
 import { pool } from "../../db.js";
+import { resolveUserId } from "./kpiEntryCommon.js";
 import sql from "mssql";
 
 async function submitCourseMasterData(req, res) {
@@ -14,10 +15,10 @@ async function submitCourseMasterData(req, res) {
       statusUpdatedDate,
       affiliation,
       universityName,
-      mtiId,          
-      userId,
+      mtiId,
       batches = []       
     } = req.body;
+    const userId = resolveUserId(req); // the signed-in user, from the JWT
   
     const conn = await pool;
     const tx = new sql.Transaction(conn);
@@ -195,8 +196,9 @@ async function getCourseMasterDataById(req, res) {
 async function updateCourseMasterData(req, res) {
     const {
         id, courseCategory, courseDiscipline, courseName, courseId, courseDuration, courseType, approvedIntakeCapacity,
-        status, statusUpdatedDate, affiliation, deemedUniversityName, mtiId, userId, batches = []
+        status, statusUpdatedDate, affiliation, deemedUniversityName, mtiId, batches = []
     } = req.body;
+    const userId = resolveUserId(req); // the signed-in user, from the JWT
 
     const conn = await pool;
     const tx = new sql.Transaction(conn);
