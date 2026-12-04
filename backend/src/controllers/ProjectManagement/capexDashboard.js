@@ -224,7 +224,7 @@ async function getCapexDashboardYoy(req, res) {
     });
     // A year with nothing planned and nothing spent (e.g. next year, set up early) is left out,
     // so the actual line does not drop to zero; the current financial year (April-March, IST)
-    // is marked, since it is only part of a year (QC D-04)
+    // is marked, since it is only part of a year
     const today = new Date(Date.now() + 5.5 * 3600 * 1000);
     const startYear = today.getUTCMonth() >= 3 ? today.getUTCFullYear() : today.getUTCFullYear() - 1;
     const currentFy = `${startYear}-${startYear + 1}`;

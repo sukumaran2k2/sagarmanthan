@@ -7,14 +7,14 @@ function emptyToNull(value) {
   return value === "" || value === undefined ? null : value;
 }
 
-// Positive integer id from the URL or body, or null (QC PI-BE-07)
+// Positive integer id from the URL or body, or null
 function parseId(value) {
   const id = Number(value);
   return Number.isInteger(id) && id > 0 ? id : null;
 }
 
 // created_by / updated_by and the delete log always name the signed-in user, never a value
-// from the request (QC PI-BE-04). null means no usable login: answer 401.
+// from the request. null means no usable login: answer 401.
 function signedInUserId(req) {
   const id = Number(req.user?.userId);
   return Number.isInteger(id) && id > 0 ? id : null;
@@ -25,7 +25,7 @@ function serverError(res, action, err) {
   return res.status(500).json({ error: `Could not ${action}. Please try again.` });
 }
 
-// ---------- request validation (QC PI-BE-06) ----------
+// ---------- request validation ----------
 
 // Text fields and their column sizes in tbl_parliamentary_issue
 const TEXT_LIMITS = [
@@ -478,8 +478,8 @@ async function editParliamentaryIssue(req, res) {
     request.input("parliamentaryIssueID", sql.Int, parliamentaryIssueID);
     bindIssueFields(request, body);
 
-    // Only an issue inside the caller's data scope can be updated (QC PI-BE-01, fixed with
-    // MOPSW-BE-01). An id outside it matches no row and is answered as "not found" below.
+    // Only an issue inside the caller's data scope can be updated. An id outside it
+    // matches no row and is answered as "not found" below.
     const { joinSql, whereSql } = applyDataScope(request, req.user, { strategy: "viaCreatedBy", alias: "tpi" });
     const result = await request.query(`
       UPDATE tpi SET
@@ -581,7 +581,7 @@ async function deleteParliamentaryIssue(req, res) {
   const parliamentaryIssueID = parseId(req.params.parliamentaryIssueID);
   if (!parliamentaryIssueID) return res.status(400).json({ error: "Invalid parliamentary issue." });
 
-  // The log names the signed-in user, never the :userID in the address (QC PI-BE-04/05).
+  // The log names the signed-in user, never the :userID in the address.
   // Both values are numbers by now, so no request text can reach the log line.
   const userID = signedInUserId(req);
   if (!userID) return res.status(401).json({ error: "Unauthorized." });
@@ -614,7 +614,7 @@ async function deleteParliamentaryIssue(req, res) {
     }
 
     const dataJSON = JSON.stringify(dataToDelete.recordset[0]);
-    // The DELETE carries the scope itself, not only the SELECT above it (QC PI-BE-08)
+    // The DELETE carries the scope itself, not only the SELECT above it
     const result = await request.query(`
       DELETE tpi
       FROM tbl_parliamentary_issue tpi

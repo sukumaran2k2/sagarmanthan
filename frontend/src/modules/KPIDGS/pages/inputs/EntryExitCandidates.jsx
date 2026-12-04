@@ -9,8 +9,6 @@ import { useNotifier, COMMON_TOASTS, getErrorMessage } from '../../../../utils/n
 import { DGS_TOASTS } from '../../toastMessages';
 import { MONTHS, yearOptions } from '../../data/periodOptions';
 
-const EXITED_TOO_MANY = 'No. of candidates exited cannot be more than no. of candidates entered.';
-
 const SECTION = 'Entry and Exit of Candidates';
 const SLUG = 'entry-exit-of-candidates';
 
@@ -132,8 +130,8 @@ export default function EntryExitCandidates({ triggerNotification }) {
     navigate(isEdit && canView ? `/kpi/dgs/data-list/${SLUG}` : '/kpi/dgs/input-forms');
   }, [navigate, isEdit, canView]);
 
-  // Candidates exited (CoC issued) can't be more than candidates entered (assessments done)
-  const exitedTooMany = form.entered !== '' && form.exited !== '' && Number(form.exited) > Number(form.entered);
+  // Candidates exited (CoC issued) may be more than candidates entered in a month: a CoC can be
+  // issued in a later month than the assessment, as in the old portal.
 
   const validate = () => {
     if (!form.year) return COMMON_TOASTS.requiredSelect('Year');
@@ -142,7 +140,6 @@ export default function EntryExitCandidates({ triggerNotification }) {
     if (!form.grade) return COMMON_TOASTS.requiredSelect('Grade');
     if (form.entered === '') return COMMON_TOASTS.requiredInput('No. of Candidates Entered');
     if (form.exited === '') return COMMON_TOASTS.requiredInput('No. of Candidates Exited');
-    if (exitedTooMany) return COMMON_TOASTS.fixValidationErrors(EXITED_TOO_MANY);
     return null;
   };
 
@@ -247,11 +244,9 @@ export default function EntryExitCandidates({ triggerNotification }) {
             value={form.exited}
             onChange={(e) => setField('exited', digitsOnly(e.target.value))}
             disabled={busy}
-            aria-invalid={exitedTooMany}
-            className={`${selectCls}${exitedTooMany ? ' border-red-500!' : ''}`}
+            className={selectCls}
             placeholder={loadingEdit ? 'Loading...' : '0'}
           />
-          {exitedTooMany && <p className="mt-1 text-xs font-semibold text-red-600 dark:text-red-400">{EXITED_TOO_MANY}</p>}
         </div>
       </div>
 
@@ -266,7 +261,7 @@ export default function EntryExitCandidates({ triggerNotification }) {
         <button
           type="button"
           onClick={handleSubmit}
-          disabled={busy || checking || !allowed || exitedTooMany || (!isEdit && duplicate)}
+          disabled={busy || checking || !allowed || (!isEdit && duplicate)}
           className="px-5 py-2 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white text-xs font-bold rounded transition cursor-pointer disabled:cursor-not-allowed"
         >
           {saving ? (isEdit ? 'Updating...' : 'Submitting...') : (isEdit ? 'Update' : 'Submit')}

@@ -1,7 +1,7 @@
 import fs from 'fs';
 import { scanFile } from '../../utils/clamav.js';
 
-// Virus scan of the files multer just stored for a Projects upload (QC PRJ-BE-02).
+// Virus scan of the files multer just stored for a Projects upload.
 // Like the other uploads in the portal it fails closed: if any file is infected, or could
 // not be scanned, all of them are deleted. Returns null when every file is clean, else the
 // { status, error } to reply with.

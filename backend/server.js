@@ -41,40 +41,40 @@ app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true, parameterLimit: 50000 }));
 app.use(cookieParser());
 
-// cron.schedule('0 9 * * *', async () => {
-//   const today = new Date();
-//   const day = today.getDate();
+cron.schedule('0 9 * * *', async () => {
+  const today = new Date();
+  const day = today.getDate();
 
-//   if (day === 1 || day === 5) {
-//     await generalMailAlertForHR();
-//   }
-// });
+  if (day === 1 || day === 5) {
+    await generalMailAlertForHR();
+  }
+});
 
-// cron.schedule('0 9 * * *', async () => {
-//   const day = new Date().getDate();
-//   if (day === 8) {
-//     try {
-//       const [hrPendingOrgs, uploadPendingOrgs] = await Promise.all([
-//         checkLastUpdateOfEntryInHR(),      
-//         checkOrganisationsLastDataUpload()   
-//       ]);
+cron.schedule('0 9 * * *', async () => {
+  const day = new Date().getDate();
+  if (day === 8) {
+    try {
+      const [hrPendingOrgs, uploadPendingOrgs] = await Promise.all([
+        checkLastUpdateOfEntryInHR(),      
+        checkOrganisationsLastDataUpload()   
+      ]);
 
-//       if (hrPendingOrgs.length > 0) {
-//         await pendingMailAlertForHR({
-//           type: "HR_UPDATE_PENDING",
-//           organisationIds: hrPendingOrgs
-//         });
-//       }
+      if (hrPendingOrgs.length > 0) {
+        await pendingMailAlertForHR({
+          type: "HR_UPDATE_PENDING",
+          organisationIds: hrPendingOrgs
+        });
+      }
 
-//       if (uploadPendingOrgs.missingOrganizations.length > 0) {
-//         await PendingMailOrgOrganisations();
-//       }
+      if (uploadPendingOrgs.missingOrganizations.length > 0) {
+        await PendingMailOrgOrganisations();
+      }
 
-//     } catch (error) {
-//       console.error("HR Automation Cron Error:", error);
-//     }
-//   }
-// });
+    } catch (error) {
+      console.error("HR Automation Cron Error:", error);
+    }
+  }
+});
 
 
 cron.schedule('0 1 * * *', async () => {

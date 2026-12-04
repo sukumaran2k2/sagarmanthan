@@ -27,7 +27,7 @@ import {
 } from "./kpiEntryCommon.js";
 
 /**
- * KPI Major Ports — Traffic data entry.
+ * KPI Major Ports - Traffic data entry.
  *
  * Who does what (enforced here, not only in the UI):
  *  - Organisation users (data scope ORGANISATION) enter monthly actuals for their own
@@ -174,7 +174,7 @@ async function getTrafficDashboardOrganisations(req, res) {
 }
 
 // ---------------------------------------------------------------------------
-// Actuals — list
+// Actuals - list
 // ---------------------------------------------------------------------------
 
 /** Binds the shared list filters once and returns a WHERE fragment for a table alias. */
@@ -434,7 +434,7 @@ async function getTrafficActuals(req, res) {
 }
 
 // ---------------------------------------------------------------------------
-// Actuals — single period
+// Actuals - single period
 // ---------------------------------------------------------------------------
 
 async function loadPeriod(conn, organisationId, fiscalYear, month) {

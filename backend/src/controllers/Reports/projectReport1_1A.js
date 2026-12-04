@@ -1,7 +1,6 @@
 
 import { pool } from "../../db.js";
 import moment from 'moment';
-// moment().format();
 
 async function proposalAbstractReportData(req, res) {
     const isSagarmalaFunded = req.params.isSagarmalaFunded;
@@ -16,7 +15,6 @@ async function proposalAbstractReportData(req, res) {
     let currentYear = new Date(currentDate).getFullYear();
     // From 2014 to till date (Ten year data)
     let decadeCurrentDate = new Date().toISOString().split('T')[0];
-    // console.log(decadeCurrentDate, "decadeCurrentDate")
 
     if (currentMonth <= 3 && currentMonth >= 1) {
         firstDateCurrentFy = (currentYear - 1) + "-04-01";
@@ -35,8 +33,6 @@ async function proposalAbstractReportData(req, res) {
 
     // AS ON DATE
     const asOnDate = moment().subtract(1, "month").endOf("month").format('YYYY-MM-DD');
-    // console.log(asOnDate, "asOnDate");
-    console.log(lastDatePreviousFy, firstDateCurrentFy, lastDateCurrentFy)
 
     // ********************************************* Column 4 *********************************************
     let column4 = `  SELECT 
@@ -459,7 +455,6 @@ async function proposalAbstractReportData(req, res) {
         //  COLUMN 7 - with sub project
         const columnOquery = await request.query(columnO);
 
-        // const columnMQuery = await request.query(columnM);
         const response = {
             column4ProjectQuery: column4ProjectQuery.recordset,
             column5ProjectQuery: column5ProjectQuery.recordset,
@@ -503,7 +498,6 @@ async function iwaiProposalAbstractReportData(req, res) {
     
         // From 2014 to till date (Ten year data)
         let decadeCurrentDate = new Date().toISOString().split('T')[0];
-        // console.log(decadeCurrentDate, "decadeCurrentDate")
     
         if(currentMonth <= 3 && currentMonth >= 1)
         {
@@ -1324,7 +1318,6 @@ async function getDetailsProposalCol4(req, res) {
             )
         `
     }
-    console.log(proposalCol4)
 
     if (modOfImp == 'PPP+Captive') {
         proposalCol4 += " AND ( (ISNULL(tbl_sub_project.sub_mode_of_implememtation, tbl_project.mode_of_implememtation)= 'PPP' ) OR (ISNULL(tbl_sub_project.sub_mode_of_implememtation, tbl_project.mode_of_implememtation) = 'Captive') )"
@@ -1352,7 +1345,6 @@ async function getDetailsProposalCol4(req, res) {
 async function iwaigetDetailsProposal(req, res) {
     try {
         const organisation_ID = req.params.organisationID;
-        // const  = req.params.proposalStage;
         const modOfImp = req.params.modOfImp;
         const columnNo = req.params.columnNo;
         let isSagarmalafunded = req.params.isSagarmalaFunded;
@@ -1368,12 +1360,6 @@ async function iwaigetDetailsProposal(req, res) {
 
         const conn = await pool;
         const request = conn.request();
-        // request.input("organisation_ID", organisation_ID);
-        // request.input("proposalStage", proposalStage);
-        // request.input("modOfImp", modOfImp);
-        // request.input("isSagarmalafunded", isSagarmalafunded);
-        // request.input("stageId", stageId);
-        // request.input("organisation_categoryID", 3);
 
 
         // Calculate current financial year dates
@@ -2260,7 +2246,6 @@ async function getDataProposalReportStageWise(req, res) {
 
     // AS ON DATE
     const asOnDate = moment().subtract(1, "month").endOf("month").format('YYYY-MM-DD');
-    // console.log(asOnDate, "asOnDate"); 
 
     // ----------------------------------------------------------------------------------------------------------------------------------
     let proposalStageAtoH = `    SELECT 
@@ -2389,7 +2374,6 @@ async function getGrandTotalProposalStagewise(req, res) {
 
     // AS ON DATE
     const asOnDate = moment().subtract(1, "month").endOf("month").format('YYYY-MM-DD');
-    // console.log(asOnDate, "asOnDate"); 
 
     let organisationCategoryId, organisationId;
     if(orgCategoryFilter != 'nofilter') 
@@ -2538,7 +2522,6 @@ async function getGrandTotalProposalCol4(req, res) {
     request.input("orgCategoryFilter", orgCategoryFilter);
     request.input("orgFilter", orgFilter);
 
-    console.log(orgCategoryFilter, "orgCategoryFilter")
 
     let firstDateCurrentFy, lastDateCurrentFy, lastDatePreviousFy;
     let currentDate = new Date();
@@ -2645,8 +2628,6 @@ async function getGrandTotalProposalCol4(req, res) {
     }
 
 
-    // // WHERE CONDITION STARTS
-    // proposalCol4 += `   WHERE (ISNULL(tbl_sub_project.sub_organisation_id, tbl_project.organisation_id) != 4 )  `
 
 
     // WHERE CONDITION STARTS
@@ -2729,7 +2710,6 @@ async function getGrandTotalProposalCol4(req, res) {
             )
         `
     }
-    console.log(proposalCol4)
 
     if (modOfImp == 'PPP+Captive') {
         proposalCol4 += " AND ( (ISNULL(tbl_sub_project.sub_mode_of_implememtation, tbl_project.mode_of_implememtation)= 'PPP' ) OR (ISNULL(tbl_sub_project.sub_mode_of_implememtation, tbl_project.mode_of_implememtation) = 'Captive') )"

@@ -5,7 +5,7 @@ import { currentFinancialYear } from '../pages/Traffic/trafficConstants';
 import { createListActions, listState } from './listSlice';
 
 /**
- * KPI Major Ports — Financial Parameters store.
+ * KPI Major Ports - Financial Parameters store.
  * Keeps what must survive switching between the Financial Parameters tabs:
  *  - reference data (organisations), loaded once
  *  - filters, search, pagination and column visibility of each list

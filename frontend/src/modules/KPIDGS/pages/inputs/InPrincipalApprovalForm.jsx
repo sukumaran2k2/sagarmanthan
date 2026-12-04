@@ -252,8 +252,7 @@ export default function InPrincipalApprovalForm({ triggerNotification }) {
         const res = await createKpi2_2_1(payload);
         if (res.status === 200 || res.status === 201) {
           notify(DGS_TOASTS.added('In-Principle Approval Application'));
-          setForm(EMPTY);
-          setAppNoTaken(false);
+          navigate('/kpi/dgs/data-list/sbfap-inprincipal-approval');
         } else {
           notify(DGS_TOASTS.saveFailed(false, 'Unexpected response from server'));
         }

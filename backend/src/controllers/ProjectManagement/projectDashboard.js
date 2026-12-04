@@ -36,9 +36,7 @@ async function getProjectDashboard(req,res) {
         request.input("fromSantionedDate", fromSantionedDate);
         request.input("toSantionedDate", toSantionedDate);
 
-                console.log("org", clusterID)
 
-        console.log(fromFoundationTentativeDate, toFoundationTentativeDate, toAwardedDate, toActCompletionDate, "FINAL DATE");           
 
         const combinedQuery = `     
             SELECT
@@ -488,7 +486,6 @@ async function detailedStageWiseProjectData(req, res) {
         const toSantionedDate = req.body.toSantionedDate || null;
 
 
- console.log(fromFoundationDate, typeof(fromFoundationDate), toFoundationDate, fromTentativeDate, toTentativeDate, "FINAL DATE");           
 
         let stageFilter = '';
         switch (stageType.toLowerCase()) {
@@ -532,7 +529,6 @@ async function detailedStageWiseProjectData(req, res) {
         request.input("fromSantionedDate", fromSantionedDate);
         request.input("toSantionedDate", toSantionedDate);
         
-        console.log("stageFilter", stageFilter)
 
       const result = await request.query(`
 
@@ -1090,7 +1086,6 @@ async function detailedStageWiseProjectData(req, res) {
     `);
 // -- WHERE final_stage_id IN (${stageFilter});
         const rowData = result.recordset;
-        // console.log(result.recordset, "result.recordset")
         if (rowData.length === 0) {
             return res.status(404).json({ error: 'No data available' });
         }
@@ -1603,7 +1598,6 @@ async function detailedPysicalProgressOrgWise(req, res) {
         request.input("toActualCompletionDate", toActualCompletionDate);
         request.input("fromSantionedDate", fromSantionedDate);
         request.input("toSantionedDate", toSantionedDate);
-console.log(isTotal, "isTotal")
 
 
         let minProgress = 0, maxProgress = 100;
@@ -2621,7 +2615,6 @@ console.log(isTotal, "isTotal")
 
     
         const rowData = result.recordset;
-        // console.log(result.recordset, "result.recordset")
         if (rowData.length === 0) {
             return res.status(404).json({ error: 'No data available' });
         }
@@ -2833,7 +2826,6 @@ console.log(isTotal, "isTotal")
 
         ];
 
-        // console.log(columnDefs,  "columnDefs, rowData")
 
         res.json({ columnDefs, rowData });
 
@@ -2851,12 +2843,7 @@ console.log(isTotal, "isTotal")
 //         const clusterID = parseInt(req.params.clusterID, 10) || 0;
 //         const organisationID = parseInt(req.params.organisationID, 10) || 0;
 
-//         const conn = await pool;
-//         const request = conn.request();
 
-//         request.input("clusterID", clusterID);
-//         request.input("organisationID", organisationID);
-//         console.log(organisationID, clusterID, "clusterID")
 
 //         const combinedQuery = `     
 //         ;WITH ProjectBase AS
@@ -2892,18 +2879,9 @@ console.log(isTotal, "isTotal")
 
 //                 FROM tbl_project
 
-//                 LEFT JOIN tbl_sub_project 
-//                     ON tbl_project.project_id = tbl_sub_project.project_id
 
-//                 INNER JOIN mmt_organisation 
-//                     ON tbl_project.organisation_id = mmt_organisation.organisation_id
 
-//                 INNER JOIN mmt_hr_cluster 
-//                     ON mmt_organisation.hr_cluster_id = mmt_hr_cluster.hr_cluster_id
 
-//                 WHERE
-//                     (@clusterID = 0 OR mmt_organisation.hr_cluster_id = @clusterID)
-//                     AND (@organisationID = 0 OR mmt_organisation.organisation_id = @organisationID)
 
 //                     AND (
 //                         (tbl_sub_project.sub_project_id IS NOT NULL AND tbl_sub_project.sub_status = 1)
@@ -2912,9 +2890,6 @@ console.log(isTotal, "isTotal")
 //                     )
 //             )
 
-//             SELECT
-//                 -- SAME COUNT LOGIC
-//                 COUNT(DISTINCT final_id) AS Total_Projects_Count,
 
 //                 SUM(estimated_cost) AS Total_Estimated_Cost,
 //                 SUM(sanctioned_cost) AS Total_Sanctioned_Cost,
@@ -2925,12 +2900,7 @@ console.log(isTotal, "isTotal")
 //             FROM ProjectBase;
 //         `;
 
-//         const combinedResult = await request.query(combinedQuery);
 
-//         return res.json({
-//             combinedTotals: combinedResult.recordset[0],
-//             message: "stage wise projects"
-//         });
 
 //     } catch (error) {
 //         console.error("Error stage wise projects:", error);
@@ -3690,9 +3660,7 @@ async function detailedOrgWiseProjectData(req, res)
         
 
     `);
-        // console.log(result, "result")
         const rowData = result.recordset;
-        // console.log(result.recordset, "result.recordset")
         if (rowData.length === 0) {
             return res.status(404).json({ error: 'No data available' });
         }
@@ -3910,12 +3878,10 @@ async function detailedOrgWiseProjectData(req, res)
 
 async function getOngingProjectDashboard(req, res) 
 {
-    //   const organisationID = req.params.organisationID;
 
     const conn = await pool;
     const request = conn.request();
     
-    // request.input("organisationID", organisationID);
 
  
     try {
@@ -3955,7 +3921,6 @@ async function getOngingProjectDashboard(req, res)
 
             AND mmt_hr_cluster.hr_cluster_id = 1;
     `);
-        // console.log(result, result.recordset , "result")
       
         res.status(200).json(result.recordset[0]);
 
@@ -3969,15 +3934,11 @@ async function getOngingProjectDashboard(req, res)
 
 async function detailedOngoingProDashboard(req, res) 
 {
-    //   const moi = req.params.moi;
-    //   const broadId = req.params.broadId;
 
 
     const conn = await pool;
     const request = conn.request();
     
-    // request.input("moi", moi);
-    // request.input("broadId", broadId);
 
 
     try {
@@ -4596,9 +4557,7 @@ AND mmt_hr_cluster.hr_cluster_id = 1
 
 
     `);
-        // console.log(result, "result")
         const rowData = result.recordset;
-        // console.log(result.recordset, "result.recordset")
         if (rowData.length === 0) {
             return res.status(404).json({ error: 'No data available' });
         }
@@ -4996,7 +4955,6 @@ async function getBroadCategoryListDashboard(req, res)
 
         ];
 
-        // console.log(columnDefs,  "columnDefs, rowData")
 
         res.json({ columnDefs, rowData });
 
@@ -5683,9 +5641,7 @@ AND EXISTS
     AND mpc.broad_category_id = @broadId
 )
     `);
-        // console.log(result, "result")
         const rowData = result.recordset;
-        // console.log(result.recordset, "result.recordset")
         if (rowData.length === 0) {
             return res.status(404).json({ error: 'No data available' });
         }
@@ -6120,9 +6076,7 @@ async function getDelayedStatusPieChart(req, res)
                         ELSE 'Delayed'
                     END
     `);
-        // console.log(result, result.recordset , "result")
       
-        // res.status(200).json(result.recordset[0]);
 
         const data = result.recordset;
 
@@ -6726,7 +6680,6 @@ async function detailedDelayedStatusProjectData(req, res) {
     `);
 // -- WHERE final_stage_id IN (${stageFilter});
         const rowData = result.recordset;
-        console.log(result.recordset, "result.recordset")
         if (rowData.length === 0) {
             return res.status(404).json({ error: 'No data available' });
         }
@@ -6942,67 +6895,23 @@ async function detailedDelayedStatusProjectData(req, res) {
 // async function detailedDelayedStatusProjectData(req, res) {
 //   try {
 
-//      const currentDate = new Date();
-//     const currentYear = currentDate.getFullYear();
 
-//     let firstDateCurrentFy, todayDate;
 
-//     if (currentDate.getMonth() + 1 <= 3) {
-//         firstDateCurrentFy = (currentYear - 1) + "-04-01";
-//     } else {
-//         firstDateCurrentFy = currentYear + "-04-01";
-//     }
 
-//     todayDate = currentDate.toISOString().split('T')[0];
 
-//         const clusterID = parseInt(req.body.clusterID, 10) || 0;
-//         const organisationID = parseInt(req.body.organisationID, 10) || 0;
     
-//         const fromFoundationDate = req.body.fromFoundationDate || null;
-//         const toFoundationDate = req.body.toFoundationDate || null;
-//         const fromTentativeDate = req.body.fromTentativeDate || null;
-//         const toTentativeDate = req.body.toTentativeDate || null;
-
-//         const fromWorkAwardedDate = req.body.fromWorkAwardedDate || null;
-//         const toWorkAwardedDate = req.body.toWorkAwardedDate || null;
-//         const fromActualCompletionDate = req.body.fromActualCompletionDate || null;
-//         const toActualCompletionDate = req.body.toActualCompletionDate || null;
-
-//         const fromSantionedDate = req.body.fromSantionedDate || null;
-//         const toSantionedDate = req.body.toSantionedDate || null;
-// const status = req.body.status || null;
 
 
-//        const conn = await pool;
-//     const request = conn.request();
+
+
     
-//     request.input("firstDateCurrentFy", firstDateCurrentFy);
-//     request.input("todayDate", todayDate);
-//     request.input("clusterID", clusterID);
-//     request.input("organisationID", organisationID);
-//     request.input("stageFilter", stageFilter);
     
-//         request.input("fromFoundationDate", fromFoundationDate);
-//         request.input("toFoundationDate", toFoundationDate);
-//         request.input("fromTentativeDate", fromTentativeDate);
-//         request.input("toTentativeDate", toTentativeDate);
         
-//         request.input("fromWorkAwardedDate", fromWorkAwardedDate);
-//         request.input("toWorkAwardedDate", toWorkAwardedDate);
-//         request.input("fromActualCompletionDate", fromActualCompletionDate);
-//         request.input("toActualCompletionDate", toActualCompletionDate);
-//         request.input("fromSantionedDate", fromSantionedDate);
-//         request.input("toSantionedDate", toSantionedDate);
         
        
 // request.input("status", status);
 //       const result = await request.query(`
 
-//          ;WITH ProjectBase AS
-//         (
-//             SELECT 
-//                 tbl_project.project_id,
-//                 tbl_sub_project.sub_project_id,
 
 //                 COALESCE(
 //                     tbl_sub_project.sub_current_project_stage_id, 
@@ -7016,31 +6925,11 @@ async function detailedDelayedStatusProjectData(req, res) {
 
 //             FROM tbl_project
 
-//             LEFT JOIN tbl_sub_project 
-//                 ON tbl_project.project_id = tbl_sub_project.project_id
-
-//                 LEFT JOIN (
-//                 SELECT DISTINCT project_id, sub_project_id, actual_date
-//                 FROM tbl_project_date
-//                 WHERE sub_stage_id = 9 
-//                 AND actual_date IS NOT NULL
-//             ) pd 
-//             ON pd.project_id = tbl_project.project_id
-//             AND (
-//                     (tbl_sub_project.sub_project_id IS NOT NULL AND pd.sub_project_id = tbl_sub_project.sub_project_id)
-//                 OR (tbl_sub_project.sub_project_id IS NULL AND pd.sub_project_id = '-1')
-//                 )
 
 
-//             INNER JOIN mmt_organisation 
-//                 ON tbl_project.organisation_id = mmt_organisation.organisation_id
 
-//             INNER JOIN mmt_hr_cluster 
-//                 ON mmt_organisation.hr_cluster_id = mmt_hr_cluster.hr_cluster_id
 
-//             WHERE
-//                 (@clusterID = 0 OR mmt_organisation.hr_cluster_id = @clusterID)
-//                 AND (@organisationID = 0 OR mmt_organisation.organisation_id = @organisationID)
+
 
 //                 AND (
 //                     (tbl_sub_project.sub_project_id IS NOT NULL AND tbl_sub_project.sub_status = 1)
@@ -7120,10 +7009,6 @@ async function detailedDelayedStatusProjectData(req, res) {
 
 //         ),
 
-//         FinalData AS
-//         (
-//             SELECT 
-//                 mmt_organisation.organisation_name,
 
 //                 CASE 
 //                     WHEN ProjectBase.sub_project_id IS NOT NULL THEN ProjectBase.sub_project_id
@@ -7252,98 +7137,11 @@ async function detailedDelayedStatusProjectData(req, res) {
 //                         ISNULL(tbl_sub_project.sub_admin_approval_approval_date, tbl_project.admin_approval_approval_date)
 //                     ,106) + ')'
 
-//                     -- 12 → TENDERING
-//                     WHEN ISNULL(tbl_sub_project.sub_current_project_stage_id, tbl_project.current_project_stage_id) = 12
-//                     THEN
-//                     (
-//                         SELECT TOP 1 
-//                             CASE tbl_project_date.sub_stage_id
-//                                 WHEN 3 THEN 'Tech. Sanction obtained'
-//                                 WHEN 4 THEN 'Tender Document approved'
-//                                 WHEN 5 THEN 'Tender Notice Issued'
-//                                 WHEN 6 THEN 'Technical Evaluation completed'
-//                                 WHEN 7 THEN 'Financial Evaluation completed'
-//                                 WHEN 8 THEN 'Sanction of Competent Authority obtained for Award'
-//                                 WHEN 9 THEN 'Work Awarded / LOA Issued'
-//                                 WHEN 10 THEN 'Contract Agreement Signed'
-//                             END
-//                             + ' (' + CONVERT(VARCHAR, tbl_project_date.actual_date, 106) + ')'
-//                         FROM tbl_project_date
-//                         WHERE tbl_project_date.project_id = tbl_project.project_id
-//                         AND ISNULL(tbl_project_date.sub_project_id,-1) = ISNULL(tbl_sub_project.sub_project_id,-1)
-//                         AND tbl_project_date.actual_date IS NOT NULL
-//                         ORDER BY tbl_project_date.actual_date DESC
-//                     )
-//                     -- 13 → IMPLEMENTATION
-//                     WHEN ISNULL(tbl_sub_project.sub_current_project_stage_id, tbl_project.current_project_stage_id) = 13
-//                     THEN
-//                     (
-//                         CASE 
-//                             WHEN phyProgress.physical_progress_value BETWEEN 0 AND 19 
-//                             THEN 
-//                                 'Milestone 0 (' + 
-//                                 CONVERT(VARCHAR,
-//                                     (SELECT MAX(end_date)
-//                                     FROM tbl_project_activity
-//                                     WHERE project_id = tbl_project.project_id
-//                                     AND ISNULL(sub_project_id,-1) = ISNULL(tbl_sub_project.sub_project_id,-1)
-//                                     AND milestone_id = 0
-//                                     ),106) + ')'
 
-//                             WHEN phyProgress.physical_progress_value BETWEEN 20 AND 39 
-//                             THEN 
-//                                 'Milestone 1 (' + 
-//                                 CONVERT(VARCHAR,
-//                                     (SELECT MAX(end_date)
-//                                     FROM tbl_project_activity
-//                                     WHERE project_id = tbl_project.project_id
-//                                     AND ISNULL(sub_project_id,-1) = ISNULL(tbl_sub_project.sub_project_id,-1)
-//                                     AND milestone_id = 1
-//                                     ),106) + ')'
 
-//                             WHEN phyProgress.physical_progress_value BETWEEN 40 AND 59 
-//                             THEN 
-//                                 'Milestone 2 (' + 
-//                                 CONVERT(VARCHAR,
-//                                     (SELECT MAX(end_date)
-//                                     FROM tbl_project_activity
-//                                     WHERE project_id = tbl_project.project_id
-//                                     AND ISNULL(sub_project_id,-1) = ISNULL(tbl_sub_project.sub_project_id,-1)
-//                                     AND milestone_id = 2
-//                                     ),106) + ')'
 
-//                             WHEN phyProgress.physical_progress_value BETWEEN 60 AND 79 
-//                             THEN 
-//                                 'Milestone 3 (' + 
-//                                 CONVERT(VARCHAR,
-//                                     (SELECT MAX(end_date)
-//                                     FROM tbl_project_activity
-//                                     WHERE project_id = tbl_project.project_id
-//                                     AND ISNULL(sub_project_id,-1) = ISNULL(tbl_sub_project.sub_project_id,-1)
-//                                     AND milestone_id = 3
-//                                     ),106) + ')'
 
-//                             WHEN phyProgress.physical_progress_value BETWEEN 80 AND 99 
-//                             THEN 
-//                                 'Milestone 4 (' + 
-//                                 CONVERT(VARCHAR,
-//                                     (SELECT MAX(end_date)
-//                                     FROM tbl_project_activity
-//                                     WHERE project_id = tbl_project.project_id
-//                                     AND ISNULL(sub_project_id,-1) = ISNULL(tbl_sub_project.sub_project_id,-1)
-//                                     AND milestone_id = 4
-//                                     ),106) + ')'
 
-//                             WHEN phyProgress.physical_progress_value = 100 
-//                             THEN 
-//                                 'Milestone 5 (' + 
-//                                 CONVERT(VARCHAR,
-//                                     (SELECT MAX(end_date)
-//                                     FROM tbl_project_activity
-//                                     WHERE project_id = tbl_project.project_id
-//                                     AND ISNULL(sub_project_id,-1) = ISNULL(tbl_sub_project.sub_project_id,-1)
-//                                     AND milestone_id = 5
-//                                     ),106) + ')'
 
 //                             ELSE 'Not Started'
 //                         END
@@ -7373,17 +7171,6 @@ async function detailedDelayedStatusProjectData(req, res) {
                 
 //                 ISNULL(tbl_sub_project.sub_project_category_id, tbl_project.project_category_id) AS project_category,
                 
-//                 ISNULL((
-//                     SELECT STRING_AGG(mpc.project_category_name, ', ')
-//                     FROM STRING_SPLIT(CONVERT(VARCHAR(MAX), tbl_sub_project.sub_project_category_id), ',') AS sps
-//                     JOIN mmt_project_category AS mpc 
-//                         ON TRY_CAST(sps.value AS INT) = mpc.project_category_id
-//                 ), (
-//                     SELECT STRING_AGG(mpc.project_category_name, ', ')
-//                     FROM STRING_SPLIT(CONVERT(VARCHAR(MAX), tbl_project.project_category_id), ',') AS ps
-//                     JOIN mmt_project_category AS mpc 
-//                         ON TRY_CAST(ps.value AS INT) = mpc.project_category_id
-//                 )) AS project_category_names,
 
 
 //                 --   CONVERT(VARCHAR, ISNULL(tbl_sub_project.sub_foundation_laid_date, tbl_project.foundation_laid_date), 106) AS foundation_laid_date,
@@ -7418,91 +7205,16 @@ async function detailedDelayedStatusProjectData(req, res) {
 //                     END,
 //                 106) AS inauguration_date,
 
-//                 -- DUPLICATE CONTROL
-//                 ROW_NUMBER() OVER (
-//                     PARTITION BY 
-//                         CASE 
-//                             WHEN ProjectBase.sub_project_id IS NOT NULL THEN ProjectBase.sub_project_id
-//                             ELSE ProjectBase.project_id
-//                         END
-//                     ORDER BY ProjectBase.project_id
-//                 ) AS row_num
 
 //             FROM ProjectBase
 
-//             INNER JOIN tbl_project     
-//                 ON tbl_project.project_id = ProjectBase.project_id
 
-//             LEFT JOIN tbl_sub_project 
-//                 ON tbl_sub_project.project_id = ProjectBase.project_id
-//                 AND ISNULL(tbl_sub_project.sub_project_id,-1) = ISNULL(ProjectBase.sub_project_id,-1)
 
-//             INNER JOIN mmt_organisation 
-//                 ON mmt_organisation.organisation_id = ISNULL(tbl_sub_project.sub_organisation_id, tbl_project.organisation_id)
 
-//             INNER JOIN mmt_hr_cluster 
-//                 ON mmt_organisation.hr_cluster_id = mmt_hr_cluster.hr_cluster_id
 
-//             LEFT JOIN (
-//             SELECT
-//                 project_id,
-//                 sub_project_id,
-//                 MAX(progress_date) AS progress_date
-//             FROM tbl_project_physical_progress
-//             GROUP BY project_id, sub_project_id
-//         ) AS progress_status_data
-//         ON progress_status_data.project_id = tbl_project.project_id
-//         AND ISNULL(progress_status_data.sub_project_id,-1) = ISNULL(tbl_sub_project.sub_project_id,-1)
 
-//             LEFT JOIN 
-//             (
-//                 SELECT 
-//                     project_id,
-//                     sub_project_id,             
-//                 -- If actual_date exists, take it, otherwise take planned_date
-//                 MAX(ISNULL(actual_date, planned_date)) AS work_awarded_date
-//                 FROM tbl_project_date
-//                 WHERE sub_stage_id = 9
-//                 GROUP BY project_id, sub_project_id
-//             ) workDate
-//                 ON workDate.project_id = tbl_project.project_id
-//                 AND ISNULL(workDate.sub_project_id,-1) = ISNULL(tbl_sub_project.sub_project_id,-1)
-//                 LEFT JOIN 
-//                 (
-//                     SELECT 
-//                         project_id,
-//                         sub_project_id,
-//                         MAX(physical_progress) AS physical_progress_value
-//                     FROM tbl_project_physical_progress
-//                     GROUP BY project_id, sub_project_id
-//                 ) AS phyProgress
-//                     ON phyProgress.project_id = ProjectBase.project_id
-//                     AND ISNULL(phyProgress.sub_project_id,-1) = ISNULL(ProjectBase.sub_project_id,-1)
 
-//             LEFT JOIN 
-//             (
-//                 SELECT 
-//                     project_id,
-//                     sub_project_id,
-//                     SUM(
-//                         ISNULL(gbs_components,0) + ISNULL(iebr_components,0) +
-//                         ISNULL(ppp_components,0) + ISNULL(loans_components,0) +
-//                         ISNULL(multilateral_components,0) + ISNULL(state_gov_fund_components,0) +
-//                         ISNULL(pmmsy_components,0) + ISNULL(sagarmala_components,0) +
-//                         ISNULL(other_source_funding_comp,0)
-//                     ) AS current_fy_expenditure
-//                 FROM tbl_project_expenditure
-//                 WHERE expenditure_date BETWEEN @firstDateCurrentFy AND @todayDate
-//                 GROUP BY project_id, sub_project_id
-//             ) AS currentFY
-//                 ON currentFY.project_id = ProjectBase.project_id
-//                 AND ISNULL(currentFY.sub_project_id,-1) = ISNULL(ProjectBase.sub_project_id,-1)
 
-//                 LEFT JOIN 
-//                 (
-//                     SELECT 
-//                         tbl_project_expenditure.project_id,
-//                         tbl_project_expenditure.sub_project_id,
 
 //                         ROUND(
 //                             (
@@ -7527,33 +7239,11 @@ async function detailedDelayedStatusProjectData(req, res) {
 
 //                     FROM tbl_project_expenditure
 
-//                     LEFT JOIN tbl_project 
-//                         ON tbl_project.project_id = tbl_project_expenditure.project_id
 
-//                     LEFT JOIN tbl_sub_project 
-//                         ON tbl_sub_project.sub_project_id = tbl_project_expenditure.sub_project_id
 
-//                     GROUP BY 
-//                         tbl_project_expenditure.project_id,
-//                         tbl_project_expenditure.sub_project_id,
-//                         tbl_project.award_project_cost,
-//                         tbl_sub_project.sub_award_project_cost
-//                 ) financialProgress
-//                     ON financialProgress.project_id = tbl_project.project_id
-//                     AND ISNULL(financialProgress.sub_project_id,-1) = ISNULL(tbl_sub_project.sub_project_id,-1)
 
                     
-//             LEFT JOIN 
-//             (
-//                 SELECT stage_id, MAX(stage_name) AS stage_name
-//                 FROM tbl_project_stage
-//                 GROUP BY stage_id
-//             ) AS stageName
-//                 ON stageName.stage_id = ProjectBase.final_stage_id
 
-//             WHERE 
-//             (@clusterID = 0 
-//                 OR mmt_organisation.hr_cluster_id = @clusterID)
 
 //             AND (
 //                     @organisationID = 0
@@ -7656,10 +7346,6 @@ async function detailedDelayedStatusProjectData(req, res) {
 //             )
 //         )
 
-//         -- FINAL RESULT (NO DUPLICATES)
-//         SELECT *
-//         FROM FinalData
-//         WHERE row_num = 1;
             
 //     `);
 // // -- WHERE final_stage_id IN (${stageFilter});
@@ -7679,197 +7365,26 @@ async function detailedDelayedStatusProjectData(req, res) {
 //                 ] 
 //             },
 
-//             { 
-//                 headerName: 'Project ID',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "B", field: "project_id", cellClass: 'text-left', headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             {
-//                 headerName: 'Name of',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     {
-//                         headerName: 'Project',
-//                         headerClass: "headercenter",
-//                         children: [
-//                             {
-//                                 headerName: 'C',
-//                                 field: 'project_name',
-//                                 width: 350,
-//                                 headerClass: "headercenter"
-//                             }
-//                         ]
-//                     },
-//                     {
-//                         headerName: 'Sub Project',
-//                         headerClass: "headercenter",
-//                         children: [
-//                             {
-//                                 headerName: 'D',
-//                                 field: 'sub_project_name',
-//                                 width: 350,
-//                                 headerClass: "headercenter"
-//                             }
-//                         ]
-//                     }
-//                 ]
-//             },
 
-//             { 
-//                 headerName: 'Last Updated Date',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "E", field: "last_updated_date", headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Total Estimated Cost (In Cr.)',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "F", field: "estimated_cost", headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Sanctioned Date',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "G", field: "sanctioned_date", headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Target Award / Awarded Date',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "H", field: "work_awarded_date", headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Completion Date / Target Completion Date',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "I", field: "completion_date", headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Expenditure in Current FY (in Cr.)',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "J", field: "current_fy_expenditure", headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Capacity Addition (in MTPA)',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "K", field: "capacity_addition", headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//            {
-//                 headerName: 'Physical Progress %',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { 
-//                         headerName: "L", 
-//                         field: "physical_progress_value",
-//                         headerClass: "headercenter",
-//                         valueFormatter: params => {
-//                             return (params.value && params.value != 0) ? params.value : '';
-//                         }
-//                     }
-//                 ] 
-//             },
-//             { 
-//                 headerName: 'Financial Progress %',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { 
-//                         headerName: "M", 
-//                         field: "financial_progress",
-//                         headerClass: "headercenter",
-//                         valueFormatter: params => {
-//                             return (params.value && params.value != 0) ? params.value : '';
-//                         }
-//                     }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Current Stage',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "N", field: "current_stage_name", headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Current Sub-stage (with date)',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "O", field: "current_sub_stage", headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Delayed Status',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "P", field: "project_status", headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Mode of Implementation',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "Q", field: "mode_of_implememtation", width: 250, headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Project Type',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "R", field: "project_type", headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Project Category',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "S", field: "project_category_names", headerClass: "headercenter" }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Foundation laying / Tentative Foundation laying date',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "T", field: "foundation_laid_date", headerClass: "headercenter",  width: 300, }
-//                 ] 
-//             },
 
-//             { 
-//                 headerName: 'Inauguration date / Tentative Inauguration date',
-//                 headerClass: "headercenter",
-//                 children: [
-//                     { headerName: "U", field: "inauguration_date", headerClass: "headercenter",  width: 250, }
-//                 ] 
-//             }
 
 //         ];
 
-//         res.json({ columnDefs, rowData });
 
 //     } catch (err) {
 //         console.log(err);
@@ -7996,59 +7511,17 @@ getBroadCategoryListDashboard, detailedBroadCategoryDashboard, getDelayedStatusP
 // FROM tbl_project p
 
 
-// LEFT JOIN tbl_sub_project sp
-//     ON p.project_id = sp.project_id
 
 
-// -- ORGANISATION + CLUSTER JOIN (FIXED)
-// INNER JOIN mmt_organisation o
-//     ON p.organisation_id = o.organisation_id
-
-// INNER JOIN mmt_hr_cluster c
-//     ON o.hr_cluster_id = c.hr_cluster_id
 
 
-// -- WORK AWARDED DATE
-// LEFT JOIN (
-//     SELECT DISTINCT
-//         project_id,
-//         sub_project_id,
-//         actual_date
-//     FROM tbl_project_date
-//     WHERE sub_stage_id = 9
-//       AND actual_date IS NOT NULL
-// ) pd
-//     ON pd.project_id = p.project_id
-//     AND (
-//         (sp.sub_project_id IS NOT NULL AND pd.sub_project_id = sp.sub_project_id)
-//         OR
-//         (sp.sub_project_id IS NULL AND pd.sub_project_id = '-1')
-//     )
 
 
-// -- MAX PROGRESS DATE
-// LEFT JOIN (
-//     SELECT
-//         project_id,
-//         sub_project_id,
-//         MAX(progress_date) AS progress_date
-//     FROM tbl_project_physical_progress
-//     GROUP BY project_id, sub_project_id
-// ) pp
-//     ON pp.project_id = p.project_id
-//     AND (
-//         (sp.sub_project_id IS NOT NULL AND pp.sub_project_id = sp.sub_project_id)
-//         OR
-//         (sp.sub_project_id IS NULL AND pp.sub_project_id = '-1')
-//     )
+
 
 
 // WHERE
 
-//     COALESCE(
-//         sp.sub_current_project_stage_id,
-//         p.current_project_stage_id
-//     ) = 13
 
 //     AND (
 //         (sp.sub_project_id IS NOT NULL AND sp.sub_status = 1)

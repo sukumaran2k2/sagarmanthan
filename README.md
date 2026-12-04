@@ -139,7 +139,6 @@ DB_NAME=sagarmanthan_revamp
 JWT_SECRET=any-long-random-text
 MIKR_SECRET=another-long-random-text
 MIKR_REFRESH_SECRET=another-long-random-text
-CHAINLIT_AUTH_SECRET=another-long-random-text
 
 # Plain http://localhost – the login cookie must not require HTTPS
 COOKIE_SECURE=false
@@ -245,7 +244,6 @@ FRONTEND_URL=http://localhost:5173   # allowed by CORS; this is also the default
 JWT_SECRET=any-long-random-text
 MIKR_SECRET=another-long-random-text
 MIKR_REFRESH_SECRET=another-long-random-text
-CHAINLIT_AUTH_SECRET=another-long-random-text
 
 COOKIE_SECURE=false
 RECAPTCHA_SECRET_KEY=...             # see "reCAPTCHA keys for local use"
@@ -361,7 +359,6 @@ The backend recognises this test secret and lets login through. **Never use thes
 | `JWT_SECRET` | Signs the login (access) token. Any long random text. |
 | `MIKR_SECRET` | Signs tokens for the Knowledge Repository (MIKR) link; the backend also checks it when reading tokens, so it must be set. |
 | `MIKR_REFRESH_SECRET` | Signs the refresh-token cookie that keeps you logged in. |
-| `CHAINLIT_AUTH_SECRET` | Signs the token for the chatbot. |
 | `RSA_PRIVATE_KEY` | Decrypts the password the browser sends. Must match `VITE_RSA_PUBLIC_KEY`. |
 | `RECAPTCHA_SECRET_KEY` | reCAPTCHA secret key. |
 

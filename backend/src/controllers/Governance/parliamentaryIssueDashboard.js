@@ -41,7 +41,7 @@ async function getParliamentaryIssueDashboard(req, res) {
   const conn = await pool;
   try {
     // Issues carry no organisation_id, so the scope follows the creating user's organisation -
-    // the same rule the Data List uses (QC PI-BE-02). Ministry / master scope sees everything;
+    // the same rule the Data List uses. Ministry / master scope sees everything;
     // a user with no scope sees nothing.
     const request = conn.request();
     const inScope = dataScopePredicate(request, req.user, {

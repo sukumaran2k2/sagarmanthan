@@ -134,5 +134,5 @@ export const COMMON_TOASTS = {
   noDocument: () =>
     toastWarning('No Document Attached', 'This record does not have a document attached yet.'),
   downloadStarted: (fileName) =>
-    toastInfo('Download Started', `${fileName || 'The document'} is downloading.`),
+    toastSuccess('Download Started', `${fileName || 'The document'} is downloading.`),
 };

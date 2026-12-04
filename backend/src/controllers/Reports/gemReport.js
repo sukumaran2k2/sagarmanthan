@@ -208,9 +208,6 @@ async function gemTotalMonthlyReport(req, res) {
     const request = conn.request();
 
 
-    console.log('goodsgemID', goodsGemID);
-    console.log('gemGoodsFinYear', gemGoodsFinYear);
-    console.log('orgId', orgId);
 
 
     request.input("goodsGemID", goodsGemID);

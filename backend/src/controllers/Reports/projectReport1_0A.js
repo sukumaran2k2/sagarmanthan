@@ -18,7 +18,6 @@ async function projectHistoryAbstractData (req, res)
 
     // From 2014 to till date (Ten year data)
     let decadeCurrentDate = new Date().toISOString().split('T')[0];
-    // console.log(decadeCurrentDate, "decadeCurrentDate")
 
     if(currentMonth <= 3 && currentMonth >= 1)
     {
@@ -36,7 +35,6 @@ async function projectHistoryAbstractData (req, res)
         // GET 31.03.2025
         lastDatePreviousFy = (currentYear)+"-03-31" ;
   
-        // console.log(firstDateCurrentFy, "firstDateCurrentFy", lastDateCurrentFy, "lastDateCurrentFy", lastDatePreviousFy, "lastDatePreviousFy") 
     }
 
     // ********************************************* Column 4 *********************************************
@@ -64,10 +62,6 @@ async function projectHistoryAbstractData (req, res)
                 OR (tbl_project_drop_request.drop_date BETWEEN '2014-04-01' AND '${lastDatePreviousFy}')  )       
     `
    
-    // if(isSagarmalaFunded != 'null')
-    // {   
-    //      column4 += " AND scheme_id = @schemeType "
-    // }
     if(isSagarmalaFunded == 'true')
     {   
         column4 += "AND is_sagarmala_funded =  1"
@@ -878,50 +872,6 @@ async function iwaiProjectHistoryAbstractData (req, res) {
             };
         });
 
-        // let columnDefs = [
-        //     {
-        //         headerName: 'Category',
-        //         field: 'category',
-        //         width: 150,
-        //         rowGroup: true, 
-        //         hide: true
-        //     },
-        //     { headerName: 'Organisation Name', field: 'organisation_name', },
-        //     {
-        //         headerName: `01-04-2014 to ${formateLastDatePreviousFy}`,
-        //         headerClass : "headercenter",
-        //         children: [
-        //             { 
-        //                 headerName: 'Name of the Project', 
-        //                 field: 'project_name', 
-        //                 width:250
-        //             },
-        //             { 
-        //                 headerName: 'No. of Projects including SubProjects taken up', 
-        //                 field: 'taken_up', 
-        //                 width:250
-        //             },
-        //             { 
-        //                 headerName: 'No. of Projects including SubProjects dropped', 
-        //                 field: 'dropped_project_count', 
-        //                 width:250
-        //             },
-        //             { 
-        //                 headerName: 'No. of Projects including SubProjects completed', 
-        //                 field: 'completed_project_count', 
-        //                 width:250
-        //             },
-        //             { 
-        //                 headerName: 'Total Cost of completed Projecs including SubProjects (In Cr.)', 
-        //                 field: 'total_cost', 
-        //                 width:250
-        //             }
-        //         ]
-        //     },
-        //     { headerName: `No.of. Balance ongoing Projects including SubProjects at the beginning of the year ${formateFirstDateCurrentFy}`, field: 'ongoing_project_count', },
-        //     { headerName: 'Total Estimated cost of balance ongoing Projects including SubProjects (In Cr.)', field: 'estimated_cost', },
-        //     { headerName: 'Project Id', field: 'og_project_id', hide:true }
-        // ];
         
         res.json({ rowData });
 
@@ -1789,7 +1739,6 @@ async function getGrandTotalHistoryData(req, res)
     request.input("orgFilter", orgFilter);
 
 
-    // console.log(orgCategoryFilter, "orgCategoryFilter")
 
     let firstDateCurrentFy, lastDateCurrentFy, lastDatePreviousFy;
     let currentDate = new Date();
@@ -1985,7 +1934,6 @@ async function getGrandTotalHistoryData(req, res)
     projectHistoryData += `	 ORDER BY  
         tbl_project.project_id, tbl_sub_project.sub_project_id, 
         project_name,  sub_project_name  `;
-        // console.log(projectHistoryData, "projectHistoryData")
    
     try {
         const getHistoryDetails = await request.query(projectHistoryData);

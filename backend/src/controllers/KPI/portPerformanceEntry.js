@@ -32,7 +32,7 @@ import {
 import { DWELL_VALUE_KEYS } from "./dwellTimeSheet.js";
 
 /**
- * KPI Major Ports — Port Performance (the earlier portal's "KPI Time Performance").
+ * KPI Major Ports - Port Performance (the earlier portal's "KPI Time Performance").
  *
  * Who does what (enforced here, not only in the UI):
  *  - Organisation users enter one monthly record for their own organisation, one input step
@@ -166,7 +166,7 @@ async function getPortPerformanceMasters(req, res) {
 }
 
 // ---------------------------------------------------------------------------
-// Actuals — list
+// Actuals - list
 // ---------------------------------------------------------------------------
 
 async function getPortPerformanceActuals(req, res) {
@@ -258,7 +258,7 @@ async function getPortPerformanceActuals(req, res) {
 }
 
 // ---------------------------------------------------------------------------
-// Actuals — single period
+// Actuals - single period
 // ---------------------------------------------------------------------------
 
 /** lock: hold the row until the caller's transaction commits (reads made for the entry log). */

@@ -240,8 +240,6 @@ export async function buildSessionPayload(request, userData) {
     allowedModulesCount: allowedModules.length
   });
 
-  const chainlitAccessToken = generateChainlitToken(userData);
-
   const tokenPayload = {
     userId: userData.user_id,
     roleId: userData.role_id,
@@ -261,7 +259,6 @@ export async function buildSessionPayload(request, userData) {
     organisationCategoryId: isSuperAdminLogin ? null : (userData.organisation_category_id ?? null),
     wingId: userData.wing_id,
     vibhasId: userData.vibhas_id,
-    chainlitAccessToken,
     allowedModules,
     allowedModuleCodes,
     modulePermissions,
@@ -277,24 +274,6 @@ export const SESSION_USER_SQL = `SELECT tbl_user.user_id, tbl_user.password, tbl
             FROM tbl_user
             INNER JOIN tbl_role ON tbl_role.role_id = tbl_user.role_id
             LEFT JOIN mmt_organisation ON mmt_organisation.organisation_id = tbl_user.organisation_id`;
-
-function generateChainlitToken(user) {
-  const CHAINLIT_AUTH_SECRET = process.env.CHAINLIT_AUTH_SECRET;
-
-  const payload = {
-    identifier: String(user.user_id),
-    metadata: {
-      roleId: user.role_id,
-      email: user.email,
-      organisationId: user.organisation_id,
-    },
-    exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 15
-  };
-
-  return jwt.sign(payload, CHAINLIT_AUTH_SECRET, {
-    algorithm: "HS256"
-  });
-}
 
 async function resetpassword(req, res) {
 

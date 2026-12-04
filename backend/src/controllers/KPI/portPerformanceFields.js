@@ -1,5 +1,5 @@
 /**
- * KPI Major Ports — Port Performance fields (tbl_kpi_time_performance).
+ * KPI Major Ports - Port Performance fields (tbl_kpi_time_performance).
  *
  * The only columns the API reads or writes. Each input step saves exactly its own
  * columns; each Actuals view returns exactly its own columns. The frontend mirrors this

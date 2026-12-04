@@ -23,9 +23,8 @@ const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "Ju
 // Financial-year order of the months: April first
 const FY_MONTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3];
 const TODAY_SQL = "CAST(GETDATE() AS DATE)";
-const EXITED_TOO_MANY = "No. of candidates exited cannot be more than no. of candidates entered.";
-// Candidates exited (CoC issued) can't be more than candidates entered (assessments done)
-const exitedTooMany = (body) => Number(body.noOfCandidatesExited) > Number(body.noOfCandidatesEntered);
+// Candidates exited (CoC issued) may be more than candidates entered (assessments done) in a month:
+// a CoC can be issued in a later month than the assessment, as in the old portal.
 const DUPLICATE = "An entry for this grade already exists for the selected year and month. Edit it from the Data List instead.";
 
 // A whole number of 0 or more (as a number or digits), else NaN
@@ -90,7 +89,6 @@ async function addEntryExitData(req, res) {
     const grade = Number(req.body.grade);
     const userId = resolveUserId(req);
     if (isFutureMonth(year, month)) return sendError(res, 400, "Month cannot be in the future.");
-    if (exitedTooMany(req.body)) return sendError(res, 400, EXITED_TOO_MANY);
     try {
         const request = (await pool).request();
         request.input("year", sql.Int, year);
@@ -132,7 +130,6 @@ async function addEntryExitData(req, res) {
 async function updateEntryExitData(req, res) {
     const id = Number(req.body.Id);
     const userId = resolveUserId(req);
-    if (exitedTooMany(req.body)) return sendError(res, 400, EXITED_TOO_MANY);
     try {
         const request = (await pool).request();
         request.input("id", sql.Int, id);
