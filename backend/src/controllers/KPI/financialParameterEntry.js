@@ -22,7 +22,7 @@ import {
 } from "./kpiEntryCommon.js";
 
 /**
- * KPI Major Ports — Financial Parameters (the earlier portal's "Financial Parameters for Major Ports").
+ * KPI Major Ports - Financial Parameters (the earlier portal's "Financial Parameters for Major Ports").
  *
  * Who does what (enforced here, not only in the UI):
  *  - Organisation users enter one monthly record for their own organisation

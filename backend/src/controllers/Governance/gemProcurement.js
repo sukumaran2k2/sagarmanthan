@@ -249,7 +249,7 @@ async function listCategory(req, res, cfg) {
       String(req.query.all || "").toLowerCase() === "true";
     const page = parsePositiveInt(req.query.page, 1, 1);
     // all=true (Copy / Excel export) returns every matching row up to EXPORT_ROW_CAP,
-    // whatever page size the client sends; normal pages stay capped at 100 (QC GEM-BE-01)
+    // whatever page size the client sends; normal pages stay capped at 100
     const limit = fetchAll
       ? EXPORT_ROW_CAP
       : parsePositiveInt(req.query.limit, 10, 1, 100);
@@ -909,7 +909,7 @@ async function getGemProcurementTotalData(req, res) {
       String(req.query.all || "").toLowerCase() === "true";
     const page = parsePositiveInt(req.query.page, 1, 1);
     // all=true (Copy / Excel export) returns every matching row up to EXPORT_ROW_CAP,
-    // whatever page size the client sends; normal pages stay capped at 100 (QC GEM-BE-01)
+    // whatever page size the client sends; normal pages stay capped at 100
     const limit = fetchAll
       ? EXPORT_ROW_CAP
       : parsePositiveInt(req.query.limit, 10, 1, 100);

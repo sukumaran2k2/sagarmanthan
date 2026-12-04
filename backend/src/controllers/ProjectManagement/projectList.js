@@ -595,7 +595,7 @@ async function getProjectList(req, res) {
             ${countsWhere};
         `;
 
-        // countsOnly: skip page hydrate — used by deferred badge fetch on the client.
+        // countsOnly: skip page hydrate - used by deferred badge fetch on the client.
         if (countsOnly && includeCounts) {
             const countRequest = conn.request();
             bindProjectListFilterInputs(countRequest, filterBindArgs);

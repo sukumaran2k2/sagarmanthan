@@ -1,5 +1,5 @@
 /**
- * KPI Major Ports — Traffic dashboard queries, copied verbatim from the earlier portal's
+ * KPI Major Ports - Traffic dashboard queries, copied verbatim from the earlier portal's
  * backend (sagarmanthanBackend src/controllers/KPI/traffic.js) so every number matches it.
  * Do not edit the SQL here; fix it in one place and re-copy if the earlier portal changes.
  *
@@ -6497,7 +6497,7 @@ async function drilldetailedTrafficCargoWise(req, res) {
         const allOrgs = [1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 54, 55];
         const smpaOrgs = [54, 55];
 
-        // organisationID=4 is the virtual "SMPA" grouping org — it has no rows of
+        // organisationID=4 is the virtual "SMPA" grouping org - it has no rows of
         // its own, so route it to its two real member orgs (54, 55) to get
         // individual per-org breakdown rows, matching the KPI Traffic dashboard.
         const isVirtualSmpaOrg = organisationID === 4;
@@ -7294,12 +7294,10 @@ async function getEximTrafficDashboard(req, res) {
       ? parseInt(req.params.commodity)
       : null;
 
-      console.log(commodityParam,"commodityParam")
 
     const subcategoryId = req.params.subcategoryId && req.params.subcategoryId !== "all"
       ? parseInt(req.params.subcategoryId)
       : null;
-    // console.log(commodityParam,"dada")
 
     const conn = await pool;
     const request = conn.request();

@@ -12,12 +12,10 @@ async function checkProjectStage(req, res) {
     request.input("subProjectID", subProjectID);
 
     let checkProStageId;
-    console.log("no sub project", projectID, subProjectID)
  
     try {
         if(subProjectID == -1)
         {
-            console.log("no sub project", projectID)
             checkProStageId = (`SELECT sub_stage_id, planned_date, actual_date 
                 FROM tbl_project_date where project_id = @projectID;`)
         }
@@ -32,7 +30,6 @@ async function checkProjectStage(req, res) {
         }
    
         res.json(response);
-        console.log(result.recordset, "test")
 
     } catch (err) {
         console.error(err);

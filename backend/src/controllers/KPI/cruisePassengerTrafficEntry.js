@@ -22,7 +22,7 @@ import {
 } from "./kpiEntryCommon.js";
 
 /**
- * KPI Major Ports — Cruise and Passenger Traffic (the earlier portal's trafficVessel.html).
+ * KPI Major Ports - Cruise and Passenger Traffic (the earlier portal's trafficVessel.html).
  *
  * Who does what (enforced here, not only in the UI):
  *  - Organisation users enter one monthly record for their own organisation

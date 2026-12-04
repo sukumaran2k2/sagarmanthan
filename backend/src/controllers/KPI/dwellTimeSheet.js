@@ -2,7 +2,7 @@ import xlsx from "xlsx";
 import { MONTH_NAMES } from "./kpiEntryCommon.js";
 
 /**
- * KPI Major Ports — Port Performance: the monthly Dwell Time Excel sheet.
+ * KPI Major Ports - Port Performance: the monthly Dwell Time Excel sheet.
  *
  * Reads and checks one uploaded sheet; no database access, so the same rules serve the
  * upload preview and the upload save. The frontend lists the same rules to

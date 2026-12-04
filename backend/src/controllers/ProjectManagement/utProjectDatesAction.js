@@ -605,7 +605,6 @@ async function checkProjectStageID(req, res) {
 
     try {
         if (subProjectID == -1) {
-            console.log("no sub project", projectID)
             checkProStageId = (`SELECT project_stage_id FROM tbl_project WHERE project_id = @projectID ;`)
         }
         else {
@@ -654,7 +653,7 @@ const storage = multer.diskStorage({
         callback(null, uploadDestination);
     },
     filename: (req, file, callback) => {
-        // Keep the temp file inside the upload folder (QC PRJ-BE-01)
+        // Keep the temp file inside the upload folder
         callback(null, path.basename(file.originalname).replace(/[\\/]/g, ''));
     },
 });

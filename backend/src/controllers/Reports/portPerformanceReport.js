@@ -2448,7 +2448,6 @@ async function getObsd_5_1_1_Report(req, res) {
     request.input("xMonthCount", xMonthCount);
  
     const result = await request.query(query);
-    // console.log('result',result);
     return res.json({ rowData: result.recordset });
  
   } catch (error) {

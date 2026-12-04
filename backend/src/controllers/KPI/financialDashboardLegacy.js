@@ -1,5 +1,5 @@
 /**
- * KPI Major Ports — Financial dashboard queries, copied verbatim from the earlier portal's
+ * KPI Major Ports - Financial dashboard queries, copied verbatim from the earlier portal's
  * backend (sagarmanthanBackend src/controllers/KPI/financialParameter.js) so every number matches it.
  * Do not edit the SQL here; fix it in one place and re-copy if the earlier portal changes.
  *

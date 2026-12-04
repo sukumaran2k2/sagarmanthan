@@ -1,5 +1,5 @@
 /**
- * KPI Major Ports — Renewable Energy fields, as on the earlier portal's form
+ * KPI Major Ports - Renewable Energy fields, as on the earlier portal's form
  * (addKpiRenewableEnergy.html). The server holds the same list (controllers/KPI/renewableEnergyEntry.js).
  *
  * Every value is energy in MWh: a number of zero or more with at most two decimals.

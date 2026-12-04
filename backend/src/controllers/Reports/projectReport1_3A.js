@@ -4,11 +4,8 @@ import { fileURLToPath } from 'url';
 import { access, stat } from 'fs/promises';
 import { createReadStream } from 'fs';
 import moment from 'moment';
-// moment().format();
 
 async function underImplementationReport(req, res) {
-    // const conn = await pool;
-    // const isSagarmalaFunded = req.query.isSagarmalaFunded     
 
     const isSagarmalaFunded = req.params.isSagarmalaFunded;
     const conn = await pool;
@@ -23,7 +20,6 @@ async function underImplementationReport(req, res) {
 
     // From 2014 to till date (Ten year data)
     let decadeCurrentDate = new Date().toISOString().split('T')[0];
-    // console.log(decadeCurrentDate, "decadeCurrentDate")
 
     if (currentMonth <= 3 && currentMonth >= 1) {
         firstDateCurrentFy = (currentYear - 1) + "-04-01";
@@ -31,7 +27,6 @@ async function underImplementationReport(req, res) {
 
         // GET 31.03.2024
         lastDatePreviousFy = (currentYear - 1) + "-03-31";
-        // console.log(firstDateCurrentFy, lastDateCurrentFy, "firstDateCurrentFy, lastDateCurrentFy")   
     }
     else {
         firstDateCurrentFy = (currentYear) + "-04-01";
@@ -39,12 +34,10 @@ async function underImplementationReport(req, res) {
 
         // GET 31.03.2025
         lastDatePreviousFy = (currentYear) + "-03-31";
-        // console.log(firstDateCurrentFy, lastDateCurrentFy, "firstDateCurrentFy, lastDateCurrentFy")   
     }
 
     // AS ON DATE
     const asOnDate = moment().subtract(1, "month").endOf("month").format('YYYY-MM-DD');
-    // console.log(asOnDate, "asOnDate");
 
     // ----------------------------------------------------------------------------------------------------------------------------------     
     let milestone0 = `  SELECT organisation_category_name,
@@ -705,7 +698,6 @@ async function underImplementationReport(req, res) {
             organisation_category_name, 
             organisation_name       ;`
 
-    console.log(column4, "column4")
 
 
     try {
@@ -774,7 +766,6 @@ async function iwaiUnderImplementationReport(req, res) {
     
         // From 2014 to till date (Ten year data)
         let decadeCurrentDate = new Date().toISOString().split('T')[0];
-        // console.log(decadeCurrentDate, "decadeCurrentDate")
     
         if(currentMonth <= 3 && currentMonth >= 1)
         {
@@ -1683,7 +1674,6 @@ async function getDetailsUnderImpColmn45(req, res) {
 
     // AS ON DATE
     const asOnDate = moment().subtract(1, "month").endOf("month").format('YYYY-MM-DD');
-    // console.log(asOnDate, "asOnDate");
 
     // ----------------------------------------------------------------------------------------------------------------------------------     
     let col45 = `SELECT 
@@ -1825,7 +1815,6 @@ async function getGrandTotalUIColmn45(req, res) {
 
     // AS ON DATE
     const asOnDate = moment().subtract(1, "month").endOf("month").format('YYYY-MM-DD');
-    // console.log(asOnDate, "asOnDate");
 
     
     let organisationCategoryId, organisationId;
@@ -1957,7 +1946,6 @@ async function getGrandTotalUIColmn45(req, res) {
     col45 += `	
         ORDER BY tbl_project.project_id, project_name, sub_project_name `;
 
-    console.log(col45, "col45")
 
     try {
         const getDetailsUIProjectStage1 = await request.query(col45);
@@ -2414,7 +2402,6 @@ async function getDetailsUIColumnBtoFReport(req, res) {
 
     // AS ON DATE
     const asOnDate = moment().subtract(1, "month").endOf("month").format('YYYY-MM-DD');
-    // console.log(asOnDate, "asOnDate");
 
     // ----------------------------------------------------------------------------------------------------------------------------------     
     let stageWise = ` SELECT 
@@ -2575,7 +2562,6 @@ async function getDetailsGrTotalUIColumnBtoF(req, res) {
 
     // AS ON DATE
     const asOnDate = moment().subtract(1, "month").endOf("month").format('YYYY-MM-DD');
-    // console.log(asOnDate, "asOnDate");
 
     
     let organisationCategoryId, organisationId;
@@ -2722,7 +2708,6 @@ async function getDetailsGrTotalUIColumnBtoF(req, res) {
 
     stageWise += `	
         ORDER BY tbl_project.project_id `;
-        console.log(stageWise, "stageWise")
 
     try {
 
@@ -2748,7 +2733,6 @@ async function uiReportImageDownload(req, res) {
         const fileName = req.params.filename;
         const subProjectID = req.params.subProjectID;
 
-        // console.log(subProjectID, "subProjectID")
 
         let file_path;
         if (subProjectID == "null") {
@@ -2763,8 +2747,6 @@ async function uiReportImageDownload(req, res) {
             const fileStatus = await stat(file_path);
 
             res.setHeader('Content-Type', 'image/png');
-            // res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
-            // res.setHeader('Access-Control-Expose-Headers', 'Content-Disposition');
             res.setHeader('Content-Length', fileStatus.size);
 
             // Create a readable stream and pipe it to the response

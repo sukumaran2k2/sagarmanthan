@@ -1,5 +1,5 @@
 /**
- * KPI Major Ports — Cruise and Passenger Traffic fields, as on the earlier portal's form
+ * KPI Major Ports - Cruise and Passenger Traffic fields, as on the earlier portal's form
  * (trafficVessel.html). The server holds the same list (controllers/KPI/cruisePassengerTrafficEntry.js).
  *
  * Every value is a count: a whole number of zero or more.

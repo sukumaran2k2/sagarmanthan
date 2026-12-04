@@ -11,13 +11,6 @@ async function getKPIMajorPorts_12_1(req, res) {
         let currentFiscalYear = (currentMonth > 4) ? `${currentYear}-${currentYear + 1}` : `${currentYear - 1}-${currentYear}`;
         let lastFiscalYear = (currentMonth > 4) ? `${currentYear - 1}-${currentYear}` : `${currentYear - 2}-${currentYear - 1}`;
 
-        // // Console logs
-        // console.log("currentDate:", currentDate);
-        // console.log("currentYear:", currentYear);
-        // console.log("currentMonth:", currentMonth);
-        // console.log("prevMonth:", prevMonth);
-        // console.log("currentFiscalYear:", currentFiscalYear);
-        // console.log("lastFiscalYear:", lastFiscalYear);
 
         let quarter, duringTheQuarterMonths = [], lastFyTillBeginningMonth = [], duringQuarterYear, beginPreviousYear, prevMonthQuarter;
         
@@ -173,7 +166,6 @@ async function getKPIMajorPorts_12_1(req, res) {
             ORDER BY ranking;
         `;
 
-        // console.log("Generated SQL Query:", query);
 
         const request = conn.request();
         request.input("currentFiscalYear", currentFiscalYear);
@@ -256,7 +248,6 @@ async function getKPIMajorPorts_12_2(req, res) {
         const request = conn.request();
         request.input("prevMonth", prevMonth);
         
-        console.log(prevMonth, "prevMonth")
 
         const result = await request.query(query);
         const rowData = result.recordset;
@@ -486,7 +477,6 @@ async function getKPIMajorPorts_13_1(req, res) {
             ORDER BY ranking;
         `;
 
-        // console.log("Generated SQL Query:", query);
 
         const request = conn.request();
         request.input("currentFiscalYear", currentFiscalYear);
@@ -566,7 +556,6 @@ async function getKPIMajorPorts_13_2(req, res) {
         const request = conn.request();
         request.input("prevMonth", prevMonth);
         
-        console.log(prevMonth, "prevMonth")
 
         const result = await request.query(query);
         const rowData = result.recordset;
@@ -798,7 +787,6 @@ async function getKPIMajorPorts_14_1(req, res) {
             ORDER BY ranking;
         `;
 
-        // console.log("Generated SQL Query:", query);
 
         const request = conn.request();
         request.input("currentFiscalYear", currentFiscalYear);
@@ -879,7 +867,6 @@ async function getKPIMajorPorts_14_2(req, res) {
         const request = conn.request();
         request.input("prevMonth", prevMonth);
         
-        console.log(prevMonth, "prevMonth")
 
         const result = await request.query(query);
         const rowData = result.recordset;
@@ -1110,7 +1097,6 @@ async function getKPIMajorPorts_15_1(req, res) {
             ORDER BY ranking;
         `;
 
-        // console.log("Generated SQL Query:", query);
 
         const request = conn.request();
         request.input("currentFiscalYear", currentFiscalYear);
@@ -1190,7 +1176,6 @@ async function getKPIMajorPorts_15_2(req, res) {
         const request = conn.request();
         request.input("prevMonth", prevMonth);
         
-        console.log(prevMonth, "prevMonth")
 
         const result = await request.query(query);
         const rowData = result.recordset;
@@ -1418,7 +1403,6 @@ async function getKPIMajorPorts_16_1(req, res) {
             ORDER BY ranking;
         `;
 
-        // console.log("Generated SQL Query:", query);
 
         const request = conn.request();
         request.input("currentFiscalYear", currentFiscalYear);
@@ -1497,7 +1481,6 @@ async function getKPIMajorPorts_16_2(req, res) {
         const request = conn.request();
         request.input("prevMonth", prevMonth);
         
-        console.log(prevMonth, "prevMonth")
 
         const result = await request.query(query);
         const rowData = result.recordset;
@@ -1725,7 +1708,6 @@ async function getKPIMajorPorts_17_1(req, res) {
             ORDER BY ranking;
         `;
 
-        // console.log("Generated SQL Query:", query);
 
         const request = conn.request();
         request.input("currentFiscalYear", currentFiscalYear);
@@ -1805,7 +1787,6 @@ async function getKPIMajorPorts_17_2(req, res) {
         const request = conn.request();
         request.input("prevMonth", prevMonth);
         
-        console.log(prevMonth, "prevMonth")
 
         const result = await request.query(query);
         const rowData = result.recordset;

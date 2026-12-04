@@ -10,10 +10,6 @@ async function saveRevisionDate (req, res)
     let revisionStartDate = req.body.revisionStartDate;
     let revisionRemarks = req.body.revisionRemarks;
 
-    console.log("projectID",projectID)
-    console.log("projectSubStageID",projectSubStageID)
-    console.log("revisionStartDate",revisionStartDate)
-    console.log("revisionRemarks",revisionRemarks)
   
     if(revisionStartDate == "")
     {
@@ -29,10 +25,6 @@ async function saveRevisionDate (req, res)
     request.input("revisionStartDate", revisionStartDate);
     request.input("revisionRemarks", revisionRemarks);
 
-    console.log("projectID 1",projectID)
-    console.log("projectSubStageID 1",projectSubStageID)
-    console.log("revisionStartDate 1",revisionStartDate)
-    console.log("revisionRemarks 1",revisionRemarks)
   
 
     try 
@@ -41,7 +33,6 @@ async function saveRevisionDate (req, res)
             AND  sub_stage_id = @projectSubStageID ;`);
         if(isExists.recordset.length > 0)
         {
-            console.log("update")
             if (subProjectID == -1) {
                 const result = await request.query(`UPDATE tbl_project_date SET revised_date = @revisionStartDate, 
                 remarks = @revisionRemarks WHERE project_id = @projectID AND sub_stage_id = @projectSubStageID `); 
@@ -57,7 +48,6 @@ async function saveRevisionDate (req, res)
         }    
         else
         {   
-            console.log("insert")
 
             const result = await request.query(`INSERT INTO tbl_project_date (project_id, sub_project_id, sub_stage_id, revised_date, 
                 remarks) VALUES (@projectID, @subProjectID, @projectSubStageID, @revisionStartDate, @revisionRemarks )`); 

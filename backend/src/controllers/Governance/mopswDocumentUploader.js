@@ -13,7 +13,7 @@ const __dirname = path.dirname(__filename);
 
 // Absolute paths so upload, download and delete always agree, whatever process.cwd() is.
 // Files land in the quarantine folder first; only a scanned, clean PDF is moved into the
-// served folder (QC MOPSW-BE-02, MOPSW-BE-05). Nothing serves the quarantine folder.
+// served folder. Nothing serves the quarantine folder.
 export const MOPSW_UPLOAD_DIR = path.join(__dirname, "../../../fileuploads/cabinet_notes_mopsw");
 const QUARANTINE_DIR = path.join(__dirname, "../../../fileuploads/cabinet_notes_mopsw_quarantine");
 
@@ -230,7 +230,7 @@ async function downloadMopswDocument(req, res) {
         request.input("id", sql.Int, noteId);
         request.input("fileName", sql.NVarChar(256), fileName);
         // The document must belong to this note, and the note must be inside the caller's
-        // data scope (QC MOPSW-BE-03). Missing and out-of-scope answer the same 404.
+        // data scope. Missing and out-of-scope answer the same 404.
         const { joinSql, whereSql } = applyDataScope(request, req.user, { strategy: 'viaCreatedBy', alias: 'notes' });
 
         const result = await request.query(`

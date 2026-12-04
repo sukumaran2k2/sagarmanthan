@@ -1,5 +1,5 @@
 /**
- * KPI Major Ports — Port Performance fields.
+ * KPI Major Ports - Port Performance fields.
  *
  * Mirrors backend/src/controllers/KPI/portPerformanceFields.js: the same 14 input steps and
  * the same columns per step and per Actuals view. This file adds what the UI needs on top:

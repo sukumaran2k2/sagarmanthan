@@ -3,7 +3,6 @@ import moment from 'moment';
 
 async function financialProgressReport(req, res) 
 {
-    // const conn = await pool;
     const isSagarmalaFunded = req.params.isSagarmalaFunded;
     const conn = await pool;
 
@@ -16,7 +15,6 @@ async function financialProgressReport(req, res)
     let currentYear = new Date(currentDate).getFullYear();
 
     let financialMonth;
-    // console.log("currentMonth", currentMonth, financialMonth)
 
     if (currentMonth == 4) {
         financialMonth = 1;
@@ -57,7 +55,6 @@ async function financialProgressReport(req, res)
 
     //  lastdate previous year - COLUMN -3,4,5
     // Add month prefix 0 before 9 month Eg: 09 month
-    console.log(currentMonth, "currentMonth")
     if (currentMonth < 10) {
         currentMonth = "0" + currentMonth;
     }
@@ -69,7 +66,6 @@ async function financialProgressReport(req, res)
 
         // GET 31.03.2024
         lastDatePreviousFy = (currentYear - 1) + "-03-31";
-        // console.log(firstDateCurrentFy, lastDateCurrentFy, "firstDateCurrentFy, lastDateCurrentFy")  
 
         // Eg:${currentYearColE} For Column E
         currentYearColE = (currentYear - 1) + "-" + currentYear;
@@ -81,11 +77,9 @@ async function financialProgressReport(req, res)
 
         // GET 31.03.2024
         lastDatePreviousFy = (currentYear) + "-03-31";
-        // console.log(firstDateCurrentFy, lastDateCurrentFy, "firstDateCurrentFy, lastDateCurrentFy", lastDatePreviousFy, "lastDatePreviousFy") 
 
         // Eg:2024-2024 - For Column E
         currentYearColE = (currentYear) + "-" + (currentYear + 1);
-        // console.log(currentYearColE, "currentYearColE2132")
     }
 
     // Today date
@@ -713,7 +707,6 @@ async function financialProgressReport(req, res)
             organisation_name
     `;
 
-    console.log(columnE)
 
     try {
 
@@ -740,7 +733,6 @@ async function financialProgressReport(req, res)
 
         const finProgDuringCurrentMonthy = await request.query(columnG);
 
-        // res.json(result.recordset);
         const response = {
             column4Query: column4Query.recordset, column5Query: column5Query.recordset,
             column6Query: column6Query.recordset,
@@ -786,7 +778,6 @@ async function iwaiFinancialProgressReport(req, res)
         let financialMonth;
         // From 2014 to till date (Ten year data)
         let decadeCurrentDate = new Date().toISOString().split('T')[0];
-        // console.log(decadeCurrentDate, "decadeCurrentDate")
     
         if(currentMonth <= 3 && currentMonth >= 1)
         {
@@ -1690,7 +1681,6 @@ async function getDetailsFinancialReport(req, res)
 
         // GET 31.03.2025
         lastDatePreviousFy = (currentYear) + "-03-31";
-        console.log(firstDateCurrentFy, lastDateCurrentFy, "firstDateCurrentFy, lastDateCurrentFy")
     }
 
     // AS ON DATE
@@ -1763,7 +1753,6 @@ async function getDetailsFinancialReport(req, res)
     try {
         const getMainProjectQueryColABC = await request.query(getColumn8);
 
-        // res.json(result.recordset);
         const response = { getMainProjectQueryColABC: getMainProjectQueryColABC.recordset }
 
         res.json(response);
@@ -2382,7 +2371,6 @@ async function getGrandTotalFinancialReport(req, res)
 
         // GET 31.03.2025
         lastDatePreviousFy = (currentYear) + "-03-31";
-        console.log(firstDateCurrentFy, lastDateCurrentFy, "firstDateCurrentFy, lastDateCurrentFy")
     }
 
     // AS ON DATE
@@ -2498,7 +2486,6 @@ async function getGrandTotalFinancialReport(req, res)
     try {
         const getMainProjectQueryColABC = await request.query(getColumn8);
 
-        // res.json(result.recordset);
         const response = { getMainProjectQueryColABC: getMainProjectQueryColABC.recordset }
 
         res.json(response);

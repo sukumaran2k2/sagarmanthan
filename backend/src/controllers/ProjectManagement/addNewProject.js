@@ -79,7 +79,7 @@ async function createNewProject(req, res)
             return res.status(400).json({ message: basicsError });
         }
 
-        // Organisation users always create projects for their own organisation (QC PRJ-BE-03);
+        // Organisation users always create projects for their own organisation;
         // Ministry / Master users keep the organisation sent with the form.
         const dataScope = getDataScope(req.user || {});
         if (dataScope.isOrganisation) {
@@ -514,12 +514,9 @@ async function getProjectID() {
     let projectID;
     if (result.recordset.length > 0) {
         const lastProjectID = result.recordset[0].project_id;
-        // console.log("last", lastProjectID)	    
 
         let lastIndex = parseInt(lastProjectID.slice(2))
-        // console.log(lastIndex)
 
-        // let lastIndex = substr(lastProjectID[0], 1);
         let nextIndex = lastIndex + 1;
         if (nextIndex < 10) {
             projectID = "PR000" + nextIndex;
@@ -538,11 +535,9 @@ async function getProjectID() {
         projectID = "PR0001";
     }
 
-    // console.log(projectID)
     return projectID;
 
 };
-// getProjectID();
 
 async function getLastSubPrjectID() {
     const conn = await pool;
@@ -552,12 +547,9 @@ async function getLastSubPrjectID() {
     let subProjectID;
     if (result.recordset.length > 0) {
         const lastSubProjectID = result.recordset[0].sub_project_id;
-        // console.log("last", lastSubProjectID)	    
 
         let lastIndex = parseInt(lastSubProjectID.slice(3))
-        // console.log(lastIndex)
 
-        // let lastIndex = substr(lastSubProjectID[0], 1);
         let nextIndex = lastIndex + 1;
         if (nextIndex < 10) {
             subProjectID = "SPR000" + nextIndex;
@@ -576,7 +568,6 @@ async function getLastSubPrjectID() {
         subProjectID = "SPR0001";
     }
 
-    // console.log(subProjectID)
     return subProjectID;
 };
 

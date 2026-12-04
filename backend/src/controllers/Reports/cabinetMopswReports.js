@@ -4,7 +4,7 @@ import { dataScopePredicate } from "../../middleware/dataScope.js";
 const NOTES = "tbl_cabinet_notes_mopsw";
 
 // Notes carry no organisation_id, so the scope follows the creating user's organisation -
-// the same rule the Data List uses (QC MOPSW-BE-07). Ministry / master scope sees every
+// the same rule the Data List uses. Ministry / master scope sees every
 // note; a user with no scope sees none. In the summaries it sits in the LEFT JOIN's ON
 // clause so a wing or division with no notes in scope still appears with zero counts.
 const noteScope = (request, user) =>
