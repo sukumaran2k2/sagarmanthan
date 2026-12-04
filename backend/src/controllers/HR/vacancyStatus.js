@@ -1235,8 +1235,7 @@ async function getAdminHRDashboardContentData(req, res) {
                 ) AS totalAbolishedVacantPost
         `;
 
-        // MAXDOP 1: the parallel plan stalls (CXSYNC_PORT) when no organisation is chosen
-        const combinedResult = await request.query(`${combinedQuery} OPTION (MAXDOP 1)`);
+        const combinedResult = await request.query(combinedQuery);
 
         if (organisationID === 0 && clusterID === 0) {
             return res.json({
