@@ -143,7 +143,7 @@ import PortPerformanceContainerTrtReportTab from "./controllers/Reports/portPerf
 import kpiDgs7_0Tab from "./controllers/Reports/kpiDgs2_7.js";
 import kpiDgs6_0Tab from "./controllers/Reports/kpiDgs2_6.js";
 import KpiDGS_2_8_Tab from "./controllers/Reports/kpiDgs2_8.js";
-import KpiDGS_2_9_Tab from "./controllers/Reports/kpiDgs2_9.js";
+
 
 //KPI
 import dgsTab from "./controllers/KPI/Dgs2_6and2_7.js";
@@ -174,7 +174,7 @@ import VesselSurveyTab from "./controllers/KPI/k_2_8.js";
 
 import CourseMasterTab from "./controllers/KPI/courseMaster.js";
 import KpiDGS_2_2_Tab from "./controllers/KPI/DGS_2_2.js";
-// import KpiDGS_2_9_Tab from "./controllers/KPI/DGS_2_9.js";
+
 import KpiDGS_2_3_Tab from "./controllers/KPI/DGS_2_3.js";
 
 
@@ -1467,26 +1467,7 @@ router.get("/get-2-8-1-report", auth, dgs28Read, KpiDGS_2_8_Tab.getKpi2_8_1_repo
 router.get("/get-2-8-2-report", auth, dgs28Read, KpiDGS_2_8_Tab.getKpi2_8_2_report);
 router.get("/get-2-8-3-report", auth, dgs28Read, KpiDGS_2_8_Tab.getKpi2_8_3_report);
 
-// DGS K-2.9 MTI reports & inputs
-const dgs29Read = requireModulePermission("KPI_DGS", "read");
-const dgs29Save = requireModulePermission("KPI_DGS", "create");
-const dgs29Update = requireModulePermission("KPI_DGS", "update");
-router.get("/get-2-9-1-report", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_1_report);
-router.get("/get-2-9-2-report", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_2_report);
-router.get("/get-2-9-3-report", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_3_report);
 
-router.get("/get-2-9-1-capacity-utilisation", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_1_capacity_utilisation);
-router.post("/add-2-9-1-capacity-utilisation", auth, dgs29Save, KpiDGS_2_9_Tab.addKpi2_9_1_capacity_utilisation);
-router.get("/get-2-9-4-placement-record", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_4_placement_record);
-router.get("/get-capacity-utilisation-list", auth, dgs29Read, KpiDGS_2_9_Tab.getCapacityUtilisationList);
-router.get("/get-capacity-utilisation-details/:year/:month", auth, dgs29Read, KpiDGS_2_9_Tab.getCapacityUtilisationDetails);
-router.post("/update-capacity-utilisation", auth, dgs29Update, KpiDGS_2_9_Tab.updateCapacityUtilisation);
-
-router.post("/add-2-9-4-placement-record", auth, dgs29Save, KpiDGS_2_9_Tab.addKpi2_9_4_placement_record);
-router.get("/get-placement-record-list", auth, dgs29Read, KpiDGS_2_9_Tab.getPlacementRecordList);
-router.get("/get-placement-record-details/:year/:month", auth, dgs29Read, KpiDGS_2_9_Tab.getPlacementRecordDetails);
-router.post("/edit-2-9-4-placement-record", auth, dgs29Update, KpiDGS_2_9_Tab.editKpi2_9_4_placement_record);
-router.get("/get-2-9-1-4-report", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_1_4_report);
 
 
 
