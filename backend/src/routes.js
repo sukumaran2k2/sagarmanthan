@@ -1459,11 +1459,8 @@ router.get('/lumpsum-report', requireModulePermission("PROJECTS", "read"), lumps
 
 
 router.get("/get-organisation-name/:organisationID", financialParameterTab.getOrganisationName);
-//financial Report for major ports
-router.post("/filtered-financial-report", financialParameterTab.getFilteredFinancialReport);
-//Financial Chart Data
-router.get("/Financial-Chart-Data/:getCurrentFinancialYear", financialParameterTab.getFinancialChartData);
-router.get("/Financial-Fin-Year-Chart-Data", financialParameterTab.getFinancialFinYearChartData);
+// Old KPI Major Ports routes (filtered financial report, financial charts) removed: no module
+// permission or data scope, and the frontend no longer calls them. QC 01-12-2026, KMP-B2/B3/B4.
 
 
 // -------------------------------------------KPI 2.1 -----------------------------------------------------
@@ -1578,12 +1575,6 @@ router.get("/get-2-9-1-4-report", auth, dgs29Read, KpiDGS_2_9_Tab.getKpi2_9_1_4_
 
 
 
-//Major Ports Data
-router.post('/KPI-Major-Ports-data/', MajorPorts.addMajorPortsData);
-router.get('/KPI-Major-Ports-data', MajorPorts.getMajorPortsData);
-router.get('/monthly-major-ports-data/:userID', MajorPorts.getMonthlyMajorPortsData);
-router.get('/quarterly-major-ports-data/:userID', MajorPorts.getQuarterlyMajorPortsData);
-router.get('/annually-major-ports-data/:userID', MajorPorts.getAnnuallyMajorPortsData);
 
 //Traffic
 // router.post("/traffic-data", TrafficTab.addTrafficData);
@@ -1688,74 +1679,9 @@ router.post('/kpi/renewable-energy/targets', auth, requireModulePermission(TRAFF
 router.put('/kpi/renewable-energy/targets/:id', auth, requireModulePermission(TRAFFIC_MODULE, "update"), RenewableEnergyEntry.updateRenewableEnergyTarget);
 router.delete('/kpi/renewable-energy/targets/:id', auth, requireModulePermission(TRAFFIC_MODULE, "delete"), RenewableEnergyEntry.deleteRenewableEnergyTarget);
 
-router.get('/get-kpi-traffic-dashboard/:organisationID/:fy/:months',TrafficTab.getKPITrafficDashboard);
-router.get('/get-kpi-traffic-commodies-wise-dashboard/:organisationID/:fy/:months',TrafficTab.getKPICargoDashboard);
-router.get('/get-top-performing-ports/:kpi/:fy',TrafficTab.getTopPerformingPorts);
-router.get('/get-least-performing-ports/:kpi/:fy',TrafficTab.getLeastPerformingPorts);
-router.get('/detailed-kpi-card-dashboard',TrafficTab.detailedKPITrafficCardDashboard);
-router.get('/detailed-kpi-cargo-card-dashboard',TrafficTab.detailedKPICargoCardDashboard);
-router.get('/get-all-traffic-dashboard-kpis/:organisationID/:fy/:months',TrafficTab.getAllTrafficDashboardKPIs);
-router.get('/detailed-all-traffic-dashboard-kpi',TrafficTab.detailedAllTrafficDashboardKPIs);
-
-router.get('/get-top-financial-performing-ports/:kpi/:fy',financialParameterTab.getTopFinancialPerformingPorts);
-router.get('/get-least-financial-performing-ports/:kpi/:fy',financialParameterTab.getLeastFinancialPerformingPorts);
-
-router.get('/get-total-traffic-k-1-1-1-report', TrafficReportTab.getTotalTrafficReport_k_1_1_1);
-router.get('/get-container-traffic-k-1-1-1-a-report', TrafficReportTab.getContainerTrafficReport_k_1_1_1_a);
-
-router.get('/get-month-traffic-trend-data', TrafficTab.getMonthTrafficTrendData);
-router.get('/get-year-traffic-trend-data', TrafficTab.getYearTrafficTrendData);
-
-//vessel traffic reports
-router.get('/get-vessel-traffic-k-1-10-1-report', TrafficVesselReportTab.getVesselTraffic_k_1_10_1_Report);
-router.get('/get-vessel-traffic-k-1-10-2-report', TrafficVesselReportTab.getVesselTraffic_k_1_10_2_Report);
-router.get('/get-vessel-traffic-k-1-10-3-report', TrafficVesselReportTab.getVesselTraffic_k_1_10_3_Report);
-router.get('/get-vessel-traffic-k-1-11-1-report', TrafficVesselReportTab.getVesselTraffic_k_1_11_1_Report);
-router.get('/get-vessel-traffic-k-1-11-2-report', TrafficVesselReportTab.getVesselTraffic_k_1_11_2_Report);
-router.get('/get-vessel-traffic-k-1-11-3-report', TrafficVesselReportTab.getVesselTraffic_k_1_11_3_Report);
-
-//Ro-Ro/Ro-Pax Traffic
-router.get('/get-ro-ro-traffic-k-1-8-1-report', TrafficRoRoReportTab.getRoRoTraffic_k_1_8_1_Report);
-router.get('/get-ro-ro-traffic-k-1-8-2-report', TrafficRoRoReportTab.getRoRoTraffic_k_1_8_2_Report);
-router.get('/get-ro-ro-traffic-k-1-8-3-report', TrafficRoRoReportTab.getRoRoTraffic_k_1_8_3_Report);
-router.get('/get-ro-pax-traffic-k-1-9-1-report', TrafficRoPaxReportTab.getRoPaxTraffic_k_1_9_1_Report);
-router.get('/get-ro-pax-traffic-k-1-9-2-report', TrafficRoPaxReportTab.getRoPaxTraffic_k_1_9_2_Report);
-router.get('/get-ro-pax-traffic-k-1-9-3-report', TrafficRoPaxReportTab.getRoPaxTraffic_k_1_9_3_Report);
-
-//Ro-Ro/Ro-Pax Traffic Drilldown
-router.get('/get-ro-ro-traffic-k-1-8-1-drilldown', TrafficRoRoDrilldownReportTab.getRoRoTraffic_k_1_8_1_Drilldown_Report);
-
-//Vessel Traffic Drilldown
-router.get('/get-vessel-traffic-k-1-10-1-drilldown', TrafficVesselDrilldownReportTab.getVesselTraffic_k_1_10_1_Drilldown_Report);
-router.get('/get-vessel-traffic-k-1-11-1-drilldown', TrafficVesselDrilldownReportTab.getVesselTraffic_k_1_11_1_Drilldown_Report);
-
-//Turn Around Time
-router.get('/get-trt-port-performance-k-1-2-1-report', PortPerformanceTrtReportTab.getTrtPortPerformance_k_1_2_1_Report);
-router.get('/get-trt-port-performance-k-1-2-2-report', PortPerformanceTrtReportTab.getTrtPortPerformance_k_1_2_2_Report);
-router.get('/get-trt-port-performance-k-1-2-3-report', PortPerformanceTrtReportTab.getTrtPortPerformance_k_1_2_3_Report);
-
-//Median Turn Around Time
-router.get('/get-median-trt-port-performance-k-1-18-1-report', PortPerformanceMedianTrtReportTab.getMedianTrtPortPerformance_k_1_18_1_Report);
-router.get('/get-median-trt-port-performance-k-1-18-2-report', PortPerformanceMedianTrtReportTab.getMedianTrtPortPerformance_k_1_18_2_Report);
-router.get('/get-median-trt-port-performance-k-1-18-3-report', PortPerformanceMedianTrtReportTab.getMedianTrtPortPerformance_k_1_18_3_Report);
-
-//Pre-berthing Delay
-router.get('/get-pbd-port-performance-k-1-6-1-report', PortPerformancePbdReportTab.getPbdPortPerformance_k_1_6_1_Report);
-router.get('/get-pbd-port-performance-k-1-6-2-report', PortPerformancePbdReportTab.getPbdPortPerformance_k_1_6_2_Report);
-router.get('/get-pbd-port-performance-k-1-6-3-report', PortPerformancePbdReportTab.getPbdPortPerformance_k_1_6_3_Report);
-
-router.get('/get-pbd-port-performance-k-1-7-1-report', PortPerformancePbdReportTab.getPbdPortPerformance_k_1_7_1_Report);
-router.get('/get-pbd-port-performance-k-1-7-2-report', PortPerformancePbdReportTab.getPbdPortPerformance_k_1_7_2_Report);
-router.get('/get-pbd-port-performance-k-1-7-3-report', PortPerformancePbdReportTab.getPbdPortPerformance_k_1_7_3_Report);
-
-router.get('/get-pbd-non-port-performance-k-1-19-1-report', PortPerformancePbdReportTab.getPbdPortPerformance_k_1_19_1_Report);
-router.get('/get-pbd-port-performance-k-1-19-2-report', PortPerformancePbdReportTab.getPbdPortPerformance_k_1_19_2_Report);
-router.get('/get-pbd-port-performance-k-1-19-3-report', PortPerformancePbdReportTab.getPbdPortPerformance_k_1_19_3_Report);
-
-//Container Turn Around Time
-router.get('/get-container-trt-port-performance-k-1-21-1-report', PortPerformanceContainerTrtReportTab.getContainerTrtPortPerformance_k_1_21_1_Report);
-router.get('/get-container-trt-port-performance-k-1-21-2-report', PortPerformanceContainerTrtReportTab.getContainerTrtPortPerformance_k_1_21_2_Report);
-router.get('/get-container-trt-port-performance-k-1-21-3-report', PortPerformanceContainerTrtReportTab.getContainerTrtPortPerformance_k_1_21_3_Report);
+// Old KPI Major Ports routes removed (QC 01-12-2026, KMP-B2/B3/B4): Major Ports data (userID in SQL),
+// old traffic / financial dashboards, top and least performing ports, traffic trend, K-1.x and K-12 to K-17
+// reports. No module permission or data scope, and the frontend no longer calls them. Replaced by /kpi/* above.
 
 //KPI Time Performance: replaced by the authenticated /kpi/port-performance/* routes
 // router.get('/get-kpi-time-performance-data', KpiTimePerformanceTab.getKpiTimePerformanceData);
@@ -1767,48 +1693,6 @@ router.get('/get-container-trt-port-performance-k-1-21-3-report', PortPerformanc
 // router.get('/get-major-ports', KpiTimePerformanceTab.getMajorPorts);
 // router.get('/get-kpi-types', KpiTimePerformanceTab.getKpiTypes);
 // router.get('/get-target-kpi-time-performance-list', KpiTimePerformanceTab.getTargetKpiTimePerformanceList);
-
-//KPI 12.1- 12.3
-router.get('/get-kpi-majorports-12-1-report', financialReportTab.getKPIMajorPorts_12_1);
-router.get('/get-kpi-majorports-12-2-report', financialReportTab.getKPIMajorPorts_12_2);
-router.get('/get-kpi-majorports-12-3-report', financialReportTab.getKPIMajorPorts_12_3);
-
-//KPI 13.1- 13.3
-router.get('/get-kpi-majorports-13-2-report', financialReportTab.getKPIMajorPorts_13_2);
-router.get('/get-kpi-majorports-13-3-report', financialReportTab.getKPIMajorPorts_13_3);
-
-
-//KPI 14.1- 14.3
-router.get('/get-kpi-majorports-14-2-report', financialReportTab.getKPIMajorPorts_14_2);
-router.get('/get-kpi-majorports-14-3-report', financialReportTab.getKPIMajorPorts_14_3);
-
-
-//KPI 15.1- 15.3
-router.get('/get-kpi-majorports-15-2-report', financialReportTab.getKPIMajorPorts_15_2);
-router.get('/get-kpi-majorports-15-3-report', financialReportTab.getKPIMajorPorts_15_3);
-
-//KPI 16.1- 16.3
-router.get('/get-kpi-majorports-16-2-report', financialReportTab.getKPIMajorPorts_16_2);
-router.get('/get-kpi-majorports-16-3-report', financialReportTab.getKPIMajorPorts_16_3);
-
-//KPI 17.1- 17.3
-router.get('/get-kpi-majorports-17-2-report', financialReportTab.getKPIMajorPorts_17_2);
-router.get('/get-kpi-majorports-17-3-report', financialReportTab.getKPIMajorPorts_17_3);
-
-//KPI 13.1- 13.3
-router.get('/get-kpi-majorports-13-1-report', financialReportTab.getKPIMajorPorts_13_1);
-
-//KPI 14.1- 14.3
-router.get('/get-kpi-majorports-14-1-report', financialReportTab.getKPIMajorPorts_14_1);
-
-//KPI 15.1- 15.3
-router.get('/get-kpi-majorports-15-1-report', financialReportTab.getKPIMajorPorts_15_1);
-
-//KPI 16.1- 16.3
-router.get('/get-kpi-majorports-16-1-report', financialReportTab.getKPIMajorPorts_16_1);
-
-//KPI 17.1- 17.3
-router.get('/get-kpi-majorports-17-1-report', financialReportTab.getKPIMajorPorts_17_1);
 
 // kpi 5.1
 const dgsPortRead = requireModulePermission("KPI_DGS", "read");
