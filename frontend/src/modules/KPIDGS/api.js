@@ -340,11 +340,5 @@ export const fetchReportKpi2_8_1 = () => api.get('/get-2-8-1-report');
 export const fetchReportKpi2_8_2 = () => api.get('/get-2-8-2-report');
 export const fetchReportKpi2_8_3 = () => api.get('/get-2-8-3-report');
 
-// K-2.9.x MTI Performance
-export const fetchReportKpi2_9_1 = () => api.get('/get-mti-master-data');
-export const fetchReportKpi2_9_2 = () => api.get('/get-mti-master-data');
-export const fetchReportKpi2_9_3 = () => api.get('/get-mti-master-data');
-export const fetchReportKpi2_9_4_1 = () => api.get('/get-mti-master-data');
-export const fetchReportKpi2_9_4_2 = () => api.get('/get-mti-master-data');
 
 export default api;
