@@ -133,11 +133,6 @@ const FETCH_BY_SLUG = {
   'flagging-yearly-trends': api.fetchReportKpi2_1_5,
   'sbfap-overview': api.fetchReportKpi2_2_0,
   'sbfap-ip-approved': api.fetchReportKpi2_2_1,
-  'sbfap-ip-in-process': api.fetchReportKpi2_2_2,
-  'sbfap-ip-rejected': api.fetchReportKpi2_2_3,
-  'sbfap-fr-approved': api.fetchReportKpi2_2_4,
-  'sbfap-fr-in-process': api.fetchReportKpi2_2_5,
-  'sbfap-fr-rejected': api.fetchReportKpi2_2_6,
   'exam-overall': api.fetchReportKpi2_3_1,
   'exam-monthly-trends': api.fetchReportKpi2_3_2,
   'exam-yearly-trends': api.fetchReportKpi2_3_3,
@@ -166,11 +161,7 @@ const FETCH_BY_SLUG = {
   'vessel-survey-performance': api.fetchReportKpi2_8_1,
   'vessel-survey-monthly-trends': api.fetchReportKpi2_8_2,
   'vessel-survey-yearly-trends': api.fetchReportKpi2_8_3,
-  'mti-performance': api.fetchReportKpi2_9_1,
-  'mti-stream-wise': api.fetchReportKpi2_9_2,
-  'mti-affiliation-wise': api.fetchReportKpi2_9_3,
-  'mti-placement-previous-fy': api.fetchReportKpi2_9_4_1,
-  'mti-placement-previous-fy-2': api.fetchReportKpi2_9_4_2,
+  
 };
 
 export default function ReportsIndex({ triggerNotification }) {
