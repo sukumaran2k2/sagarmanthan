@@ -1,6 +1,5 @@
 import { pool } from "../../db.js";
 import moment from 'moment';
-// moment().format();
 
 async function underTenderingReport(req, res) {
     const isSagarmalaFunded = req.params.isSagarmalaFunded;
@@ -9,7 +8,6 @@ async function underTenderingReport(req, res) {
     const request = conn.request();
     request.input("isSagarmalaFunded", isSagarmalaFunded);
 
-    console.log(isSagarmalaFunded, "isSagarmalaFunded")
 
     let firstDateCurrentFy, lastDateCurrentFy, lastDatePreviousFy;
     let currentDate = new Date();
@@ -367,7 +365,6 @@ async function underTenderingReport(req, res) {
         );
 
 
-        // res.json(result.recordset);
         const response = {
             columnAQuery: columnAQuery.recordset,
             projectDateUTQuery: projectDateUTQuery.recordset,
@@ -407,7 +404,6 @@ async function iwaiUnderTenderingReport(req, res) {
     
         // From 2014 to till date (Ten year data)
         let decadeCurrentDate = new Date().toISOString().split('T')[0];
-        // console.log(decadeCurrentDate, "decadeCurrentDate")
     
         if(currentMonth <= 3 && currentMonth >= 1)
         {
@@ -936,7 +932,6 @@ async function getDetailsUnderTenderingcol4(req, res) {
 
         // GET 31.03.2025
         lastDatePreviousFy = (currentYear) + "-03-31";
-        console.log(firstDateCurrentFy, lastDateCurrentFy, "firstDateCurrentFy, lastDateCurrentFy")
     }
 
     // AS ON DATE
@@ -987,7 +982,6 @@ async function getDetailsUnderTenderingcol4(req, res) {
     try {
         const getMainProjectQueryCol4 = await request.query(utCol4);
 
-        // res.json(result.recordset);
         const response = { getMainProjectQueryCol4: getMainProjectQueryCol4.recordset }
 
         res.json(response);
@@ -1031,7 +1025,6 @@ async function getDetailsUTbeginStage(req, res) {
 
         // GET 31.03.2025
         lastDatePreviousFy = (currentYear) + "-03-31";
-        console.log(firstDateCurrentFy, lastDateCurrentFy, "firstDateCurrentFy, lastDateCurrentFy")
     }
 
     // AS ON DATE
@@ -1108,7 +1101,6 @@ async function getDetailsUTbeginStage(req, res) {
     try {
         const getMainProjectQueryStage1 = await request.query(stage1);
 
-        // res.json(result.recordset);
         const response = { getMainProjectQueryStage1: getMainProjectQueryStage1.recordset }
 
         res.json(response);
@@ -1243,7 +1235,6 @@ async function getDetailsUTStageWise(req, res) {
     try {
         const getMainProjectQuery = await request.query(stageWise);
 
-        // res.json(result.recordset);
         const response = { getMainProject: getMainProjectQuery.recordset }
 
         res.json(response);
@@ -1289,7 +1280,6 @@ async function getGrandTotalUTcol4(req, res) {
 
         // GET 31.03.2025
         lastDatePreviousFy = (currentYear) + "-03-31";
-        console.log(firstDateCurrentFy, lastDateCurrentFy, "firstDateCurrentFy, lastDateCurrentFy")
     }
 
     // AS ON DATE
@@ -1386,7 +1376,6 @@ async function getGrandTotalUTcol4(req, res) {
     try {
         const getMainProjectQueryCol4 = await request.query(utCol4);
 
-        // res.json(result.recordset);
         const response = { getMainProjectQueryCol4: getMainProjectQueryCol4.recordset }
 
         res.json(response);
@@ -1434,7 +1423,6 @@ async function getGrandTotalUTbeginStage(req, res)
 
         // GET 31.03.2025
         lastDatePreviousFy = (currentYear) + "-03-31";
-        console.log(firstDateCurrentFy, lastDateCurrentFy, "firstDateCurrentFy, lastDateCurrentFy")
     }
 
     // AS ON DATE
@@ -1556,7 +1544,6 @@ async function getGrandTotalUTbeginStage(req, res)
     try {
         const getMainProjectQueryStage1 = await request.query(stage1);
 
-        // res.json(result.recordset);
         const response = { getMainProjectQueryStage1: getMainProjectQueryStage1.recordset }
 
         res.json(response);
@@ -1740,7 +1727,6 @@ async function getGrandTotalUTStageWise(req, res) {
     try {
         const getMainProjectQuery = await request.query(stageWise);
 
-        // res.json(result.recordset);
         const response = { getMainProject: getMainProjectQuery.recordset }
 
         res.json(response);

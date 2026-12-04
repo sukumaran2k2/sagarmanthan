@@ -29,7 +29,6 @@ async function addLastUpdatedDate(projectID, subProjectID, req, res)
 async function addContractPhysicalProgress(projectID, subProjectID, userID,  req, res) 
 {
 
-    console.log("called contract");
     const conn = await pool;
     const request = conn.request();
     request.input("projectID", projectID);
@@ -40,7 +39,6 @@ async function addContractPhysicalProgress(projectID, subProjectID, userID,  req
     {
         if (subProjectID == -1) 
         {
-            console.log("add contract progress")
 
             const result = await request.query(`INSERT INTO tbl_project_physical_progress(project_id, sub_project_id, physical_progress, progress_date, updated_by) 
             VALUES(@projectID, -1, 0, GETDATE(), @userID)`);

@@ -24,7 +24,7 @@ function noteScope(request, user) {
 }
 
 // created_by / updated_by and the delete log always name the signed-in user, never a value
-// from the request (QC MOPSW-BE-09). null means no usable login: answer 401.
+// from the request. null means no usable login: answer 401.
 function signedInUserId(req) {
   const id = Number(req.user?.userId);
   return Number.isInteger(id) && id > 0 ? id : null;
@@ -35,7 +35,7 @@ function serverError(res, action, err) {
   return res.status(500).json({ error: `Could not ${action}. Please try again.` });
 }
 
-// ---------- request validation (QC MOPSW-BE-10) ----------
+// ---------- request validation ----------
 
 // Subject, wing and division are required by the form; wing, division and stage must be
 // real rows in their masters, and the division must belong to the wing (the form only
@@ -461,7 +461,7 @@ async function editMopswCabinet(req, res) {
     const request = conn.request();
     request.input("mopswCabinetID", sql.Int, mopswCabinetID);
     bindNoteFields(request, body);
-    // Only a note inside the caller's data scope can be updated (QC MOPSW-BE-01). An id
+    // Only a note inside the caller's data scope can be updated. An id
     // outside it matches no row and is answered as "not found" below.
     const { joinSql, whereSql } = noteScope(request, req.user);
 
@@ -560,7 +560,7 @@ async function createCabinetNotesMopswStage(req, res) {
   try {
     const conn = await pool;
 
-    // The route proves the user may change some note's stage, not this one (QC MOPSW-BE-08)
+    // The route proves the user may change some note's stage, not this one
     if (!(await isNoteInScope(conn, req.user, cabinetNotesMopswID))) {
       return res.status(404).json({ error: "Cabinet note not found." });
     }
@@ -616,7 +616,7 @@ async function getMopswDocument(req, res) {
   request.input("mopswCabinetID", sql.Int, mopswCabinetID);
 
   try {
-    // Only documents of a note inside the caller's data scope (QC MOPSW-BE-04); for any
+    // Only documents of a note inside the caller's data scope; for any
     // other note the list is empty, the same answer as a note with no documents.
     const { joinSql, whereSql } = noteScope(request, req.user);
     const result = await request.query(`
@@ -638,7 +638,7 @@ async function deleteCabinetNotesMopsw(req, res) {
   const mopswCabinetID = parseId(req.params.cabinet_notes_mopsw_id);
   if (!mopswCabinetID) return res.status(400).json({ error: "Invalid cabinet note." });
 
-  // The log names the signed-in user, never the :userID in the address (QC MOPSW-BE-09)
+  // The log names the signed-in user, never the :userID in the address
   const userID = signedInUserId(req);
   if (!userID) return res.status(401).json({ error: "Unauthorized." });
 

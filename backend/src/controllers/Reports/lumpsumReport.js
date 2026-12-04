@@ -10,28 +10,6 @@ async function lumpsumReport(req, res) {
         const currentYr = new Date().getFullYear();
         const financialYear = new Date().getMonth() > 3 ? `${currentYr}-${currentYr + 1}` : `${currentYr - 1}-${currentYr}`;
 
-        // console.log(currentYr, financialYear, "financialYearfinancialYear")
-    //     SELECT 
-    //     tbl_lumpsum_activity.project_id AS projectId, 
-    //     project_name AS projectName, 
-    //     tbl_lump_sum.lumpsum_activity_id, 
-    //     tbl_lump_sum.activity_name, 
-    // SUM(tbl_lumpsum_activity.lumpsum_activity_cost) AS lumpsum_activity_cost,
-    //     SUM(tbl_sub_project.sub_sanctioned_cost) AS sub_sanctioned_cost
-    // FROM 
-    //     tbl_lumpsum_activity
-    // INNER JOIN 
-    //     tbl_lump_sum ON tbl_lump_sum.project_id = tbl_lumpsum_activity.project_id
-    // INNER JOIN 
-    //     tbl_sub_project ON tbl_sub_project.project_id = tbl_lumpsum_activity.project_id
-    // GROUP BY 
-    //     tbl_lumpsum_activity.project_id, 
-    //     project_name, 
-    //     tbl_lump_sum.lumpsum_activity_id, 
-    //     tbl_lump_sum.activity_name
-    // ORDER BY
-    //     tbl_lumpsum_activity.project_id, 
-    //     tbl_lump_sum.lumpsum_activity_id;
         let result = await request.query(` 
               	SELECT 
                 tbl_lump_sum.project_id AS project_id, 
@@ -57,7 +35,6 @@ async function lumpsumReport(req, res) {
           
         `);
 
-        // console.log(result, 'result')
         const rowData = result.recordset;
 
         if (rowData.length === 0) {
@@ -151,8 +128,6 @@ export default { lumpsumReport };
 
 
 
-// import { pool } from "../../db.js";
-// import moment from 'moment';
 
 
 // async function lumpsumReport(req, res) {
@@ -160,8 +135,6 @@ export default { lumpsumReport };
 //         const conn = await pool;
 //         const request = conn.request();
 
-//         const currentYr = new Date().getFullYear();
-//         const financialYear = new Date().getMonth() > 3 ? `${currentYr}-${currentYr + 1}` : `${currentYr - 1}-${currentYr}`;
 
 //         // console.log(currentYr, financialYear, "financialYearfinancialYear")
 //     //     SELECT 
@@ -226,12 +199,7 @@ export default { lumpsumReport };
           
 //         `);
 
-//         // console.log(result, 'result')
-//         const rowData = result.recordset;
 
-//         if (rowData.length === 0) {
-//             return res.status(404).json({ error: 'No data available' });
-//         }
 
     
 //         let columnDefs = [
@@ -330,7 +298,6 @@ export default { lumpsumReport };
 
 //         ];
 
-//         res.json({ columnDefs, rowData });
 
 //     } catch (err) {
 //         console.error(err.message);
@@ -338,5 +305,3 @@ export default { lumpsumReport };
 //     }
 // };
 
-
-// export default { lumpsumReport };

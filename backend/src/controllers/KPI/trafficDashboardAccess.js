@@ -2,7 +2,7 @@ import { getDataScope } from "../../middleware/dataScope.js";
 import Legacy from "./trafficDashboardLegacy.js";
 
 /**
- * KPI Major Ports — Traffic dashboard endpoints.
+ * KPI Major Ports - Traffic dashboard endpoints.
  *
  * The numbers come from the earlier portal's dashboard handlers (trafficDashboardLegacy.js,
  * copied verbatim). Those handlers trust their inputs and build parts of their SQL from the

@@ -1,5 +1,5 @@
 /**
- * KPI Major Ports — Financial Parameters fields, as on the earlier portal's form.
+ * KPI Major Ports - Financial Parameters fields, as on the earlier portal's form.
  * The server holds the same list (controllers/KPI/financialParameterEntry.js) and is the
  * one that stores the calculated values.
  *

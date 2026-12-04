@@ -508,7 +508,6 @@ const confirmRemoveRow = async () => {
         })),
       };
 
-      console.log('LumpSum Submit Payload:', payload);
 
       let response;
 

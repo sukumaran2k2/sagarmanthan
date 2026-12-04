@@ -2,7 +2,7 @@ import Legacy from "./financialDashboardLegacy.js";
 import { cleanFiscalYear, cleanMonths, resolveDashboardOrganisation } from "./trafficDashboardAccess.js";
 
 /**
- * KPI Major Ports — Financial dashboard endpoints.
+ * KPI Major Ports - Financial dashboard endpoints.
  *
  * The numbers come from the earlier portal's financial dashboard handlers
  * (financialDashboardLegacy.js, copied verbatim). The detail handler builds its SQL column

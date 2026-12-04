@@ -39,7 +39,6 @@ async function createFinancialParameter(req, res) {
     const financialYear = getFinancialYear(year, month);
 
     const conn = await pool;
-    // console.log(financialYear);
     const request = conn.request();
     request.input("organisationId", organisationId);
     request.input("year", year);
@@ -114,8 +113,6 @@ async function getFinancialParameter(req, res) {
             const orgResult = await request.query(`SELECT organisation_id FROM tbl_user WHERE user_id = @userID`);
             const organisationID = orgResult.recordset[0].organisation_id;
 
-            // const usersResult = await conn.query(`SELECT user_id FROM tbl_user WHERE organisation_id = ${organisationID}`);
-            // const userIDs = usersResult.recordset.map(user => user.user_id);
 
             request.input('organisationID', organisationID);
             query = `SELECT * from tbl_financial_parameter  WHERE organisation_id = @organisationID ORDER BY year DESC`;
@@ -279,8 +276,6 @@ async function getMonthlyFinancialParameter(req, res) {
             const orgResult = await request.query(`SELECT organisation_id FROM tbl_user WHERE user_id = @userID`);
             const organisationID = orgResult.recordset[0].organisation_id;
 
-            // const usersResult = await conn.query(`SELECT user_id FROM tbl_user WHERE organisation_id = ${organisationID}`);
-            // const userIDs = usersResult.recordset.map(user => user.user_id);
 
             request.input("organisationID", organisationID);
             query = `SELECT
@@ -370,8 +365,6 @@ async function getQuarterlyFinancialParameter(req, res) {
             const orgResult = await request.query(`SELECT organisation_id FROM tbl_user WHERE user_id = @userID`);
             const organisationID = orgResult.recordset[0].organisation_id;
 
-            // const usersResult = await conn.query(`SELECT user_id FROM tbl_user WHERE organisation_id = ${organisationID}`);
-            // const userIDs = usersResult.recordset.map(user => user.user_id);
 
             request.input("organisationID", organisationID);
 
@@ -464,8 +457,6 @@ async function getAnnuallyFinancialParameter(req, res) {
             const orgResult = await request.query(`SELECT organisation_id FROM tbl_user WHERE user_id = @userID`);
             const organisationID = orgResult.recordset[0].organisation_id;
 
-            // const usersResult = await conn.query(`SELECT user_id FROM tbl_user WHERE organisation_id = ${organisationID}`);
-            // const userIDs = usersResult.recordset.map(user => user.user_id);
 
             request.input("organisationID", organisationID);
 
@@ -539,15 +530,6 @@ async function getFilteredFinancialReport(req, res) {
         userID
       } = req.body;
   
-    //   console.log("FromFirstMonthCompare:", FromFirstMonthCompare);
-    //   console.log("FromFirstYearCompare:", FromFirstYearCompare);
-    //   console.log("TofirstMonthCompare:", TofirstMonthCompare);
-    //   console.log("TofirstYearCompare:", TofirstYearCompare);
-    //   console.log("frmSecMonthCompare:", frmSecMonthCompare);
-    //   console.log("frmSecYearCompare:", frmSecYearCompare);
-    //   console.log("ToSecMonthCompare:", ToSecMonthCompare);
-    //   console.log("ToSecYearCompare:", ToSecYearCompare);
-    //   console.log("userID:", userID);
   
       if (
         !FromFirstMonthCompare ||
@@ -564,7 +546,6 @@ async function getFilteredFinancialReport(req, res) {
           .json({ error: "Please fill all the filter fields." });
       }
   
-      console.log(userID);
       request.input('userID', userID);
       const userResult = await request.query(`
         SELECT role_id
@@ -574,7 +555,6 @@ async function getFilteredFinancialReport(req, res) {
   
       const { role_id } = userResult.recordset[0];
   
-    //   const request = conn.request();
   
       request.input("FromFirstYearCompare", FromFirstYearCompare);
       request.input("FromFirstMonthCompare", FromFirstMonthCompare);
@@ -588,7 +568,6 @@ async function getFilteredFinancialReport(req, res) {
       let query1, query2;
   
       if (await isWideRole(role_id)) {
-        console.log('Query worked 1');
         query1 = `
           SELECT
             year, 
@@ -632,7 +611,6 @@ async function getFilteredFinancialReport(req, res) {
             organisation_id, year;
         `;
       } else {
-        console.log('Query Worked 2');
         const orgResult = await request.query(`
           SELECT organisation_id 
           FROM tbl_user 
@@ -700,8 +678,6 @@ async function getFilteredFinancialReport(req, res) {
       const result1 = await request.query(query1);
       const result2 = await request.query(query2);
   
-      console.log(result1);
-      console.log(result2);
   
       res.json({ result1: result1.recordset, result2: result2.recordset });
     } catch (err) {
@@ -714,7 +690,6 @@ async function getFinancialChartData(req, res) {
     const financialYear = req.params.getCurrentFinancialYear;
     const conn = await pool;
 
-    // console.log('getCurrentFinancialYear', financialYear);
 
     try {
         const request = conn.request();
@@ -772,7 +747,6 @@ async function getFinancialFinYearChartData(req, res){
         WHERE annually_financial_year IS NOT NULL
         GROUP BY annually_financial_year;
     `);
-    // console.log('getFinancialChartData',result);
 
     res.json(result.recordset);
   } catch (err) {
@@ -1567,7 +1541,6 @@ async function getLeastFinancialPerformingPorts(req, res) {
             const updatetonneofLiquidbulk  = req.body.updatetonneofLiquidbulk ;
             const finanacialparameterID  = req.body.finanacialparameterID ;
             const userID = req.body.userID;
-            console.log(userID,"date")
         
 
 

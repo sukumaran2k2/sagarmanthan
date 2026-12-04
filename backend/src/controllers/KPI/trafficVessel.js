@@ -192,7 +192,6 @@ async function updateVesselTrafficData(req, res) {
         userId
     } = req.body;
 
-    console.log(req.body,"data")
 
     const conn = await pool;
 

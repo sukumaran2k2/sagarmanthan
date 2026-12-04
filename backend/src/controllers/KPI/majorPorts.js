@@ -15,14 +15,12 @@ const getFinancialYear = (year, month) => {
         financialYearEnd = `${year}`;
     }
 
-    // console.log(`Start: ${financialYearStart}, End: ${financialYearEnd}`);
 
     return `${financialYearStart} - ${financialYearEnd}`;
 };
 
 async function addMajorPortsData(req, res) {
     const data = req.body;
-    // console.log("data",data);
     const conn = await pool;
     const request = conn.request();
     const annuallyFinancialYear = getFinancialYear(data.financialYear, data.month);
@@ -303,7 +301,6 @@ async function addMajorPortsData(req, res) {
 // Function to get cargo handling data
 async function getMajorPortsData(req, res) {
     const conn = await pool;
-    // console.log("Function worked");
     try {
         const result = await conn.query(`SELECT * FROM tbl_major_ports ORDER BY financial_year DESC;`);
         res.json(result.recordset);
@@ -353,7 +350,6 @@ async function getMonthlyMajorPortsData(req, res) {
 async function getQuarterlyMajorPortsData(req, res) {
     const conn = await pool;
     const userID = req.params.userID;
-    // console.log(userID);
     
     try {
 

@@ -3,7 +3,7 @@ import { pool } from "../../db.js";
 import { dataScopePredicate } from "../../middleware/dataScope.js";
 
 // Issues carry no organisation_id, so the scope follows the creating user's organisation -
-// the same rule the Data List uses (QC PI-BE-03). Ministry / master scope sees every issue;
+// the same rule the Data List uses. Ministry / master scope sees every issue;
 // a user with no scope sees none. In the summaries it sits in the LEFT JOIN's ON clause, so
 // out-of-scope issues simply do not count and the wing / division rows keep their shape.
 const issueScope = (request, user) =>
@@ -256,27 +256,10 @@ async function getAssuranceWingWise (req, res)
     const inScope = issueScope(request, req.user);
     request.input("wingID", wingID);
     request.input("parliamentaryStage", parliamentaryStage);
-    // console.log('wingID', wingID);
-    // console.log('parliamentaryStage', parliamentaryStage);
     let query;
     try 
     {
-        // query = `
-        //         SELECT subject AS [Subject], file_number AS [File Number], assurance_number AS [Assurance Number],
-        //         parliament_house AS [Parliament House], name_of_mp AS [Name of the MP(s)] , extension_sought_date AS [Extension Sought up to],
-        //         received_at_ministry_date AS [Received At Ministry],
-        //         comment_soughted_date AS [Comments Sought], comment_received_date AS [Comments Received],
-        //         comment_soughted_wings AS [Extension Of Time Sought], implementation_report_furnished_date AS [Implementation Report Furnished / Request For Dropping],
-        //         matter_disposed_date AS [Matter Disposed], updated_date AS [Last Updated Date]       
-        //     FROM tbl_parliamentary_issue 
-        //         left JOIN mmt_wings on mmt_wings.wing_id = tbl_parliamentary_issue.wing
-        //         left JOIN mmt_division on mmt_division.division_id = tbl_parliamentary_issue.division
-        //         left JOIN mmt_parliamentary_stage on mmt_parliamentary_stage.parlia_stage_id = tbl_parliamentary_issue.stage_id
-        //     WHERE 
-        //         (wing = ${wingID}) AND (parliamentary_issue_type = 'Assurance' AND tbl_parliamentary_issue.stage_id = ${parliamentaryStage}) ;
-        //     `;
 
-        //     console.log('query', query);
 
         const result = await request.query(`
         SELECT 
@@ -307,9 +290,7 @@ async function getAssuranceWingWise (req, res)
             AND (parliamentary_issue_type = 'Assurance' AND tbl_parliamentary_issue.stage_id = @parliamentaryStage) AND ${inScope};
 
         `);
-        // res.json(result.recordset);
         const rowData = result.recordset; 
-        console.log('rowData',rowData); 
 
         if (rowData.length === 0) {
             return res.json({ columnDefs: [], rowData: [] });
@@ -341,10 +322,6 @@ async function getAssuranceWingWise (req, res)
 //         reply_send_date, debated_in_parliament, debated_in_parliament_date, implementation_report_furnished, implementation_report_furnished_date,
 //         matter_disposed, matter_disposed_date, remarks, tbl_parliamentary_issue.stage_id, updated_date
         
-//         FROM tbl_parliamentary_issue 
-//         INNER JOIN mmt_wings on mmt_wings.wing_id = tbl_parliamentary_issue.wing
-//         INNER JOIN mmt_division on mmt_division.division_id = tbl_parliamentary_issue.division
-//         INNER JOIN mmt_parliamentary_stage on mmt_parliamentary_stage.parlia_stage_id = tbl_parliamentary_issue.stage_id
         
 //         WHERE (wing = @wingID) AND (parliamentary_issue_type = 'Assurance' AND tbl_parliamentary_issue.stage_id = @parliamentaryStage) ;`);
 
@@ -440,10 +417,6 @@ catch(err)
 //         reply_send_date, debated_in_parliament, debated_in_parliament_date, implementation_report_furnished, implementation_report_furnished_date,
 //         matter_disposed, matter_disposed_date, remarks, tbl_parliamentary_issue.stage_id, updated_date
         
-//         FROM tbl_parliamentary_issue 
-//         INNER JOIN mmt_wings on mmt_wings.wing_id = tbl_parliamentary_issue.wing
-//         INNER JOIN mmt_division on mmt_division.division_id = tbl_parliamentary_issue.division
-//         INNER JOIN mmt_parliamentary_stage on mmt_parliamentary_stage.parlia_stage_id = tbl_parliamentary_issue.stage_id
         
 //         WHERE (division = @divisionID) AND (parliamentary_issue_type = 'Assurance' AND  tbl_parliamentary_issue.stage_id = @parliamentaryStage) ;
 
@@ -459,7 +432,6 @@ async function parliaMatterRaisedWingWise (req, res)
     const request = conn.request();
     const inScope = issueScope(request, req.user);
     request.input("issueType", issueType);
-    // console.log('issueType', issueType);
     try 
     {
         const result = await request.query(
@@ -535,7 +507,6 @@ async function parliaMatterDivisionWise (req, res)
             ORDER BY    
                 mmt_division.division_id
         ;`);
-        // res.json(result.recordset);
         const rowData = result.recordset;  
     
         if (rowData.length === 0) {
@@ -561,8 +532,6 @@ async function getMatterWingWise (req, res)
     const parliamentaryStage = req.params.parliamentaryStage;
     const IssueType = req.params.IssueType;
 
-    console.log('wingID',wingID);
-    console.log('parliamentaryStage',parliamentaryStage);
 
     const mappedStageId = matterStageIdForDrilldown(IssueType, parliamentaryStage);
     if (!mappedStageId) {

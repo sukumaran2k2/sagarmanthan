@@ -89,13 +89,9 @@ if (
 
 async function createLumpSumData(req, res) {
     try {
-        console.log("========== LUMPSUM API ==========");
-        console.log("Request Body:", JSON.stringify(req.body, null, 2));
-        console.log("Authenticated User:", req.user);
 
         const conn = await pool;
 
-        // const projectID = req.body.projectID;
         const projectID = String(req.body.projectID || '').trim();
         if (!projectID) {
     return res.status(400).json({
@@ -233,7 +229,6 @@ async function createLumpSumData(req, res) {
 //     const userID = req.body.userID;
 //     const lumpSumDataTab = JSON.parse(req.body.lumpSumDataTab);
 
-//     const conn = await pool;
 
 //     try {
 //         for (let p = 0; p < lumpSumDataTab.length; p++) {
@@ -242,17 +237,8 @@ async function createLumpSumData(req, res) {
 //             let activityCost = lumpSumDataTab[p].activityCost
 //             let activityDate = lumpSumDataTab[p].activityDate
 
-//             const request = conn.request();
 
-//             request.input("projectID", projectID);
-//             request.input("userID", userID);            
-//             request.input("projectName", projectName);
-//             request.input("activityName", activityName);
-//             request.input("activityCost", activityCost);
-//             request.input("activityDate", activityDate);
 
-//             const query = ` INSERT INTO tbl_lump_sum ( project_id, project_name, activity_name, activity_cost, activity_date, created_by) 
-//                     VALUES ( @projectID, @projectName, @activityName, @activityCost, @activityDate, @userID) `;
 
 //             const result = await request.query(query);
 //         }
@@ -264,7 +250,7 @@ async function createLumpSumData(req, res) {
 //     }
 // };
 
-// Organisation users only see lumpsum of their own organisation's projects (QC PRJ-BE-08),
+// Organisation users only see lumpsum of their own organisation's projects,
 // using the same rule as getLumpSumProjectList; Ministry / Master users and the superadmin see all.
 // Returns { denied } when the user has no usable scope, else the SQL filter to add.
 function lumpSumScope(user, request) {
@@ -360,7 +346,7 @@ async function editLumpSumData(req, res) {
       });
     }
 
-    // Same row checks as createLumpSumData (QC PRJ-BE-07)
+    // Same row checks as createLumpSumData
     for (let p = 0; p < lumpSumDataTab.length; p++) {
       const row = lumpSumDataTab[p] || {};
       if (!String(row.projectName ?? '').trim()) {
@@ -460,9 +446,7 @@ async function editLumpSumData(req, res) {
 //     const projectID = req.body.projectID;
 //     const userID = req.body.userID;
 
-//     const lumpSumDataTab = JSON.parse(req.body.lumpSumDataTab);
 
-//     const conn = await pool;
 
 //     try {
 //         for (let p = 0; p < lumpSumDataTab.length; p++) {
@@ -473,15 +457,7 @@ async function editLumpSumData(req, res) {
 //             let activityDate = lumpSumDataTab[p].activityDate
 
 
-//             const request = conn.request();
 
-//             request.input("lumpsumId", lumpsumId);
-//             request.input("projectID", projectID);
-//             request.input("userID", userID);            
-//             request.input("projectName", projectName);
-//             request.input("activityName", activityName);
-//             request.input("activityCost", activityCost);
-//             request.input("activityDate", activityDate);
 
 //             if (lumpsumId) {
 //                 // If lumpsumId exists, we perform an UPDATE operation
@@ -551,17 +527,11 @@ async function deleteLumpSumData(req, res) {
 // {
 //     const lumpsumId = req.params.lumpsumId;
 
-//     const conn = await pool;
-//     const request = conn.request();
 
-//     request.input("lumpsumId", lumpsumId);
-//     console.log(lumpsumId)
 
 //     try {
 //         const query = `DELETE tbl_lump_sum WHERE lumpsum_activity_id = @lumpsumId`;
 
-//         await request.query(query);
-//         res.sendStatus(200);
 
 //     }
 //     catch (err) {
@@ -598,7 +568,6 @@ async function createLumpSumActivityData(req, res) {
     const lumpSumActivityTab = JSON.parse(req.body.lumpSumActivityTab); // Array of activity data
 
     const conn = await pool;
-    // console.log(projectID, lumpSumDataTab)
 
     try {
         for (let p = 0; p < lumpSumActivityTab.length; p++) {
@@ -614,7 +583,6 @@ async function createLumpSumActivityData(req, res) {
             if (!subSantionedDate || subSantionedDate === "") {
                 subSantionedDate = null;
             }
-            // console.log(subSantionedDate, "subSantionedDate")
 
             // Create a new request object for each activity data
             const request = conn.request();
@@ -628,10 +596,8 @@ async function createLumpSumActivityData(req, res) {
             request.input("activityCost", activityCost);
             request.input("subProjectLumpsumID", subProjectLumpsumID);
 
-            console.log(subProjectLumpsumID, "subProjectLumpsumID")
             if(subProjectLumpsumID)
             {
-                console.log( "update")
                 const query = ` UPDATE tbl_lumpsum_activity
                     SET 
                         lumpsum_activity_cost = @activityCost
@@ -647,7 +613,6 @@ async function createLumpSumActivityData(req, res) {
             {
                 if (activityId && activityCost) 
                 {
-                    console.log( "activityCostactivityCost", "insert")
                     const query = `INSERT INTO tbl_lumpsum_activity (project_id, sub_project_id, sub_project_name, sub_santioned_date,
                     lumpsum_activity_id, lumpsum_activity_cost)
                     VALUES (@projectID, @subProjectId, @subProjectName, @subSantionedDate, @activityId, @activityCost) `;
@@ -672,7 +637,6 @@ async function createLumpSumActivityData(req, res) {
 async function getSubProActivityData(req, res) 
 {
     const projectID = req.params.projectID;
-    console.log(projectID, "projectID")
 
     const conn = await pool;
     const request = conn.request();

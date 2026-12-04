@@ -1,7 +1,7 @@
 import { FY_MONTHS, currentFinancialYear } from '../trafficConstants';
 
 /**
- * KPI Traffic & Port Performance dashboard — a copy of the earlier portal's
+ * KPI Traffic & Port Performance dashboard - a copy of the earlier portal's
  * trafficDashboard.html: same panels, cards, titles, fields and drill-downs.
  *
  * Data sources (one request each, shared by all panels):

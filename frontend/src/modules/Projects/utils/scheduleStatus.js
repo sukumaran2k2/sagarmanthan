@@ -10,7 +10,7 @@ export const SCHEDULE_STATUS = Object.freeze({
   OVERDUE: 'overdue',
   COMPLETED_ON_TIME: 'completed_on_time',
   COMPLETED_LATE: 'completed_late',
-  /** @deprecated Use COMPLETED_ON_TIME — kept for older imports. */
+  /** @deprecated Use COMPLETED_ON_TIME - kept for older imports. */
   ON_TIME: 'completed_on_time',
 });
 

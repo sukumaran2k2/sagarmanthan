@@ -1,7 +1,7 @@
 import fs from "fs";
 import { pool } from "../../db.js";
 
-// Checks shared by the DGLL / CSL / IMU / SCI edit and delete functions (QC KPI-05 / 08 / 09).
+// Checks shared by the DGLL / CSL / IMU / SCI edit and delete functions.
 // Table and column names come from the code, never from the request.
 
 // Before an edit: 'missing' when the record no longer exists, 'taken' when another record already
@@ -26,14 +26,14 @@ export function refuseEdit(res, check) {
         : res.status(409).json({ message: "An entry for this period already exists." });
 }
 
-// Deletes one KPI entry (QC KPI-08). A copy of the row goes to tbl_kpi_delete_log in the same
+// Deletes one KPI entry. A copy of the row goes to tbl_kpi_delete_log in the same
 // transaction as the delete, with the signed-in user as the deleter. Until sql/kpi-modules has
 // created that table, the copy is written to ./delete_log/<logFolder> as before, so no delete goes
 // unrecorded. Answers 400 (bad id), 404 (no such entry), 201 (deleted) or 500.
 export async function deleteKpiEntry(req, res, { table, idColumn, idParam, logFolder }) {
     const id = Number(req.params[idParam]);
     if (!Number.isInteger(id) || id <= 0) return res.status(400).json({ message: "Not a valid entry." });
-    const userId = req.user.userId; // the signed-in user, not a request value (QC KPI-02)
+    const userId = req.user.userId; // the signed-in user, not a request value
     try {
         const request = (await pool).request();
         request.input("entryId", id);

@@ -1,5 +1,5 @@
 /**
- * KPI Financial Dashboard — a copy of the earlier portal's financialDashboard.html (eight
+ * KPI Financial Dashboard - a copy of the earlier portal's financialDashboard.html (eight
  * cards) and detailedKPIFinancialDashboard.html (organisation-wise detail of one card).
  *
  * Data: GET /kpi/financial-parameters/dashboard/summary returns `${base}_current`,

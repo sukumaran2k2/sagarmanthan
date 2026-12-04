@@ -6,7 +6,7 @@ import { DATA_LIST_VIEWS } from '../pages/PortPerformance/portPerformanceConfig'
 import { createListActions, listState } from './listSlice';
 
 /**
- * KPI Major Ports — Port Performance store.
+ * KPI Major Ports - Port Performance store.
  * Keeps what must survive switching between the Port Performance tabs:
  *  - reference data (organisations, target KPI types), loaded once
  *  - filters, search, pagination and column visibility of each list
