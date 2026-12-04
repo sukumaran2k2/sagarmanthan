@@ -33,7 +33,6 @@ const BASE = '/admin/user-master-management';
 const mmt = (table) => ({ table, load: () => rbacApi.getMmtList(table) });
 
 const MASTERS = {
-   sourceOfFunding:      { label: 'Source of Funding',        note: 'Sources from which projects are funded.',    ...mmt('mmt_source_of_funding') },
    projectCategory: {
     label: 'Project Category',
     note: 'Categories used to classify projects.',
@@ -124,7 +123,7 @@ districts: {
   ],
 },
 
-    sourceOfFunding: {
+sourceOfFunding: {
   label: 'Source of Funding',
   note: 'Sources from which projects are funded.',
   ...mmt('mmt_source_of_funding'),
@@ -139,15 +138,9 @@ mpConstituency: {
   fields: [
     { name: 'mpc_name', label: 'MP Constituency Name', type: 'text', required: true, placeholder: 'Enter MP constituency name' },
     { name: 'state_id', label: 'State', type: 'select', required: true,
-      optionsFrom: 'mmt_state', optionValue: 'state_id', optionLabel: 'state_name', placeholder: '--Select State--' },
+      optionsFrom: 'mmt_state', optionValue: 'state_id', optionLabel: 'state_name',
+      placeholder: '--Select State--' },
   ],
-  load: async () => {
-  },
-}, 
-mpConstituency: {
-  label: 'MP Constituency',
-  note: 'Parliamentary constituencies.',
-  ...mmt('mmt_mp_constituency'),
   load: async () => {
     const [list, states] = await Promise.all([
       rbacApi.getMmtList('mmt_mp_constituency'),
@@ -165,7 +158,6 @@ mpConstituency: {
 },
   fundingAgencies:      { label: 'Funding Agencies',         note: 'Agencies that fund projects.',               ...mmt('mmt_funding_agency') },
   implementingAgencies: { label: 'Implementing Agencies',    note: 'Agencies that implement projects.',          ...mmt('mmt_implementing_agency') },
-  schemes:              { label: 'Schemes',                  note: 'Government schemes.',                        ...mmt('mmt_scheme') },
    projectOutputs:       { label: 'Project Output & Outcome', note: 'Outputs and outcomes tracked for projects.', ...mmt('mmt_output') },
     projectOutcomes: {
     label: 'Project Outcome',
