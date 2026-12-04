@@ -30,27 +30,8 @@ async function createMmt(req, res) {
             query = "INSERT into mmt_digital_portals (portal_name, portal_category) values (@name, @portalCategory)";
             break;
 
-        case "mmt_nationalwaterways":
-            query = "INSERT into mmt_nationalwaterways (nationalwaterways_name) values (@name)";
-            break;
-
-        case "mmt_terminal_jetty":
-            type = req.body.type;
-            nationalWaterway = req.body.nationalWaterway;
-            state = req.body.state;
-            district = req.body.district;
-            latitude = req.body.latitude;
-            longitude = req.body.longitude;
-
-            request.input("type", type);
-            request.input("nationalWaterway", nationalWaterway);
-            request.input("state", state);
-            request.input("district", district);
-            request.input("latitude", latitude);
-            request.input("longitude", longitude);
-
-            query = "INSERT into mmt_terminal_jetty (terminal_name, type, national_waterway_id, state_id, district_id, latitude, longitude) OUTPUT INSERTED.terminal_id values (@name, @type, @nationalWaterway, @state, @district, @latitude, @longitude)";
-            break;
+       
+    
 
         case "mmt_project_category": {
             // project_category_id is not an IDENTITY column, and broad_category_id and status are
@@ -157,9 +138,7 @@ async function createMmt(req, res) {
             query = "INSERT into mmt_clearance (clearance_name) values (@name)";
             break;
 
-        case "mmt_dredger":
-            query = "INSERT into mmt_dredger (dredger_name) values (@name)";
-            break;
+
 
         case "mmt_survey_vessel":
             query = "INSERT into mmt_survey_vessel (surveyVessel_name) values (@name)";
@@ -247,24 +226,16 @@ async function createMmt(req, res) {
             break;
 }
 
-    try {
-        const result = await request.query(query);
 
-        if (tid === "mmt_terminal_jetty") {
-            const terminal_id = result.recordset[0].terminal_id;
-            res.status(201).json({ terminal_id });
-        } else {
-            res.sendStatus(201);
-        }
-        // const result = await request.query(`INSERT INTO ${tid} (source_of_funding_name) VALUES (@name)`);
-        // res.sendStatus(200);
+    try {
+        await request.query(query);
+        res.sendStatus(201);
     }
     catch (err) {
         console.log(err);
         return res.sendStatus(500);
     }
-};
-
+}; 
 async function getDropDownData(req, res) {
     const conn = await pool;
     const tid = req.params.tid;
@@ -290,13 +261,6 @@ async function getDropDownData(req, res) {
             query = "SELECT cargo_id, cargo_name FROM mmt_cargo WHERE status = 1";
             break;
 
-        case "mmt_nationalwaterways":
-            query = "SELECT nationalwaterways_id, nationalwaterways_name FROM mmt_nationalwaterways WHERE status = 1";
-            break;
-
-        case "mmt_terminal_jetty":
-            query = "SELECT terminal_id, terminal_name FROM mmt_terminal_jetty WHERE status = 1";
-            break;
 
         case "mmt_state":
             query = "SELECT state_id, state_name FROM mmt_state WHERE status = 1 ORDER BY state_name";
@@ -425,9 +389,7 @@ async function getDropDownData(req, res) {
             query = "SELECT Initiaitive_ID, Initiaitive_name FROM mmt_new_initiatives";
             break;
 
-        case "mmt_dredger":
-            query = "SELECT dredger_id, dredger_name FROM mmt_dredger WHERE status = 1 ORDER BY dredger_name";
-            break;
+    
 
         case "mmt_survey_vessel":
             query = "SELECT surveyVessel_id, surveyVessel_name FROM mmt_survey_vessel WHERE status = 1 ORDER BY surveyVessel_name";
@@ -717,9 +679,6 @@ async function getMmt(req, res) {
             query = "SELECT * FROM mmt_source_of_funding";
             break;
 
-        case "mmt_nationalwaterways":
-            query = "SELECT * FROM mmt_nationalwaterways";
-            break;
 
         case "mmt_digital_portals":
             query = "SELECT * FROM mmt_digital_portals";
@@ -727,10 +686,6 @@ async function getMmt(req, res) {
 
         case "mmt_cargo":
             query = "SELECT * FROM mmt_cargo";
-            break;
-
-        case "mmt_terminal_jetty":
-            query = "SELECT * FROM mmt_terminal_jetty";
             break;
 
         case "mmt_project_category":
@@ -800,9 +755,7 @@ async function getMmt(req, res) {
             query = "SELECT * FROM mmt_ministry";
             break;
 
-        case "mmt_dredger":
-            query = "SELECT * FROM mmt_dredger";
-            break;
+   
 
         case "mmt_survey_vessel":
             query = "SELECT * FROM mmt_survey_vessel";
@@ -928,9 +881,6 @@ async function updateMmt(req, res)
         query = "UPDATE mmt_source_of_funding SET source_of_funding_name = @name, status = COALESCE(@status, status) WHERE source_of_funding_id = @ID";
         break;
 
-        case "mmt_nationalwaterways":
-            query = "UPDATE mmt_nationalwaterways SET nationalwaterways_name = @name WHERE nationalwaterways_id = @ID";
-            break;
 
         case "mmt_digital_portals":
             request.input("portalCategory", portalCategory);
@@ -941,21 +891,6 @@ async function updateMmt(req, res)
             query = "UPDATE mmt_cargo SET cargo_name = @name WHERE cargo_id = @ID";
             break;
 
-        case "mmt_terminal_jetty":
-            const type = req.body.type;
-            const nationalWaterway = req.body.nationalWaterway;
-            const state = req.body.state;
-            const latitude = req.body.latitude;
-            const longitude = req.body.longitude;
-
-            request.input("type", type);
-            request.input("nationalWaterway", nationalWaterway);
-            request.input("state", state);
-            request.input("district", district);
-            request.input("latitude", latitude);
-            request.input("longitude", longitude);
-            query = "UPDATE mmt_terminal_jetty SET terminal_name = @name, type = @type, national_waterway_id = @nationalWaterway, state_id = @state, district_id = @district, latitude = @latitude, longitude = @longitude WHERE terminal_id = @ID";
-            break;
 
         case "mmt_project_category":
             query = "UPDATE mmt_project_category SET project_category_name = @name, broad_category_id = COALESCE(@broadCategoryId, broad_category_id), status = COALESCE(@status, status) WHERE project_category_id = @ID";
@@ -1028,9 +963,6 @@ async function updateMmt(req, res)
             query = "UPDATE mmt_ministry SET ministry_name = COALESCE(@name, ministry_name), status = COALESCE(@status, status) WHERE ministry_id = @ID";
             break;
 
-        case "mmt_dredger":
-            query = "UPDATE mmt_dredger SET dredger_name = @name WHERE dredger_id = @ID";
-            break;
 
         case "mmt_survey_vessel":
             query = "UPDATE mmt_survey_vessel SET surveyVessel_name = @name WHERE surveyVessel_id = @ID";
@@ -1116,9 +1048,6 @@ async function toggleStatusMmt(req, res) {
             query = "UPDATE mmt_source_of_funding SET status = @status WHERE source_of_funding_id = @rowID";
             break;
 
-        case "mmt_nationalwaterways":
-            query = "UPDATE mmt_nationalwaterways SET status = @status WHERE nationalwaterways_id = @rowID";
-            break;
 
         case "mmt_digital_portals":
             query = "UPDATE mmt_digital_portals SET status = @status WHERE digital_portal_id = @rowID";
@@ -1126,10 +1055,6 @@ async function toggleStatusMmt(req, res) {
 
         case "mmt_cargo":
             query = "UPDATE mmt_cargo SET status = @status WHERE cargo_id = @rowID";
-            break;
-
-        case "mmt_terminal_jetty":
-            query = "UPDATE mmt_terminal_jetty SET status = @status WHERE terminal_id = @rowID";
             break;
 
         case "mmt_project_category":
@@ -1198,10 +1123,6 @@ async function toggleStatusMmt(req, res) {
 
         case "mmt_ministry":
             query = "UPDATE mmt_ministry SET status = @status WHERE ministry_id = @rowID";
-            break;
-
-        case "mmt_dredger":
-            query = "UPDATE mmt_dredger SET status = @status WHERE dredger_id = @rowID";
             break;
 
         case "mmt_survey_vessel":
@@ -1324,9 +1245,6 @@ async function getDropDownAllValues(req, res) {
             query = "SELECT Initiaitive_ID, Initiaitive_name FROM mmt_new_initiatives";
             break;
 
-        case "mmt_dredger":
-            query = "SELECT dredger_id, dredger_name FROM mmt_dredger WHERE status = 1 ORDER BY dredger_name";
-            break;
 
         case "mmt_survey_vessel":
             query = "SELECT surveyVessel_id, surveyVessel_name FROM mmt_survey_vessel WHERE status = 1 ORDER BY surveyVessel_name";
