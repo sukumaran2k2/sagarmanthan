@@ -173,7 +173,7 @@ import KpiTimePerformanceTab from "./controllers/KPI/kpiTimePerformance.js";
 import RenewableEnergyEntry from "./controllers/KPI/renewableEnergyEntry.js";
 import MMDTab from "./controllers/KPI/mmdMaster.js";
 import VesselSurveyTab from "./controllers/KPI/k_2_8.js";
-import MTIMasterTab from "./controllers/KPI/mtiMaster.js";
+
 import CourseMasterTab from "./controllers/KPI/courseMaster.js";
 import KpiDGS_2_2_Tab from "./controllers/KPI/DGS_2_2.js";
 // import KpiDGS_2_9_Tab from "./controllers/KPI/DGS_2_9.js";
@@ -1782,11 +1782,6 @@ router.get('/get-vessel-survey-data/:id', auth, dgs28Read, VesselSurveyTab.getVe
 router.put('/update-vessel-survey-data', auth, requireModulePermission("KPI_DGS", "update"), VesselSurveyTab.updateVesselSurveyData);
 router.delete("/delete-2-8-data/:id", auth, requireModulePermission("KPI_DGS", "delete"), VesselSurveyTab.deleteDgsKpi2_8_Data);
 
-//MTI Master (DGS administrative data)
-router.post('/submit-mti-master-data', auth, dgsSave, MTIMasterTab.submitMTIMasterData);
-router.get('/get-mti-master-data', auth, dgsReportRead, MTIMasterTab.getMTIMasterData);
-router.get('/get-mti-master-data-by-id/:mtiId', auth, dgsReportRead, MTIMasterTab.getMTIMasterDataById);
-router.put('/update-mti-master-data', auth, dgsUpdate, MTIMasterTab.updateMTIMasterData);
 
 //MTI course master (DGS administrative data)
 router.post('/submit-course-master-data', auth, dgsSave, CourseMasterTab.submitCourseMasterData);
