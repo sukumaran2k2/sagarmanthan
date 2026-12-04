@@ -2598,12 +2598,6 @@ router.get('/OVD-init-drop/:wingID/:orgID/:vision/:priority/:vibhasID/:mivChapte
 router.get('/get-ovod-add-data/:goalA1/:a2Intervention/:goalB1/:interventionB2/:type/:impId', ovodRead, OVDDataTab.getAddOVDData);
 
 
-// chatbot
-router.get('/get-chatbot-module-groups', dashboardController.getChatbotModuleGroups);
-router.get('/get-chatbot-modules/:groupId', dashboardController.getChatbotModules);
-router.get('/get-logical-queries-mail/:moduleId', dashboardController.getLogicalQueriesEmail);
-router.get('/get-cc-logical-queries-mail/:moduleId', dashboardController.getCCEmailsForLogicalQueries);
-router.get('/get-module-name/:moduleId', dashboardController.getModuleName);
 // Own details only: the id in the address is replaced with the signed-in user
 router.get('/get-user-details-for-mail/:userId', auth, pinOwnUser("userId"), dashboardController.getUserDetailsForMail);
 
