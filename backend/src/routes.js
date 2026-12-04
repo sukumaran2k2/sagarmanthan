@@ -17,7 +17,6 @@ import userModuleCrud from "./controllers/RBAC/userModuleCrud.js";
 import { getOrgModulePermissionLog, getUserModuleCrudLog } from "./controllers/RBAC/rbacAudit.js";
 
 
-import terminalImageUploaderTab from "./controllers/MasterManagement/terminalImageUploader.js";
 
 //Dashboard Data Entry Status
 import dashboardController from "./controllers/Dashboard/dashboard.js";
@@ -298,8 +297,6 @@ router.put("/mmt-status", requireSuperAdmin, masterTable.toggleStatusMmt);
 
 router.get("/allvalue-dropdown/:tid", masterTable.getDropDownAllValues);
 
-//Terminal/Jetty image uploader
-router.post("/terminal-image-uploader", requireSuperAdmin, terminalImageUploaderTab.upload.single('imageFile'), terminalImageUploaderTab.terminalImageUploader);
 
 router.post("/createuser", auth, guardManagedUser({ checkNewRole: true }), userTable.createuser);
 router.get("/userlist", auth, requireSuperAdmin, userTable.getUserData);
