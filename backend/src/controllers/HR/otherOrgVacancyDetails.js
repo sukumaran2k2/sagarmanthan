@@ -826,12 +826,6 @@ async function fileUploadVacancyDetails(req, res) {
  
         const fileId = fileIdResult.recordset[0].Uploaded_File_id;
  
-        // const classesResult = await transaction.request().query(`SELECT class_id, class FROM mmt_class`);
-        // const classMap = {};
-        // classesResult.recordset.forEach(row => {
-        //     classMap[row.class.trim()] = row.class_id;
-        // });
- 
         const seenStaffIDs = new Set();
         // Insert each row
         for (const row of data) {
