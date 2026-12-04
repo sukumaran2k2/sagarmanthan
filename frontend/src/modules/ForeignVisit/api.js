@@ -25,10 +25,6 @@ export function fetchForeignVisitDocuments(id) {
   return axiosInstance.get(`/get-OFV-upload/${id}`);
 }
 
-export function fetchForeignVisitDetail(id) {
-  return axiosInstance.get(`/get-OFV-detail/${id}`);
-}
-
 // ── Create & stage updates ──
 
 export function createForeignVisit(payload) {

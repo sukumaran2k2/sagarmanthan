@@ -1806,40 +1806,6 @@ async function getDetailNameOFVReport(req, res){
         return res.sendStatus(500);
     }
 }
-
-async function getDetailedInfoOFV(req, res) {
-    try {
-        const conn = await pool;
-        const request = conn.request();
-
-        request.input('id', sql.Int, Number(req.params.id));
-
-        const scope = getDataScope(request, req.user, {
-            strategy: 'directOrgColumn',
-            alias: 'ofv',
-            orgColumn: 'organisation'
-        });
-
-        const query = `
-            SELECT
-                ofv.sponsoring_agency AS [Sponsoring Agency],
-                ofv.sanctioned_authority AS [Sanctioned Authority],
-                ofv.cities_name AS [Cities Visited],
-                ofv.Remarks
-            FROM tbl_official_foreign_visit ofv
-            WHERE ofv.id = @id
-            ${scope.whereSql}
-        `;
-
-        const result = await request.query(query);
-
-        return res.json(result.recordset);
-    } catch (err) {
-        console.error('Error in getDetailedInfoOFV:', err);
-        return res.sendStatus(500);
-    }
-}
-
 //---------------------------------------------------------------------------- Download logic ----------------------------------------------------------
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1863,7 +1829,7 @@ async function downloadTour(req, res) {
 
         request.input('fileName', sql.NVarChar, fileName);
 
-        const scope = getDataScope(request, req.user, { 
+        const scope = applyDataScope(request, req.user, { 
             strategy: 'directOrgColumn', 
             alias: 'ofv', 
             orgColumn: 'organisation' });
@@ -1939,19 +1905,6 @@ function generateUniqueFileName(originalFileName) {
     
     return `${baseFileName}_${day}${month}${year}_${hours}${minutes}${seconds}.${fileExtension}`;
 }
-
-// function deleteFile(fileName) {
-//     if (fileName) {
-//         const filePath = `fileuploads/Official_Foreign_Visit/${fileName}`;
-//         if (fs.existsSync(filePath)) {
-//             fs.unlinkSync(filePath); 
-//         }
-//     }
-//     if (fileName && fs.existsSync(fileName.path)) {
-//         fs.unlinkSync(fileName.path); 
-//     }
-// }
-
 
 function deleteFile(fileName) {
     if (!fileName || typeof fileName !== 'string') {
@@ -2057,32 +2010,28 @@ async function getCountOFV(req, res) {
 
     try {
         let whereClause = [];
-    whereClause.push("(check_sanctioned = 1 OR check_sanctioned IS NULL)");
-    // if (roleId == 6 || roleId == 7) {
-    //     whereClause.push("organisation = @orgID");
-    // }
-    const wideRole = await isWideRole(Number(roleId));
-    const numericOrgID = Number(orgID);
+        whereClause.push("(check_sanctioned = 1 OR check_sanctioned IS NULL)");
+        const wideRole = await isWideRole(Number(roleId));
+        const numericOrgID = Number(orgID);
 
-    if (!wideRole) {
-        if (numericOrgID > 0) {
+        if (!wideRole) {
+            if (numericOrgID > 0) {
+                whereClause.push("organisation = @orgID");
+            } else {
+                whereClause.push("1 = 0");
+            }
+        } else if (numericOrgID > 0) {
             whereClause.push("organisation = @orgID");
-        } else {
-            whereClause.push("1 = 0");
         }
-    } else if (numericOrgID > 0) {
-        whereClause.push("organisation = @orgID");
-    }
-    if (year !== 0 && year) {
-        whereClause.push("year = @year");
-    }
-    if (desigID !== 0 && desigID) {
-        whereClause.push("designation_organisation = @desigID");
-    }
-    if (officerName !== '0' && officerName) {
-        whereClause.push("name = @officerName");
-    }
-
+        if (year !== 0 && year) {
+            whereClause.push("year = @year");
+        }
+        if (desigID !== 0 && desigID) {
+            whereClause.push("designation_organisation = @desigID");
+        }
+        if (officerName !== '0' && officerName) {
+            whereClause.push("name = @officerName");
+        }
 
         let whereCatgeoryCondition = whereClause.length > 0 ? 'WHERE ' + whereClause.join(' AND ') : '';
 
@@ -2537,7 +2486,7 @@ const officialForeignVisitTab = {
     getOFVData, getUpdateOFVData, getOFVReport,
     addOFVData, upload, addOFVDocument, 
     downloadTour, getDetailYearOFVReport, getDetailNameOFVReport,
-    getDetailedInfoOFV, getOFVChart, getCountOFV, getOnGoingListOFV,getUploadData,
+    getOFVChart, getCountOFV, getOnGoingListOFV,getUploadData,
     updateProposedInformation,updateSanctionedInfo,updateVisitTab
 };
 

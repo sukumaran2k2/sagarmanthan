@@ -724,7 +724,7 @@ router.post("/get-OFV-report/:orgID/:roleId", fvRead, officialForeignVisitTab.ge
 router.get("/get-OFV-update/:ID", fvRead, officialForeignVisitTab.getUpdateOFVData);
 router.get("/get-OFV-year/:year/:type", fvRead, officialForeignVisitTab.getDetailYearOFVReport);
 router.get("/get-OFV-name/:name/:type", fvRead, officialForeignVisitTab.getDetailNameOFVReport);
-router.get("/get-OFV-detail/:id", fvRead, officialForeignVisitTab.getDetailedInfoOFV);
+// router.get("/get-OFV-detail/:id", fvRead, officialForeignVisitTab.getDetailedInfoOFV);
 router.get("/get-foreign-chart/:orgID/:roleId/:desigID/:officerName", fvRead, officialForeignVisitTab.getOFVChart);
 router.post("/get-foreign-count", fvRead, officialForeignVisitTab.getCountOFV);
 router.get("/get-foreign-onGoing/:orgID/:roleId/:desigID/:officerName", fvRead, officialForeignVisitTab.getOnGoingListOFV);
