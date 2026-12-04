@@ -403,8 +403,7 @@ const KPI_TABLES_BY_ORGANISATION = {
   [KPI_BY_FINANCIAL_YEAR.DGS]: [
     "tbl_kpi_dgs_entry_exit", "tbl_kpi_dgs_entry_exit_log", "tbl_kpi_incident_prev_curr_year",
     "tbl_kpi_incident_year_wise", "tbl_kpi_incident_country_wise", "tbl_kpi_vessel_incident",
-    "tbl_vessel_survey", "mmt_mti", "mmt_mti_course", "tbl_kpi_dgs_2_9_capacity_utilisation",
-    "tbl_kpi_dgs_2_9_placement_record",
+    "tbl_vessel_survey", "mmt_mti", "mmt_mti_course",
   ],
   [KPI_BY_FINANCIAL_YEAR.CSL]: [
     "tbl_csl_vessels_built", "tbl_csl_ship_building_orders", "tbl_csl_ship_delivery_performance",
