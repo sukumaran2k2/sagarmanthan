@@ -119,94 +119,6 @@ async function getDashboardDataEntryStatus(req,res){
     }
 };
 
-async function getChatbotModuleGroups(req, res){
-    const conn = await pool;
-    const request = conn.request();
-
-    try {
-
-        const result = await request.query(`SELECT * from mmt_chatbot_module_group;`);
-
-        res.json(result.recordset);
-    }
-    catch (err) {
-        console.log(err);
-        return res.sendStatus(500);
-    }
-};
-
-async function getChatbotModules(req, res){
-    const conn = await pool;
-    const request = conn.request();
-
-    const groupId = req.params.groupId;
-
-    try {
-
-        const result = await request.input("groupId", groupId).query(`SELECT * from mmt_chatbot_module where module_group_id = @groupId`);
-
-        res.json(result.recordset);
-    }
-    catch (err) {
-        console.log(err);
-        return res.sendStatus(500);
-    }
-};
-
-async function getLogicalQueriesEmail(req, res){
-    const conn = await pool;
-    const request = conn.request();
-
-    const moduleId = req.params.moduleId;
-    let result;
-    try {
-
-        result = await request.input("moduleId", moduleId).query(`SELECT logical_queries_mail from mmt_chatbot_mail where module_id = @moduleId`);
-
-        res.json(result.recordset);
-    }
-    catch (err) {
-        console.log(err);
-        return res.sendStatus(500);
-    }
-};
-
-async function getCCEmailsForLogicalQueries(req, res){
-    const conn = await pool;
-    const request = conn.request();
-
-    const moduleId = req.params.moduleId;
-    let result;
-    try {
-
-        result = await request.input("moduleId", moduleId).query(`SELECT logical_queries_mail_cc from mmt_chatbot_mail_cc where module_id = @moduleId`);
-
-        res.json(result.recordset);
-    }
-    catch (err) {
-        console.log(err);
-        return res.sendStatus(500);
-    }
-};
-
-async function getModuleName(req, res){
-    const conn = await pool;
-    const request = conn.request();
-
-    const moduleId = req.params.moduleId;
-    let result;
-    try {
-
-        result = await request.input("moduleId", moduleId).query(`SELECT module_name from mmt_chatbot_module where module_id = @moduleId`);
-
-        res.json(result.recordset);
-    }
-    catch (err) {
-        console.log(err);
-        return res.sendStatus(500);
-    }
-};
-
 async function getUserDetailsForMail(req, res) {
     const conn = await pool;
     const request = conn.request();
@@ -238,4 +150,4 @@ async function getUserDetailsForMail(req, res) {
 }
 
 // The old home dashboard handlers were replaced by homeDashboard.js (GET /home-dashboard).
-export default { getDashboardDataEntryStatus, getChatbotModuleGroups, getChatbotModules, getLogicalQueriesEmail, getCCEmailsForLogicalQueries, getModuleName, getUserDetailsForMail, getDashboardCourtCaseStatus };
+export default { getDashboardDataEntryStatus, getUserDetailsForMail, getDashboardCourtCaseStatus };
