@@ -42,8 +42,8 @@ async function createNewProject(req, res)
         const newProjectOutputUnits = normalizeStr(req.body.newProjectOutputUnits);
         let projectOutcome = normalizeStr(req.body.projectOutcome);
         const newProjectOutcomeUnits = normalizeStr(req.body.newProjectOutcomeUnits);
-        const nameOfPromoter         = normalizeStr(req.body.nameOfPromoter ?? '').trim() || null;
-        const nameOfConcessionaire   = normalizeStr(req.body.nameOfConcessionaire ?? '').trim() || null;
+        const nameOfPromoter = normalizeStr(req.body.nameOfPromoter);
+        const nameOfConcessionaire = normalizeStr(req.body.nameOfConcessionaire);
         const capacityAddition = normalizeNum(req.body.capacityAddition);
         let sourceOfFunding = normalizeArr(req.body.sourceOfFunding);
         let gbsComponents = normalizeNum(req.body.gbsComponents);
