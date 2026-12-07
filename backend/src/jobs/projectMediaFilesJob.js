@@ -25,7 +25,6 @@ import { pool } from '../db.js';
 const BACKEND_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const UPLOADS_DIR = path.join(BACKEND_ROOT, 'fileuploads');
 const PROJECT_DOCUMENTS_DIR = path.join(UPLOADS_DIR, 'Project_Documents');
-const CLEARANCE_DIR = path.join(UPLOADS_DIR, 'Clearance_Document');
 export const MEDIA_ZIP_DIR = path.join(UPLOADS_DIR, 'project-media-files-download');
 
 const LINK_VALID_HOURS = 3;
@@ -41,6 +40,7 @@ const UNDER_TENDERING_FOLDERS = [
     'Tender_Notice_Issued',
     'Technical_Evaluation_Completed',
     'Financial_Evaluation_Completed',
+    'Sanction_Of_Competent_Authority',
     'Work_Awarded',
     'Contract_Agreement_Signed',
 ];
@@ -51,17 +51,16 @@ const PROJECT_FILES_SQL = `
         tbl_sub_project.sub_project_id,
         tbl_project.on_sub_project_available,
         document_type,
-        document_name,
-        clearance_document
+        document_name
     FROM tbl_project
     LEFT JOIN tbl_sub_project
         ON tbl_sub_project.project_id = tbl_project.project_id
+    -- Only the row's own documents: a main project gets those saved with sub_project_id '-1',
+    -- a sub-project only its own (matching on project_id alone gave every sub-project the
+    -- documents of its sibling sub-projects)
     LEFT JOIN tbl_project_document
-        ON tbl_project.project_id = tbl_project_document.project_id
-        OR tbl_sub_project.sub_project_id = tbl_project_document.sub_project_id
-    LEFT JOIN tbl_project_clearances
-        ON tbl_project.project_id = tbl_project_clearances.project_id
-        OR tbl_sub_project.sub_project_id = tbl_project_clearances.sub_project_id
+        ON tbl_project_document.project_id = tbl_project.project_id
+        AND tbl_project_document.sub_project_id = ISNULL(tbl_sub_project.sub_project_id, N'-1')
     WHERE
         (
             (tbl_sub_project.sub_project_id IS NOT NULL AND tbl_sub_project.sub_status = 1)
@@ -141,15 +140,15 @@ async function removeFile(filePath) {
     }
 }
 
-// Folders and files of the ZIP, laid out as the Python script did:
+// Folders and files of the ZIP, laid out as the Python script did
+// (minus the Clearance folder, since the Clearance section was removed from Projects):
 //   <project or sub-project id>/Basic Information/<document>
-//   <project or sub-project id>/Clearance/<clearance document>
 //   <project or sub-project id>/Under Tendering/<stage>.pdf
 async function collectZipEntries(projectRows) {
     const folders = new Set();
     const files = new Map(); // name in ZIP -> file on disk (same name twice = copied once)
 
-    // The query repeats each project many times (one row per document x clearance), so every
+    // The query repeats each project many times (one row per document), so every
     // path on disk is checked once and remembered
     const checked = new Map();
     const isFile = (filePath) => {
@@ -164,7 +163,6 @@ async function collectZipEntries(projectRows) {
 
         folders.add(`${base}/`);
         folders.add(`${base}/Basic Information/`);
-        folders.add(`${base}/Clearance/`);
         folders.add(`${base}/Under Tendering/`);
 
         if (row.document_name) {
@@ -175,12 +173,6 @@ async function collectZipEntries(projectRows) {
                 row.document_name,
             );
             const name = `${base}/Basic Information/${path.basename(String(row.document_name))}`;
-            if (!files.has(name) && await isFile(source)) files.set(name, source);
-        }
-
-        if (row.clearance_document) {
-            const source = fileInside(CLEARANCE_DIR, row.clearance_document);
-            const name = `${base}/Clearance/${path.basename(String(row.clearance_document))}`;
             if (!files.has(name) && await isFile(source)) files.set(name, source);
         }
 
