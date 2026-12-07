@@ -21,7 +21,6 @@ async function delayedProjectReport (req, res)
         }
 
         const { startYear1, endYear, currentFinancialYear, previousFinancialYear } = getFinancialYears();
-        console.log(startYear1)
 
         let result = await request.query(` SELECT Distinct
             -- Identifiers
@@ -117,7 +116,6 @@ async function delayedProjectReport (req, res)
 
         // Get full month name for month -2
         const monthMinus2Name = monthMinus2.toLocaleString('default', { month: 'long' });
-        // const monthMinus2Year = (monthMinus2.getMonth() + 1) <= 12 ? monthMinus2.getFullYear() : monthMinus2.getFullYear() - 1;
 
 
         // Get the last date of month -2

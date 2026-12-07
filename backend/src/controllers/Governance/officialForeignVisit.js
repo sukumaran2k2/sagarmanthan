@@ -6,6 +6,7 @@ import sql from 'mssql';
 import { fileURLToPath } from 'url';
 import { access, stat } from 'fs/promises';
 import { createReadStream } from 'fs';
+import { scanFile } from '../../utils/clamav.js';
 import { applyDataScope, isWideRole, isOrganisationRole, getDataScope } from "../../middleware/dataScope.js";
 
 // These are the admin role IDs used in the current application context.
@@ -126,20 +127,21 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, callback) => {
-  const allowedTypes = {
-    '.pdf': ['application/pdf'],   
-  };
+    const allowedTypes = {
+        '.pdf': 'application/pdf',
+        '.jpg': 'image/jpeg',
+        '.jpeg': 'image/jpeg',
+        '.png': 'image/png',
+    };
 
-  const extension = path.extname(file.originalname).toLowerCase();
-  const allowedMimeTypes = allowedTypes[extension];
+    const extension = path.extname(file.originalname).toLowerCase();
+    const expectedMimeType = allowedTypes[extension];
 
-  // Validate both extension and MIME type
-  if (allowedMimeTypes && allowedMimeTypes.includes(file.mimetype)) {
-    return callback(null, true);
-  }
+    if (expectedMimeType && file.mimetype === expectedMimeType) {
+        return callback(null, true);
+    }
 
-  // Reject unsupported or mismatched files
-  return callback(null, false);
+    return callback(null, false);
 };
 
 
@@ -375,7 +377,6 @@ async function getOFVData(req, res) {
         res.json(result.recordset);
     }
     } catch (err) {
-        console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -448,12 +449,6 @@ async function getUploadData(req, res) {
             alias: 'ofv',
             orgColumn: 'organisation'
         });
-
-        console.log('OFV user scope:', {
-    userId: req.user?.userId,
-    dataScopeCode: req.user?.dataScopeCode,
-    organisationId: req.user?.organisationId
-});
 
         const query = `
             SELECT doc.*
@@ -918,49 +913,88 @@ async function addOFVData(req, res) {
     }
 }
 
-
 async function addOFVDocument(req, res) {
     try {
         const conn = await pool;
         const request = conn.request();
 
         // Extract and validate form data
-        let ID = parseInt(req.body.ID);
+        let ID = parseInt(req.body.ID, 10);
         const type = req.body.type;
-        const userId = req.body.userId || null;
 
         if (!req.file) {
             return res.status(400).json({
-                error: "Invalid file. Only PDF files are allowed.",
+                error: "Invalid file. Only PDF, JPG, JPEG and PNG files are allowed.",
             });
         }
 
         if (!req.uniqueFileName) {
-            return res.status(400).json({ error: "Missing unique file name" });
+            return res.status(400).json({
+                error: "Missing unique file name"
+            });
         }
 
-        // If ID = -1, fetch the latest visit ID
-        if (ID === -1) {
-            const lastRecord = await request.query(`
-                SELECT TOP 1 id FROM tbl_official_foreign_visit ORDER BY id DESC
-            `);
-
-            if (!lastRecord.recordset.length) {
-                return res.status(400).json({ error: "No official foreign visit record found." });
-            }
-
-            ID = lastRecord.recordset[0].id; // Overwrite ID with real one
-            // console.log("Resolved latest record ID:", ID);
+        // Validate OFV ID and document type.
+        // ID = -1 is accepted for new records: the frontend sends -1 when attaching a
+        // document immediately after creating a visit (the create endpoint returns no id).
+        if (!Number.isInteger(ID) || ID === 0 || ID < -1) {
+            deleteFile(req.uniqueFileName);
+            return res.status(400).json({
+                error: "Invalid official foreign visit ID."
+            });
         }
 
-        // Add required inputs only once
-        request.input("ID", ID);
-        request.input("type", type);
-        request.input("fileName", req.uniqueFileName);
+        if (!type) {
+            deleteFile(req.uniqueFileName);
+            return res.status(400).json({
+                error: "Document type is required."
+            });
+        }
 
-        let sqlQuery;
+        // ClamAV virus scan
+        let scanResult;
 
-        // Check if document for this type already exists
+        try {
+            scanResult = await scanFile(req.file.path);
+        } catch (scanError) {
+            console.error('OFV ClamAV scan failed:', scanError);
+            deleteFile(req.uniqueFileName);
+
+            return res.status(503).json({
+                error: 'File scanning is unavailable. Please try again later.'
+            });
+        }
+
+        // Reject infected files
+        if (scanResult.status === 'infected') {
+            console.warn(
+                'OFV: infected upload rejected:',
+                req.file.originalname,
+                scanResult.threat
+            );
+
+            deleteFile(req.uniqueFileName);
+
+            return res.status(422).json({
+                error: 'File rejected: a virus was detected.'
+            });
+        }
+
+        // Fail closed if scanning is unavailable or failed
+        if (scanResult.status !== 'clean') {
+            deleteFile(req.uniqueFileName);
+
+            return res.status(503).json({
+                error: 'File scanning is unavailable. Please try again later.'
+            });
+        }
+
+        // Bind SQL inputs
+        request.input("ID", sql.Int, ID);
+        request.input("type", sql.NVarChar, type);
+        request.input("fileName", sql.NVarChar, req.uniqueFileName);
+
+        // Check whether document already exists
         const checkRecord = await request.query(`
             SELECT COUNT(*) AS recordCount
             FROM tbl_ofv_doc
@@ -969,47 +1003,59 @@ async function addOFVDocument(req, res) {
 
         const recordCount = checkRecord.recordset[0].recordCount;
 
+        let oldFileName = null;
+        let sqlQuery;
+
         if (recordCount === 1) {
-            // Replace existing file (delete old)
+
+            // Get existing file name
             const docName = await request.query(`
                 SELECT file_name AS name
                 FROM tbl_ofv_doc
                 WHERE ofv_id = @ID AND doc_related = @type
             `);
 
-            const name = docName.recordset[0].name;
-            if (name) {
-                deleteFile(name); // Assuming this deletes from disk
-            }
+            oldFileName = docName.recordset[0]?.name || null;
 
+            // Update existing document
             sqlQuery = `
                 UPDATE tbl_ofv_doc
                 SET file_name = @fileName
                 WHERE ofv_id = @ID AND doc_related = @type
             `;
+
         } else {
-            // Insert new document record
+
+            // Insert new document
             sqlQuery = `
                 INSERT INTO tbl_ofv_doc (ofv_id, file_name, doc_related)
                 VALUES (@ID, @fileName, @type)
             `;
         }
 
-
-        // Execute the final query
+        // Save database record first
         await request.query(sqlQuery);
 
-        res.status(201).json({ message: "Document uploaded successfully" });
+        // Delete old file only after successful database operation
+        if (oldFileName && oldFileName !== req.uniqueFileName) {
+            deleteFile(oldFileName);
+        }
+
+        return res.status(201).json({
+            message: "Document uploaded successfully"
+        });
 
     } catch (err) {
         console.error("Upload failed:", err.message, err.stack);
 
-        // Try to clean up partially uploaded file
+        // Clean up newly uploaded file if upload/database operation fails
         if (req.uniqueFileName) {
             deleteFile(req.uniqueFileName);
         }
 
-        res.status(500).json({ error: "Internal Server Error during file upload" });
+        return res.status(500).json({
+            error: "Internal Server Error during file upload"
+        });
     }
 }
 
@@ -1022,7 +1068,6 @@ async function getOFVReport(req, res) {
 
         const { orgID, roleId } = req.params;
 
-        console.log("OFV Report Filters:", req.body);
 
         const whereClause = [];
 
@@ -1480,7 +1525,6 @@ async function getDetailYearOFVReport(req, res){
         res.json({ columnDefs, rowData });
 
     } catch (err) {
-        console.log(err);
         return res.sendStatus(500);
     }
 
@@ -1759,44 +1803,9 @@ async function getDetailNameOFVReport(req, res){
         res.json({ columnDefs, rowData });
 
     } catch (err) {
-        console.log(err);
         return res.sendStatus(500);
     }
 }
-
-async function getDetailedInfoOFV(req, res) {
-    try {
-        const conn = await pool;
-        const request = conn.request();
-
-        request.input('id', sql.Int, Number(req.params.id));
-
-        const scope = getDataScope(request, req.user, {
-            strategy: 'directOrgColumn',
-            alias: 'ofv',
-            orgColumn: 'organisation'
-        });
-
-        const query = `
-            SELECT
-                ofv.sponsoring_agency AS [Sponsoring Agency],
-                ofv.sanctioned_authority AS [Sanctioned Authority],
-                ofv.cities_name AS [Cities Visited],
-                ofv.Remarks
-            FROM tbl_official_foreign_visit ofv
-            WHERE ofv.id = @id
-            ${scope.whereSql}
-        `;
-
-        const result = await request.query(query);
-
-        return res.json(result.recordset);
-    } catch (err) {
-        console.error('Error in getDetailedInfoOFV:', err);
-        return res.sendStatus(500);
-    }
-}
-
 //---------------------------------------------------------------------------- Download logic ----------------------------------------------------------
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1820,7 +1829,7 @@ async function downloadTour(req, res) {
 
         request.input('fileName', sql.NVarChar, fileName);
 
-        const scope = getDataScope(request, req.user, { 
+        const scope = applyDataScope(request, req.user, { 
             strategy: 'directOrgColumn', 
             alias: 'ofv', 
             orgColumn: 'organisation' });
@@ -1898,16 +1907,34 @@ function generateUniqueFileName(originalFileName) {
 }
 
 function deleteFile(fileName) {
-    if (fileName) {
-        const filePath = `fileuploads/Official_Foreign_Visit/${fileName}`;
-        if (fs.existsSync(filePath)) {
-            fs.unlinkSync(filePath); 
-        }
+    if (!fileName || typeof fileName !== 'string') {
+        return;
     }
-    if (fileName && fs.existsSync(fileName.path)) {
-        fs.unlinkSync(fileName.path); 
+
+    const safeFileName = path.basename(fileName);
+
+    if (safeFileName !== fileName) {
+        return;
+    }
+
+    const filePath = path.resolve(
+        uploadDestination,
+        safeFileName
+    );
+
+    if (!filePath.startsWith(path.resolve(uploadDestination) + path.sep)) {
+        return;
+    }
+
+    try {
+        if (fs.existsSync(filePath) && fs.statSync(filePath).isFile()) {
+            fs.unlinkSync(filePath);
+        }
+    } catch (error) {
+        console.error('OFV file cleanup failed:', error);
     }
 }
+
 
 async function getOFVChart(req, res) {
 
@@ -1965,7 +1992,6 @@ async function getOFVChart(req, res) {
 
     } catch (err) {
 
-        console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -1984,36 +2010,28 @@ async function getCountOFV(req, res) {
 
     try {
         let whereClause = [];
-    whereClause.push("(check_sanctioned = 1 OR check_sanctioned IS NULL)");
-    // if (roleId == 6 || roleId == 7) {
-    //     whereClause.push("organisation = @orgID");
-    // }
-    console.log(orgID, "orgID")
-    
-    const wideRole = await isWideRole(Number(roleId));
-    const numericOrgID = Number(orgID);
+        whereClause.push("(check_sanctioned = 1 OR check_sanctioned IS NULL)");
+        const wideRole = await isWideRole(Number(roleId));
+        const numericOrgID = Number(orgID);
 
-    if (!wideRole) {
-        if (numericOrgID > 0) {
+        if (!wideRole) {
+            if (numericOrgID > 0) {
+                whereClause.push("organisation = @orgID");
+            } else {
+                whereClause.push("1 = 0");
+            }
+        } else if (numericOrgID > 0) {
             whereClause.push("organisation = @orgID");
-        } else {
-            whereClause.push("1 = 0");
         }
-    } else if (numericOrgID > 0) {
-        // Wide-role users can optionally filter by organisation
-        whereClause.push("organisation = @orgID");
-    }
-console.log(numericOrgID, wideRole, "orgID")
-    if (year !== 0 && year) {
-        whereClause.push("year = @year");
-    }
-    if (desigID !== 0 && desigID) {
-        whereClause.push("designation_organisation = @desigID");
-    }
-    if (officerName !== '0' && officerName) {
-        whereClause.push("name = @officerName");
-    }
-
+        if (year !== 0 && year) {
+            whereClause.push("year = @year");
+        }
+        if (desigID !== 0 && desigID) {
+            whereClause.push("designation_organisation = @desigID");
+        }
+        if (officerName !== '0' && officerName) {
+            whereClause.push("name = @officerName");
+        }
 
         let whereCatgeoryCondition = whereClause.length > 0 ? 'WHERE ' + whereClause.join(' AND ') : '';
 
@@ -2038,11 +2056,9 @@ console.log(numericOrgID, wideRole, "orgID")
             count: result.recordset,
             type: typeVisit.recordset
         };
-        // console.log(combinedResult, "combinedResult")
         res.json(combinedResult);
 
     } catch (err) {
-        console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -2120,7 +2136,6 @@ async function getOnGoingListOFV(req, res) {
         const result = await request.query(query);
         res.json(result.recordset);
     } catch (err) {
-        console.log(err);
         return res.sendStatus(500);
     }
 }
@@ -2181,6 +2196,23 @@ async function updateProposedInformation(req, res) {
 
         if (Array.isArray(cityNames)) {
             cityNames = cityNames.join(',');
+        }
+
+        // Verify the caller's org owns this record before updating.
+        const ownerCheck = new sql.Request(tx);
+        ownerCheck.input('checkID', sql.Int, ID);
+        const ownerScope = applyDataScope(ownerCheck, req.user, {
+            strategy: 'directOrgColumn',
+            alias: 'ofv',
+            orgColumn: 'organisation'
+        });
+        const ownerResult = await ownerCheck.query(
+            `SELECT 1 FROM tbl_official_foreign_visit AS ofv WHERE ofv.id = @checkID ${ownerScope.whereSql}`
+        );
+        if (!ownerResult.recordset.length) {
+            await tx.rollback();
+            transactionStarted = false;
+            return res.status(403).json({ error: 'You do not have permission to update this record.' });
         }
 
         // Resolve organisation within this transaction.
@@ -2305,6 +2337,22 @@ async function updateSanctionedInfo(req, res) {
 
         const userID = req.user.userId;
         const conn = await pool;
+
+        // Verify the caller's org owns this record before updating.
+        const ownerCheck = conn.request();
+        ownerCheck.input('checkID', sql.Int, ID);
+        const ownerScope = applyDataScope(ownerCheck, req.user, {
+            strategy: 'directOrgColumn',
+            alias: 'ofv',
+            orgColumn: 'organisation'
+        });
+        const ownerResult = await ownerCheck.query(
+            `SELECT 1 FROM tbl_official_foreign_visit AS ofv WHERE ofv.id = @checkID ${ownerScope.whereSql}`
+        );
+        if (!ownerResult.recordset.length) {
+            return res.status(403).json({ error: 'You do not have permission to update this record.' });
+        }
+
         const request = conn.request();
 
         let ofvStage;
@@ -2370,6 +2418,22 @@ async function updateVisitTab(req, res) {
 
         const userID = req.user.userId;
         const conn = await pool;
+
+        // Verify the caller's org owns this record before updating.
+        const ownerCheck = conn.request();
+        ownerCheck.input('checkID', sql.Int, ID);
+        const ownerScope = applyDataScope(ownerCheck, req.user, {
+            strategy: 'directOrgColumn',
+            alias: 'ofv',
+            orgColumn: 'organisation'
+        });
+        const ownerResult = await ownerCheck.query(
+            `SELECT 1 FROM tbl_official_foreign_visit AS ofv WHERE ofv.id = @checkID ${ownerScope.whereSql}`
+        );
+        if (!ownerResult.recordset.length) {
+            return res.status(403).json({ error: 'You do not have permission to update this record.' });
+        }
+
         const request = conn.request();
 
         let ofvStage;
@@ -2422,7 +2486,7 @@ const officialForeignVisitTab = {
     getOFVData, getUpdateOFVData, getOFVReport,
     addOFVData, upload, addOFVDocument, 
     downloadTour, getDetailYearOFVReport, getDetailNameOFVReport,
-    getDetailedInfoOFV, getOFVChart, getCountOFV, getOnGoingListOFV,getUploadData,
+    getOFVChart, getCountOFV, getOnGoingListOFV,getUploadData,
     updateProposedInformation,updateSanctionedInfo,updateVisitTab
 };
 

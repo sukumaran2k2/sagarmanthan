@@ -459,7 +459,7 @@ export default function ParliamentaryIssuesReports({ notify, triggerNotification
         };
       }
 
-      // Long wing lists — wrap so full text is visible (no ellipsis truncate)
+      // Long wing lists - wrap so full text is visible (no ellipsis truncate)
       if (/comments (yet|not yet) to be received/i.test(label)) {
         return {
           ...col,

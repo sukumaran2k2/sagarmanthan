@@ -5,7 +5,7 @@ import { currentFinancialYear } from '../pages/Traffic/trafficConstants';
 import { createListActions, listState } from './listSlice';
 
 /**
- * KPI Major Ports — Traffic store.
+ * KPI Major Ports - Traffic store.
  * Keeps what must survive switching between the Traffic tabs:
  *  - reference data (commodity groups, commodities, organisations), loaded once
  *  - filters, search, pagination and column visibility of each list

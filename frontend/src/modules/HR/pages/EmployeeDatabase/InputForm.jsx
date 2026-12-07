@@ -8,7 +8,7 @@ import { addNewEmployee, checkAadhaarExists, checkReferenceNumberExists, fetchHr
 import { employeeFormFromRecord, readEmployeeEditIds } from './employeeEdit';
 import { useLatestRef } from '../../hooks/usePagedList';
 import { OTHER_ORGANISATION_ID } from '../../constants';
-import { DEGREE_KEYS, EMPLOYEE_STAGES, MAX_DEGREES } from './employeeFormConfig';
+import { DEGREE_KEYS, EMPLOYEE_STAGES, MAX_DEGREES, postClassOf, retirementAgeFor, retirementDateFor } from './employeeFormConfig';
 import EmployeeFormStepper from './components/EmployeeFormStepper';
 import BasicDetailsStage from './components/BasicDetailsStage';
 import EducationStage from './components/EducationStage';
@@ -16,8 +16,8 @@ import DesignationStage from './components/DesignationStage';
 import { readAddEmployeeHandoff, vacancyFromPostRow } from '../../utils/addEmployeeHandoff';
 
 // yyyy-mm-dd from a local date (toISOString would convert to UTC: a day early in India)
-const toLocalIsoDate = (d) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+// const toLocalIsoDate = (d) =>
+//   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 // Only this method asks whether the employee is separated (as the legacy page does)
 const DIRECT_RECRUITMENT = 'Direct Recruitment';
@@ -306,6 +306,20 @@ export default function EmployeeDataForm({ notify, onCancel, editData = null }) 
 
   // Lists that depend on a selection are empty while nothing is selected
   const posts = formData.department ? deptPosts : [];
+  const selectedPostClass = postClassOf(
+    posts.find(p => String(p.post_id || p.postId) === String(formData.empPostId))
+  );
+  const retirementAge = retirementAgeFor(formData.department, selectedPostClass);
+  const retirementKey = `${formData.dateOfBirth}|${retirementAge}`;
+  const [lastRetirementKey, setLastRetirementKey] = useState(retirementKey);
+  if (!isEditMode && retirementKey !== lastRetirementKey) {
+    setLastRetirementKey(retirementKey);
+    const auto = retirementDateFor(formData.dateOfBirth, retirementAge);
+    if (auto && auto !== formData.retirementDate) {
+      setFormData(prev => ({ ...prev, retirementDate: auto }));
+      setFormErrors(prev => (prev.retirementDate ? { ...prev, retirementDate: null } : prev));
+    }
+  }
   const postCodeKey = !handoff && !isEditMode && formData.empPostId && formData.appoinmentMethod
     ? `${formData.empPostId}|${formData.appoinmentMethod}`
     : '';
@@ -349,30 +363,8 @@ export default function EmployeeDataForm({ notify, onCancel, editData = null }) 
   // Auto-calculate Date of Retirement from Date of Birth
   const handleDobChange = (e) => {
     const dobValue = e.target.value;
-    let autoRetirementDate = '';
-    if (dobValue) {
-      const dob = new Date(dobValue);
-      if (!isNaN(dob.getTime())) {
-        const retirementAge = (formData.department === '06' || formData.department === '006') ? 62 : 60;
-        const retirementYear = dob.getFullYear() + retirementAge;
-        const dobMonth = dob.getMonth();
-        const dobDate = dob.getDate();
-
-        let retDateObj;
-        if (dobDate === 1) {
-          retDateObj = new Date(retirementYear, dobMonth, 0);
-        } else {
-          retDateObj = new Date(retirementYear, dobMonth + 1, 0);
-        }
-        autoRetirementDate = toLocalIsoDate(retDateObj);
-      }
-    }
-    setFormData(prev => ({
-      ...prev,
-      dateOfBirth: dobValue,
-      retirementDate: autoRetirementDate || prev.retirementDate
-    }));
-    // Clear the errors of both fields this change fills, as handleInputChange does for one field
+    const autoRetirementDate = retirementDateFor(dobValue, retirementAge);
+    setFormData(prev => ({ ...prev, dateOfBirth: dobValue, retirementDate: autoRetirementDate || prev.retirementDate }));
     setFormErrors(prev => ({
       ...prev,
       dateOfBirth: dobValue ? null : prev.dateOfBirth,

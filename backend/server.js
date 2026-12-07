@@ -9,6 +9,8 @@ import { sendEmail } from './src/controllers/Dashboard/emailService.js';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import {generalMailAlertForHR,pendingMailAlertForHR,resetAlertDate,checkLastUpdateOfEntryInHR,checkOrganisationsLastDataUpload,PendingMailOrgOrganisations} from './src/controllers/sendNotification.js';
+import { runProjectMediaFilesJob, isMediaFilesJobEnabled } from './src/jobs/projectMediaFilesJob.js';
+import { scheduleHrMonthlySnapshot } from './src/jobs/hrMonthlySnapshot.js';
 
 // Express 4 does not catch an error thrown inside an async route handler; without this, one such
 // error (e.g. a report called with a value it does not expect) stopped the whole server.
@@ -39,40 +41,40 @@ app.use(express.json({ limit: "50mb" }));
 app.use(express.urlencoded({ limit: "50mb", extended: true, parameterLimit: 50000 }));
 app.use(cookieParser());
 
-// cron.schedule('0 9 * * *', async () => {
-//   const today = new Date();
-//   const day = today.getDate();
+cron.schedule('0 9 * * *', async () => {
+  const today = new Date();
+  const day = today.getDate();
 
-//   if (day === 1 || day === 5) {
-//     await generalMailAlertForHR();
-//   }
-// });
+  if (day === 1 || day === 5) {
+    await generalMailAlertForHR();
+  }
+});
 
-// cron.schedule('0 9 * * *', async () => {
-//   const day = new Date().getDate();
-//   if (day === 8) {
-//     try {
-//       const [hrPendingOrgs, uploadPendingOrgs] = await Promise.all([
-//         checkLastUpdateOfEntryInHR(),      
-//         checkOrganisationsLastDataUpload()   
-//       ]);
+cron.schedule('0 9 * * *', async () => {
+  const day = new Date().getDate();
+  if (day === 8) {
+    try {
+      const [hrPendingOrgs, uploadPendingOrgs] = await Promise.all([
+        checkLastUpdateOfEntryInHR(),      
+        checkOrganisationsLastDataUpload()   
+      ]);
 
-//       if (hrPendingOrgs.length > 0) {
-//         await pendingMailAlertForHR({
-//           type: "HR_UPDATE_PENDING",
-//           organisationIds: hrPendingOrgs
-//         });
-//       }
+      if (hrPendingOrgs.length > 0) {
+        await pendingMailAlertForHR({
+          type: "HR_UPDATE_PENDING",
+          organisationIds: hrPendingOrgs
+        });
+      }
 
-//       if (uploadPendingOrgs.missingOrganizations.length > 0) {
-//         await PendingMailOrgOrganisations();
-//       }
+      if (uploadPendingOrgs.missingOrganizations.length > 0) {
+        await PendingMailOrgOrganisations();
+      }
 
-//     } catch (error) {
-//       console.error("HR Automation Cron Error:", error);
-//     }
-//   }
-// });
+    } catch (error) {
+      console.error("HR Automation Cron Error:", error);
+    }
+  }
+});
 
 
 cron.schedule('0 1 * * *', async () => {
@@ -83,6 +85,15 @@ cron.schedule('0 1 * * *', async () => {
     await resetAlertDate();
   }
 });
+
+// Projects "Media files download": builds the requested ZIPs, emails the links and removes
+// expired ZIPs, every 10 minutes (see src/jobs/projectMediaFilesJob.js)
+if (isMediaFilesJobEnabled()) {
+  cron.schedule('*/10 * * * *', runProjectMediaFilesJob);
+  console.log('Media files download job: on (every 10 minutes)');
+} else {
+  console.log('Media files download job: off (set MEDIA_FILES_JOB=true to turn it on)');
+}
 
 
 app.get("/", (req, res) => {
@@ -103,6 +114,9 @@ app.post('/send-email', async (req, res) => {
         res.status(500).send('Failed to send email');
     }
 });
+
+// HR monthly snapshot (10th, 23:00 IST)
+scheduleHrMonthlySnapshot();
 
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log(`Sagarmanthan Backend started successfully on port ${port}`));

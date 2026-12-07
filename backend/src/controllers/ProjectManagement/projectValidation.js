@@ -1,5 +1,5 @@
-// Server copy of the key rules the Project Basic Information form already enforces
-// (QC PRJ-BE-05), so a request sent straight to the API cannot skip them.
+// Server copy of the key rules the Project Basic Information form already enforces,
+// so a request sent straight to the API cannot skip them.
 // Returns an error message, or null when the data is fine.
 export function checkProjectBasics({ projectName, estimatedProjectCost, projectInitiatedDate, targetCompletionDate }) {
     if (!String(projectName ?? '').trim()) {

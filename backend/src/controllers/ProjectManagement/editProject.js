@@ -83,12 +83,10 @@ async function getRevisedDate(req, res)
     const request = conn.request();
     request.input("projectID", projectID);
     request.input("subProjectID", subProjectID);
-console.log(projectID, subProjectID , "gf")
 
     let getResult;
     if (subProjectID == -1) 
     {
-        console.log(subProjectID, "nosubproject")
         
         getResult = (`SELECT  project_id, revised_target_completion_date, revised_on FROM tbl_project_target_date_history
             WHERE project_id = @projectID
@@ -96,7 +94,6 @@ console.log(projectID, subProjectID , "gf")
     }
     else 
     {
-        console.log(subProjectID, "have subproject")
 
         getResult = (`SELECT sub_project_id, revised_target_completion_date, revised_on 
 
@@ -131,7 +128,6 @@ async function getEdiProjectData(req, res)
     let editProjectDetailsData;
     if (subProjectID == -1) 
     {
-        // console.log(subProjectID, "nosubproject")
         
         editProjectDetailsData = (`SELECT organisation_id, project_id, project_type, is_sagarmala_funded, project_name, project_brief, sanctioned_cost,
             mode_of_implememtation, implememtation_type, primary_ia_id, secondary_ia_id, project_category_id, scheme_id, initiative_id,
@@ -153,7 +149,6 @@ async function getEdiProjectData(req, res)
     // project_intiated_date, removed
     else 
     {
-        // console.log(subProjectID, "have subproject")
 
         editProjectDetailsData = (`SELECT sub_organisation_id AS organisation_id, sub_project_id, project_id, sub_project_type as project_type,
             sub_project_name as project_name, sub_project_brief as project_brief, sub_sanctioned_cost as sanctioned_cost,
@@ -187,7 +182,6 @@ async function getEdiProjectData(req, res)
     try {
         const result = await request.query(editProjectDetailsData);
 
-        // const result = await request.query(`SELECT * from tbl_project WHERE tbl_project.project_id = @projectID;`);
         res.json(result.recordset);
     }
     catch (err) {
@@ -283,24 +277,19 @@ async function updateViewProjectDetails(req, res)
         projectCategory = projectCategory.join(",");
     }
 
-    // console.log(sourceOfFunding) 
     if (Array.isArray(sourceOfFunding)) {
-        // console.log(Array.isArray(sourceOfFunding))    
         sourceOfFunding = sourceOfFunding.join(",");
     }
 
     if (Array.isArray(state)) {
-        // console.log(Array.isArray(sourceOfFunding))    
         state = state.join(",");
     }
 
     if (Array.isArray(district)) {
-        // console.log(Array.isArray(sourceOfFunding))    
         district = district.join(",");
     }
 
     if (Array.isArray(mpConstituency)) {
-        // console.log(Array.isArray(sourceOfFunding))    
         mpConstituency = mpConstituency.join(",");
     }
 
@@ -592,7 +581,7 @@ const storage = multer.diskStorage({
         callback(null, uploadDestination);
     },
     filename: (req, file, callback) => {
-        // Keep the temp file inside the upload folder (QC PRJ-BE-01)
+        // Keep the temp file inside the upload folder
         callback(null, path.basename(file.originalname).replace(/[\\/]/g, ''));
     },
 });
@@ -762,7 +751,6 @@ async function logErrorToFile(error) {
 
 async function downloadErrorLogFile(req, res) {
     try {
-        console.log("Entered downloadErrorLogFile function");
 
         // Construct the correct file path for error_log.txt
         const filePath = path.join(__dirname, '../../../fileuploads/logs', 'error_log.txt');
@@ -900,7 +888,6 @@ async function deleteProjectDocument(req, res) {
     const projectID = req.params.projectID;
     const subProjectID = req.params.subProjectID;
     const documentName = req.params.documentName;
-    // console.log("projectdatesui", projectID)
 
     const conn = await pool;
     const request = conn.request();

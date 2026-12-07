@@ -187,18 +187,6 @@ async function updatePostStrengthLog(req, res) {
     switch (methodOfAppointment) {
         case 'directRecruitment':
             try {
-                //     await request.query(`UPDATE tbl_hr_post_strength
-                // SET process_initiated_date = @processInitiatedDate,
-                //  notification_adv_issued_date = @notificationIssuedDate,
-                //  renotification_adv_issued_date = @reNotificationIssuedDate,
-                //  exam_conducted_date = @examConductedDate,
-                //  interview_conducted_date = @interviewConductedDate,
-                //  selection_process_completed_date = @selectionProcessDate,
-                //  result_declared_date = @resultDeclaredDate,
-                //  appointment_letter_issued_date = @appointmentLetterIssuedDate
-                //  WHERE post_code = @postCode`);
-
-
 
                 await request.query(`
                 UPDATE tbl_hr_post_strength
@@ -387,16 +375,7 @@ async function updatePostStrengthLog(req, res) {
 
         case 'deputationIn':
             try {
-                //     await request.query(`UPDATE tbl_hr_post_strength
-                //    SET process_initiated_date = @processInitiatedDate,
-                //     notification_adv_issued_date = @notificationIssuedDate,
-                //     application_received_date = @applicationReceivedDeputation,
-                //     review_application_by_comm = @reviewOfApplicationDeputation,
-                //     approval_received_date = @approvalReceivedDeputation,
-                //     order_issued_date = @orderIssuedDeputation,
-                //     organisation_id = @organisationOfEmp
-                //     WHERE post_code = @postCode`);
-
+            
                 await request.query(`UPDATE tbl_hr_post_strength
                 SET
                 vacant_or_filled = CASE
@@ -573,9 +552,6 @@ async function updatePostStrengthLog(req, res) {
 
                     request.input("empPrevPostId", empPrevPostId);
                     request.input("empPrevPostCode", empPrevPostCode);
-
-                    // const currentDate = currentDate;
-                    // request.input("currentDate", currentDate);
 
                     let newDateOfVacancy = new Date(employeeJoinedDate);
                     newDateOfVacancy.setDate(newDateOfVacancy.getDate() + 1);
@@ -1382,19 +1358,7 @@ async function updateHRPostActivitiy(req, res) {
     switch (methodOfAppointment) {
         case 'directRecruitment':
             try {
-                //     await request.query(`UPDATE tbl_hr_post_strength
-                // SET process_initiated_date = @processInitiatedDate,
-                //  notification_adv_issued_date = @notificationIssuedDate,
-                //  renotification_adv_issued_date = @reNotificationIssuedDate,
-                //  exam_conducted_date = @examConductedDate,
-                //  interview_conducted_date = @interviewConductedDate,
-                //  selection_process_completed_date = @selectionProcessDate,
-                //  result_declared_date = @resultDeclaredDate,
-                //  appointment_letter_issued_date = @appointmentLetterIssuedDate
-                //  WHERE post_code = @postCode`);
-
-
-
+    
                 await request.query(`
                 UPDATE tbl_hr_post_strength
                 SET
@@ -1582,15 +1546,6 @@ async function updateHRPostActivitiy(req, res) {
 
         case 'deputationIn':
             try {
-                //     await request.query(`UPDATE tbl_hr_post_strength
-                //    SET process_initiated_date = @processInitiatedDate,
-                //     notification_adv_issued_date = @notificationIssuedDate,
-                //     application_received_date = @applicationReceivedDeputation,
-                //     review_application_by_comm = @reviewOfApplicationDeputation,
-                //     approval_received_date = @approvalReceivedDeputation,
-                //     order_issued_date = @orderIssuedDeputation,
-                //     organisation_id = @organisationOfEmp
-                //     WHERE post_code = @postCode`);
 
                 await request.query(`UPDATE tbl_hr_post_strength
                 SET
@@ -1767,9 +1722,6 @@ async function updateHRPostActivitiy(req, res) {
 
                     request.input("empPrevPostId", empPrevPostId);
                     request.input("empPrevPostCode", empPrevPostCode);
-
-                    // const currentDate = currentDate;
-                    // request.input("currentDate", currentDate);
 
                     let newDateOfVacancy = new Date(employeeJoinedDate);
                     newDateOfVacancy.setDate(newDateOfVacancy.getDate() + 1);

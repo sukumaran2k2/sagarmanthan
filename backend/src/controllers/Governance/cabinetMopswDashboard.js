@@ -31,7 +31,7 @@ async function getCabinetMopswDashboard(req, res) {
   const conn = await pool;
   try {
     // Notes carry no organisation_id, so the scope follows the creating user's
-    // organisation - the same rule the Data List uses (QC MOPSW-BE-06). Ministry / master
+    // organisation - the same rule the Data List uses. Ministry / master
     // scope sees everything; a user with no scope sees nothing. Where a LEFT JOIN must keep
     // its zero-count rows, the predicate sits in the ON clause instead of the WHERE.
     const request = conn.request();
@@ -40,7 +40,7 @@ async function getCabinetMopswDashboard(req, res) {
       alias: 'notes',
     });
 
-    // Optional wing filter — applied to KPI, heat map, and long-pending queries.
+    // Optional wing filter - applied to KPI, heat map, and long-pending queries.
     // Chart 3 (wing-wise breakdown) is intentionally left unfiltered since its
     // purpose is comparing across wings.
     const wingIdNum = Number(req.query.wingId);

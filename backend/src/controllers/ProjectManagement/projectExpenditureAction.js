@@ -233,7 +233,6 @@ async function getTotalExpenditureValue(req, res) {
             SUM(pmmsy_components) + 
             SUM(other_source_funding_comp) AS total_expenditure FROM tbl_project_expenditure WHERE tbl_project_expenditure.sub_project_id = @subProjectID;`);
         }
-        console.log(result.recordset);
         res.json(result.recordset);
     }
     catch (err) {
@@ -275,9 +274,7 @@ async function addExpenditureOutlay(req, res)
             }
 
             const checkResult = await request.query(checkQuery);
-            console.log(checkResult, "checkResultcheckResult")
             const recordExists = checkResult.recordset[0].count > 0;
-            console.log(recordExists, "recordExists")
 
 
                  // if we need to update or insert based on the record existence
@@ -501,10 +498,6 @@ async function editExpenditureComponentsDetails(req, res) {
 async function deleteExpenditureLogRow(req, res) 
 {
     const { projectID, subProjectID, year, month } = req.body;
-    console.log("projectID:", projectID);
-    console.log("subProjectID:", subProjectID);
-    console.log("year:", year);
-    console.log("month:", month);
 
     try {
         const conn = await pool;
@@ -536,13 +529,11 @@ async function getExpenditureOutlayCost(req, res)
 {
     const projectID = req.params.projectID;
     const subProjectID = req.params.subProjectID;
-    // const year = req.params.financialYear;
 
     const conn = await pool;
     const request = conn.request();
     request.input("projectID", projectID);
     request.input("subProjectID", subProjectID);
-    // request.input("year",year)
 
     let result;
     try {
@@ -577,7 +568,6 @@ async function sumOfExpIncurredFy(req, res)
     request.input("subProjectID", subProjectID);
     request.input("year",year)
 
-    console.log(year, "year", subProjectID, "subProjectID")
     let result;
     try {
         if(subProjectID == -1)
@@ -614,7 +604,6 @@ async function sumOfExpIncurredFy(req, res)
             FROM tbl_project_expenditure 
             WHERE tbl_project_expenditure.sub_project_id =  @subProjectID AND financial_year = @year`);
         }
-        // console.log(result.recordset);
         res.json(result.recordset);
     }
     catch (err) {

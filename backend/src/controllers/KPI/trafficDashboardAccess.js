@@ -2,7 +2,7 @@ import { getDataScope } from "../../middleware/dataScope.js";
 import Legacy from "./trafficDashboardLegacy.js";
 
 /**
- * KPI Major Ports — Traffic dashboard endpoints.
+ * KPI Major Ports - Traffic dashboard endpoints.
  *
  * The numbers come from the earlier portal's dashboard handlers (trafficDashboardLegacy.js,
  * copied verbatim). Those handlers trust their inputs and build parts of their SQL from the
@@ -48,10 +48,9 @@ export function resolveOrganisation(req) {
 }
 
 /**
- * Organisation for this (traffic) dashboard only. Ministry users: as resolveOrganisation.
+ * Organisation for the Traffic and Financial dashboards. Ministry users: as resolveOrganisation.
  * Organisation users may also view any organisation here (0 = all), read only; without an
  * organisationId they get their own, so the summary panel stays on their own organisation.
- * Other screens (entry forms, financial dashboard) keep resolveOrganisation.
  */
 export function resolveDashboardOrganisation(req) {
     const { isWide, isOrganisation, organisationId } = getDataScope(req.user);

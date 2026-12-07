@@ -74,7 +74,7 @@ export default function Reports({ triggerNotification }) {
           .filter(Boolean);
         setOfficers([...new Set(names)].sort());
       })
-      .catch((err) => console.error('Foreign Visit: officer list failed', err));
+      .catch(() => {});
     return () => { cancelled = true; };
   }, []);
 
@@ -91,7 +91,6 @@ export default function Reports({ triggerNotification }) {
     try {
       await downloadVisitDocument(fileName);
     } catch (err) {
-      console.error('Foreign Visit: download failed', err);
       notify(FV_TOASTS.downloadFailed(err));
     }
   }, [notify]);
@@ -132,7 +131,6 @@ export default function Reports({ triggerNotification }) {
         setRows([]);
         notify(FV_TOASTS.reportEmpty());
       } else {
-        console.error('Foreign Visit: report failed', err);
         notify(FV_TOASTS.reportFailed(err));
       }
     } finally {

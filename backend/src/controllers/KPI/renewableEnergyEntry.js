@@ -22,7 +22,7 @@ import {
 } from "./kpiEntryCommon.js";
 
 /**
- * KPI Major Ports — Renewable Energy (the earlier portal's kpiRenewableEnergy.html).
+ * KPI Major Ports - Renewable Energy (the earlier portal's kpiRenewableEnergy.html).
  *
  * Who does what (enforced here, not only in the UI):
  *  - Organisation users enter one monthly record for their own organisation

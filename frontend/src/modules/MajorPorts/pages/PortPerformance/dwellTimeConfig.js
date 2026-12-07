@@ -1,5 +1,5 @@
 /**
- * KPI Major Ports — Port Performance: Dwell Time uploaded from Excel by the Ministry.
+ * KPI Major Ports - Port Performance: Dwell Time uploaded from Excel by the Ministry.
  *
  * Mirrors backend/src/controllers/KPI/dwellTimeSheet.js (the server checks every rule again
  * on preview and on save). This file adds the wording users see before and after uploading,

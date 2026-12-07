@@ -538,7 +538,6 @@ const [lumpsumRefreshKey, setLumpsumRefreshKey] = useState(0);
 
       const response = await fetchLumpsumData();
 
-      console.log('LumpSum List API Response:', response.data);
 
       const data = Array.isArray(response.data)
         ? response.data

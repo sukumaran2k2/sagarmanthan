@@ -75,7 +75,6 @@ export default function InputForm({ onBack, onSuccess, triggerNotification, canA
       try {
         await uploadForeignVisitDocument({ file: item.file, id: -1, type: item.type, userId });
       } catch (err) {
-        console.error(`Foreign Visit: ${item.label} upload failed`, err);
         failures.push(item.label);
       }
     }
@@ -108,7 +107,6 @@ export default function InputForm({ onBack, onSuccess, triggerNotification, canA
       }
       onSuccess?.();
     } catch (err) {
-      console.error('Foreign Visit: create failed', err);
       notify(FV_TOASTS.createFailed(err));
     } finally {
       setSaving(false);

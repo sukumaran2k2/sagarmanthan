@@ -170,7 +170,7 @@ export default function CabinetNotesMopswDashboard({ notify }) {
   }, []);
 
   const { kpi, lastDataUpdate, heatMap = [], wingWise = [], longPending = [] } = data || {};
-  // Exclude On Hold (9), Completed (10), DCM Been Approved (11 — unconfirmed stage, not in reference)
+  // Exclude On Hold (9), Completed (10), DCM Been Approved (11 - unconfirmed stage, not in reference)
   // Memoized: a fresh array reference on every render would re-trigger StageDistributionChart's
   // effect (which calls onRootReady -> setState), causing a render loop.
   // Must stay above the loading/error early returns below (Rules of Hooks: same hooks, same order, every render).

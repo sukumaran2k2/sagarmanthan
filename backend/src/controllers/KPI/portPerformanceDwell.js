@@ -34,7 +34,7 @@ import {
 import { scanFile } from "../../utils/clamav.js";
 
 /**
- * KPI Major Ports — Port Performance: Dwell Time uploaded from Excel.
+ * KPI Major Ports - Port Performance: Dwell Time uploaded from Excel.
  *
  * Who does what (enforced here, not only in the UI):
  *  - Ministry users upload one sheet per month for every major port (tbl_kpi_time_performance_dwell),

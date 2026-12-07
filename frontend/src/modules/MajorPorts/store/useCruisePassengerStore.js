@@ -5,7 +5,7 @@ import { currentFinancialYear } from '../pages/Traffic/trafficConstants';
 import { createListActions, listState } from './listSlice';
 
 /**
- * KPI Major Ports — Cruise and Passenger Traffic store.
+ * KPI Major Ports - Cruise and Passenger Traffic store.
  * Keeps what must survive switching between the section's tabs:
  *  - reference data (organisations), loaded once
  *  - filters, search, pagination and column visibility of each list
