@@ -52,7 +52,7 @@ describe('pages per view', () => {
 
   it('offers non-port organisations the contractual, training and monthly upload forms', () => {
     expect(hrInputForms(HR_VIEWS.PORT)).toEqual(['contractual-data', 'training-data', 'employee-data', 'add-post']);
-    expect(hrInputForms(HR_VIEWS.NON_PORT)).toEqual(['contractual-data', 'training-data', 'non-port-upload']);
+    expect(hrInputForms(HR_VIEWS.NON_PORT)).toEqual(['non-port-upload','contractual-data', 'training-data', ]);
     expect(hrInputForms(HR_VIEWS.SECRETARY)).toEqual([]);
   });
 

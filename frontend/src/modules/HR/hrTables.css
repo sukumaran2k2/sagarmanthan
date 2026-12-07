@@ -149,7 +149,7 @@
   }
 }
 
-/* ── Non Port Monthly Upload grids (pages/NonPortUpload/DataList.jsx, pages/NonPortUpload/UploadHistory.jsx) ──
+/* ── Monthly Vacancy Upload grids (pages/NonPortUpload/DataList.jsx, pages/NonPortUpload/UploadHistory.jsx) ──
    Headers wrap between words only (the shared Table breaks inside words), one cell font, and
    np-left / np-center align header and cell together. The grid's inline text-align: center and
    the wrap cells' display: block are why both text-align and justify-content are set. */

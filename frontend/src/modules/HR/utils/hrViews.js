@@ -57,7 +57,7 @@ export function hrViewAllows(view, pageId) {
 // report posts and employees through the monthly Excel upload instead.
 const VIEW_INPUT_FORMS = {
   [HR_VIEWS.PORT]: ['contractual-data', 'training-data', 'employee-data', 'add-post'],
-  [HR_VIEWS.NON_PORT]: ['contractual-data', 'training-data', 'non-port-upload'],
+  [HR_VIEWS.NON_PORT]: ['non-port-upload','contractual-data', 'training-data'],
 };
 
 export function hrInputForms(view) {

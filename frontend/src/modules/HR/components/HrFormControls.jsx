@@ -386,7 +386,7 @@ export function PostCodeTag({ children }) {
 
 /**
  * Icon + label tabs for an HR page's sub-pages. variant 'strip': underlined strip with a filled
- * navy active tab (Input Forms); 'pill': bordered pill buttons (Non Port Monthly Upload).
+ * navy active tab (Input Forms); 'pill': bordered pill buttons (Monthly Vacancy Upload).
  */
 export function HrIconTabs({ tabs, current, onChange, label, variant = 'strip' }) {
   const pill = variant === 'pill';

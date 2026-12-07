@@ -81,7 +81,7 @@ export default function HRDashboardView({ onGoHome, triggerNotification }) {
     const offered = (page) => page && hrViewAllows(hrView, page.id) && page;
     const groups = [
       { id: 'hr-dashboard', label: 'Dashboard', icon: LayoutDashboard },
-      { id: 'non-port-monthly-upload', label: 'Non Port Monthly Upload', icon: FileSpreadsheet },
+      { id: 'non-port-monthly-upload', label: 'Monthly Vacancy Upload', icon: FileSpreadsheet },
       {
         id: 'posts-vacancies',
         label: 'Posts & Vacancies',

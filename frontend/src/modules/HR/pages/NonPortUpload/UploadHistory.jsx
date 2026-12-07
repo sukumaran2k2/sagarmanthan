@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import Table from '../../../../components/Table';
 import CopyButton from '../../../../components/CopyButton';
@@ -11,6 +11,13 @@ import { COMMON_TOASTS, getErrorMessage } from '../../../../utils/notify';
 import { HR_TOASTS } from '../../toastMessages';
 import { useHRPermissions } from '../../hooks/useHRPermissions';
 import { monthName, storedDate } from '../../utils/nonPortDashboard';
+
+// The rows of the API reply ({ rowData: [...] }, [...], { data: [...] }, { recordset: [...] });
+// always an array, so .map / .filter never fail
+const listOf = (res) => {
+  const d = res?.data;
+  return [d?.rowData, d, d?.data, d?.recordset, d?.data?.rowData, res].find(Array.isArray) ?? [];
+};
 
 const EXPORT_HEADERS = ['S.No', 'File ID', 'Financial Year', 'Uploaded Month', 'File Name', 'Uploaded By', 'Date of Upload'];
 
@@ -26,13 +33,21 @@ export default function NonPortUploadHistory({ notify, triggerNotification }) {
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  // Read the notifier through a ref, so a new notify function does not reload the list
+  const notifyRef = useRef(notify);
+  useEffect(() => { notifyRef.current = notify; }, [notify]);
+
   const load = useCallback(() => {
     if (!orgId) return Promise.resolve();
     return fetchNonPortUploads(orgId)
-      .then((res) => setRows(Array.isArray(res.data?.rowData) ? res.data.rowData : []))
-      .catch(() => notify?.(COMMON_TOASTS.loadFailed('Upload history')))
+      .then((res) => setRows(listOf(res)))
+      .catch((err) => {
+        console.error('Error loading the vacancy history:', err);
+        setRows([]);
+        notifyRef.current?.(COMMON_TOASTS.loadFailed('Vacancy history'));
+      })
       .finally(() => setLoading(false));
-  }, [orgId, notify]);
+  }, [orgId]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -108,8 +123,8 @@ export default function NonPortUploadHistory({ notify, triggerNotification }) {
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
           <input
             type="text"
-            aria-label="Search upload history"
-            placeholder="Search upload history..."
+            aria-label="Search vacancy history"
+            placeholder="Search vacancy history..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-9 pr-8 py-2 text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-hidden placeholder-slate-400"
@@ -138,8 +153,8 @@ export default function NonPortUploadHistory({ notify, triggerNotification }) {
         <ExportDropdown
           headers={EXPORT_HEADERS}
           data={exportRows}
-          fileName="Non_Port_Upload_History"
-          title="Non Port Monthly Upload History"
+          fileName="Non_Port_Vacancy_History"
+          title="Monthly Vacancy History"
           triggerNotification={triggerNotification}
           color="#0f417a"
           hoverColor="#134e96"
@@ -151,8 +166,11 @@ export default function NonPortUploadHistory({ notify, triggerNotification }) {
           rowData={filtered}
           columnDefs={columnDefs}
           loading={loading}
-          loadingMessage="Loading upload history..."
+          loadingMessage="Loading vacancy history..."
+          pagination={true}
           paginationPageSize={pageSize}
+          // The Rows box above sets the page size, so the grid's own size selector is off
+          paginationPageSizeSelector={false}
           color="#0f417a"
           domLayout="autoHeight"
         />

@@ -9,7 +9,8 @@ import {
   X, 
   AlertCircle,
   Building2,
-  Clock
+  Clock,
+  FileText
 } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { 
@@ -55,6 +56,38 @@ const formatUploadDate = (value) => {
   const date = `${m[1]}-${m[2]}-${m[3]}`;
   return m[4] && `${m[4]}:${m[5]}` !== '00:00' ? `${date} ${m[4]}:${m[5]}` : date;
 };
+
+// Files kept in the app's public folder, under public/docus/
+// (change DOCS_FOLDER if the folder is named differently, e.g. 'docus/document/')
+const DOCS_FOLDER = 'docs/';
+const TEMPLATE_FILE = 'Vacancy_Details_Template.xlsx';
+const SOP_FILE = 'StandardOperatingProcedure.pdf';
+
+// Address of a file in the public folder (works when the app is served under a sub-path too)
+const publicUrl = (fileName) =>
+  `${(import.meta.env?.BASE_URL ?? '/').replace(/\/?$/, '/')}${DOCS_FOLDER}${fileName}`;
+const templateUrl = publicUrl(TEMPLATE_FILE);
+const sopUrl = publicUrl(SOP_FILE);
+
+/**
+ * Downloads a bundled file (url) under the given file name. Resolves true when it was downloaded.
+ * An HTML answer means the file was not served, so it is reported instead of saving a broken file.
+ */
+async function downloadPublicFile(fileUrl, fileName) {
+  const res = await fetch(fileUrl, { cache: 'no-cache' });
+  const type = res.headers.get('content-type') || '';
+  if (!res.ok || type.includes('text/html')) throw new Error(`${fileName} was not found`);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  return true;
+}
 
 export default function NonPortMonthlyUploadForm({ triggerNotification, onCancel }) {
   const navigate = useNavigate();
@@ -102,11 +135,49 @@ export default function NonPortMonthlyUploadForm({ triggerNotification, onCancel
   // Toasts only (no alert); every call passes its own type
   const notify = (msg, type) => triggerNotification?.(msg, type);
 
-  const handleDownloadTemplate = () =>
-    downloadPublicFile('Vacancy_Details_Template.xlsx', 'Template downloaded successfully!', 'Failed to download template');
+  const [downloading, setDownloading] = useState(''); // '' | 'template' | 'sop'
+
+  const download = async (kind, url, fileName, okMessage, failMessage) => {
+    if (downloading) return;
+    setDownloading(kind);
+    try {
+      await downloadPublicFile(url, fileName);
+      notify(okMessage, 'success');
+    } catch (err) {
+      console.error(`Download of ${fileName} failed:`, err);
+      notify(failMessage, 'error');
+    } finally {
+      setDownloading('');
+    }
+  };
+
+  // The template from the public folder; if it is missing there, one is built from TEMPLATE_HEADERS
+  const handleDownloadTemplate = async () => {
+    if (downloading) return;
+    setDownloading('template');
+    try {
+      await downloadPublicFile(templateUrl, TEMPLATE_FILE);
+      notify('Template downloaded successfully!', 'success');
+    } catch (err) {
+      console.warn(`${TEMPLATE_FILE} not available, building the template instead:`, err);
+      try {
+        const sheet = XLSX.utils.aoa_to_sheet([TEMPLATE_HEADERS]);
+        sheet['!cols'] = TEMPLATE_HEADERS.map((h) => ({ wch: Math.max(14, h.length + 2) }));
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, sheet, 'Vacancy Details');
+        XLSX.writeFile(wb, TEMPLATE_FILE);
+        notify('Template downloaded successfully!', 'success');
+      } catch (buildErr) {
+        console.error('Template download failed:', buildErr);
+        notify('Failed to download the template. Please try again.', 'error');
+      }
+    } finally {
+      setDownloading('');
+    }
+  };
 
   const handleDownloadSop = () =>
-    downloadPublicFile('StandardOperatingProcedure.pdf', 'SOP downloaded successfully!', 'Failed to download SOP');
+    download('sop', sopUrl, SOP_FILE, 'SOP downloaded successfully!', 'Failed to download the SOP document. Please try again.');
 
   const handleFileChange = (file) => {
     if (!file) return;
@@ -228,10 +299,17 @@ export default function NonPortMonthlyUploadForm({ triggerNotification, onCancel
           )}
         </div>
 
-        <Button onClick={handleDownloadTemplate}>
-          <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-          <span>Download Excel Template</span>
-        </Button>
+        {/* Downloads: Excel template and the SOP document, side by side */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={handleDownloadTemplate} disabled={Boolean(downloading)}>
+            <Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <span>{downloading === 'template' ? 'Downloading...' : 'Download Excel Template'}</span>
+          </Button>
+          <Button onClick={handleDownloadSop} disabled={Boolean(downloading)}>
+            <FileText className="w-4 h-4 text-rose-600 dark:text-rose-400" />
+            <span>{downloading === 'sop' ? 'Downloading...' : 'Download SOP'}</span>
+          </Button>
+        </div>
       </div>
 
       {/* Upload Form */}

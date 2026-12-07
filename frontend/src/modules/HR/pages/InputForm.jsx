@@ -23,10 +23,11 @@ export default function InputForm({ permissions, notify, triggerNotification }) 
   const currentTab = useMemo(() => {
     const path = location.pathname.toLowerCase();
     if (path.includes('/non-port-upload')) return 'non-port-upload';
+    if (path.includes('/contractual-data')) return 'contractual-data';
     if (path.includes('/training-data')) return 'training-data';
     if (path.includes('/employee-data')) return 'employee-data';
     if (path.includes('/add-post') || path.includes('/post-data')) return 'add-post';
-    return 'contractual-data';
+    return 'non-port-upload';
   }, [location.pathname]);
 
   // The record being edited travels with the route, so leaving the form drops it
@@ -37,9 +38,10 @@ export default function InputForm({ permissions, notify, triggerNotification }) 
   // Non-port organisations know these forms by their legacy names
   const isNonPort = permissions?.hrView === HR_VIEWS.NON_PORT;
   const tabs = [
+    { id: 'non-port-upload', label: 'Monthly Vacancy Upload Form', icon: CalendarDays },
     {
       id: 'contractual-data',
-      label: isEditMode && currentTab === 'contractual-data' ? 'Update Contractual Data' : (isNonPort ? 'Contractual Training & Employment Form' : 'Contractual Data'),
+      label: isEditMode && currentTab === 'contractual-data' ? 'Update Contractual Data' : (isNonPort ? 'Contractual Employment Form' : 'Contractual Data'),
       icon: FileText,
     },
     {
@@ -49,13 +51,13 @@ export default function InputForm({ permissions, notify, triggerNotification }) 
     },
     { id: 'employee-data', label: isEditMode && currentTab === 'employee-data' ? 'Update Employee Data' : 'Employee Data', icon: UserPlus },
     { id: 'add-post', label: 'Add Post', icon: Briefcase },
-    { id: 'non-port-upload', label: 'Non Port Monthly Upload Form', icon: CalendarDays },
+    
   ];
 
   const bannerTitle = {
     'contractual-data': isEditMode ? 'Update Contractual Data' : 'Contractual Data Input Form',
     'training-data': isEditMode ? 'Update Training Data' : (isNonPort ? 'Training Details Input Form' : 'Training Data Input Form'),
-    'non-port-upload': 'Non Port Monthly Upload Form',
+    'non-port-upload': 'Monthly Vacancy Upload Form',
   }[currentTab];
 
   // Forms this user's view offers: non-port organisations have no posts or employees to add
@@ -104,9 +106,8 @@ export default function InputForm({ permissions, notify, triggerNotification }) 
               <Route path="training-data" element={<TrainingDataForm key={formKey} editData={editItem} notify={notify} />} />
               {/* After a successful upload the form opens the upload history */}
               <Route path="non-port-upload" element={<NonPortMonthlyUploadForm triggerNotification={triggerNotification} />} />
-              <Route index element={<Navigate to="contractual-data" replace />} />
-              {/* Absolute: a relative target inside a splat route is appended to the unknown path */}
-              <Route path="*" element={<Navigate to={`${INPUT_BASE}/contractual-data`} replace />} />
+              <Route index element={<Navigate to="non-port-upload" replace />} />
+              <Route path="*" element={<Navigate to={`${INPUT_BASE}/non-port-upload`} replace />} />
             </Routes>
           </div>
         </div>
