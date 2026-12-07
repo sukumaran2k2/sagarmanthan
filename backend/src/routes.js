@@ -171,8 +171,6 @@ import KpiTimePerformanceTab from "./controllers/KPI/kpiTimePerformance.js";
 import RenewableEnergyEntry from "./controllers/KPI/renewableEnergyEntry.js";
 import MMDTab from "./controllers/KPI/mmdMaster.js";
 import VesselSurveyTab from "./controllers/KPI/k_2_8.js";
-
-import CourseMasterTab from "./controllers/KPI/courseMaster.js";
 import KpiDGS_2_2_Tab from "./controllers/KPI/DGS_2_2.js";
 
 import KpiDGS_2_3_Tab from "./controllers/KPI/DGS_2_3.js";
@@ -1865,25 +1863,6 @@ router.get('/get-vessel-survey-data', auth, dgs28Read, VesselSurveyTab.getVessel
 router.get('/get-vessel-survey-data/:id', auth, dgs28Read, VesselSurveyTab.getVesselSurveyDataById);
 router.put('/update-vessel-survey-data', auth, requireModulePermission("KPI_DGS", "update"), VesselSurveyTab.updateVesselSurveyData);
 router.delete("/delete-2-8-data/:id", auth, requireModulePermission("KPI_DGS", "delete"), VesselSurveyTab.deleteDgsKpi2_8_Data);
-
-
-//MTI course master (DGS administrative data)
-router.post('/submit-course-master-data', auth, dgsSave, CourseMasterTab.submitCourseMasterData);
-router.get('/get-course-master-data', auth, dgsReportRead, CourseMasterTab.getCourseMasterData);
-router.get('/get-course-master-data-by-id/:id', auth, dgsReportRead, CourseMasterTab.getCourseMasterDataById);
-router.put('/update-course-master-data', auth, dgsUpdate, CourseMasterTab.updateCourseMasterData);
-
-//MTI course master - Intake Capacity
-router.get('/get-course-type/:mtiId/:courseId', auth, dgsReportRead, CourseMasterTab.getCourseTypeData);
-
-
-// Traffic Delete Button
-// router.delete("/delete-monthly-traffic-data/:id/:userID", TrafficTab.deleteMonthlyTrafficData);
-// //Traffic Report
-// router.post("/filtered-traffic-report", TrafficTab.getFilteredTrafficReport);
-// //Traffic Chart 
-// router.get('/traffic-PortWise-Chart/:getCurrentFinancialYear', TrafficTab.getPortWiseChartData);
-// router.get("/traffic-Fin-Year-Chart-Data", TrafficTab.getFinYearChartData);
 
 // DGLL
 router.post(

@@ -71,9 +71,6 @@ const BACKEND_NOTES = {
   'port-state-inspection-mmd-wise': 'Backend: POST /add-kpi2-7-1 · GET /kpi2-7-1-list · check: /checkData-2-7-1-data/:year/:month/:mmdName',
   'port-state-inspection-vessel-wise': 'Backend: POST /add-kpi2-7-2-data · GET /kpi2-7-2-list · check: /checkData-2-7-2-data/:year/:month',
   'vessel-port-survey': 'Backend: POST /submit-vessel-survey-data · PUT /update-vessel-survey-data · GET /get-vessel-survey-data',
-  'mti-master': 'Backend: POST /submit-mti-master-data · PUT /update-mti-master-data · GET /get-mti-master-data',
-  'course-master': 'Backend: POST /submit-course-master-data · PUT /update-course-master-data · GET /get-course-master-data',
-  'capacity-utilisation': 'Backend: Capacity utilisation endpoints under /get-course-type and MTI course master',
   'placement-record': 'Backend: Placement record endpoints under MTI master',
 };
 
