@@ -56,7 +56,6 @@ sagarmanthan/
 │   │   ├── middleware/       # Permission, data-scope and validation checks
 │   │   └── utils/            # ClamAV, mail, cookies, token store
 │   ├── sql/                  # SQL change scripts, grouped by module
-│   ├── migrations/           # Older one-off SQL migrations
 │   ├── fileuploads/ ...      # Uploaded files are stored in these folders
 │   ├── .env.example          # Copy to .env and fill in
 │   └── Dockerfile
