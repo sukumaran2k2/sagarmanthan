@@ -42,10 +42,10 @@ const LIST_FETCH_BY_SLUG = {
   'port-state-inspection-mmd-wise': () => api.fetchKpi2_7_1_List(),
   'port-state-inspection-vessel-wise': () => api.fetchKpi2_7_2_List(),
   'vessel-port-survey': () => api.fetchVesselSurveyList(),
-  'mti-master': () => api.fetchMtiMasterList(),
-  'course-master': () => api.fetchCourseMasterList(),
-  'capacity-utilisation': () => api.fetchCourseMasterList(),
-  'placement-record': () => api.fetchMtiMasterList(),
+  // 'mti-master': () => api.fetchMtiMasterList(),
+  // 'course-master': () => api.fetchCourseMasterList(),
+  // 'capacity-utilisation': () => api.fetchCourseMasterList(),
+  // 'placement-record': () => api.fetchMtiMasterList(),
 };
 
 const SBFAP_DEFAULT_VISIBLE = {
