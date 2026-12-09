@@ -106,8 +106,7 @@ async function getKPIFinancialDashboard(req, res) {
                 SUM(f.total_expenditure) AS total_expenditure,
                 SUM(f.operating_surplus) AS operating_surplus,
                 SUM(f.net_surplus) AS net_surplus,
-                AVG(f.operating_ratio) AS operating_ratio,
-                SUM(f.per_tonne_handling_cost) AS per_tonne_handling_cost
+                AVG(f.per_tonne_handling_cost) AS per_tonne_handling_cost
 
             FROM tbl_financial_parameter f
             WHERE f.organisation_id IN (${orgParamList})
@@ -198,29 +197,42 @@ async function getKPIFinancialDashboard(req, res) {
             NULLIF(SUM(CASE WHEN fiscal_year = @lastFY THEN net_surplus ELSE 0 END), 0),
         0) AS net_surplus_yoy,
 
-        -- ================= OPERATING RATIO =================
-        ROUND(AVG(CASE WHEN fiscal_year = @currentFY THEN operating_ratio END), 2) AS op_ratio_current,
-        ROUND(AVG(CASE WHEN fiscal_year = @lastFY THEN operating_ratio END), 2) AS op_ratio_last,
+      -- ================= OPERATING RATIO =================
+ROUND(
+    SUM(CASE WHEN fiscal_year = @currentFY THEN operating_expenditure END) * 100.0 /
+    NULLIF(SUM(CASE WHEN fiscal_year = @currentFY THEN operating_income END), 0)
+, 2) AS op_ratio_current,
 
+ROUND(
+    SUM(CASE WHEN fiscal_year = @lastFY THEN operating_expenditure END) * 100.0 /
+    NULLIF(SUM(CASE WHEN fiscal_year = @lastFY THEN operating_income END), 0)
+, 2) AS op_ratio_last,
+
+COALESCE(ROUND(
+    (
+        SUM(CASE WHEN fiscal_year = @currentFY THEN operating_expenditure END) * 100.0 /
+        NULLIF(SUM(CASE WHEN fiscal_year = @currentFY THEN operating_income END), 0)
+        -
+        SUM(CASE WHEN fiscal_year = @lastFY THEN operating_expenditure END) * 100.0 /
+        NULLIF(SUM(CASE WHEN fiscal_year = @lastFY THEN operating_income END), 0)
+    ) * 100.0 /
+    NULLIF(
+        SUM(CASE WHEN fiscal_year = @lastFY THEN operating_expenditure END) * 100.0 /
+        NULLIF(SUM(CASE WHEN fiscal_year = @lastFY THEN operating_income END), 0)
+    , 0)
+, 2), 0) AS op_ratio_yoy,
+
+                -- ================= PER TONNE COST (average of monthly figures) =================
+        ROUND(AVG(CASE WHEN fiscal_year = @currentFY THEN per_tonne_handling_cost END), 2) AS per_tonne_handling_cost_current,
+        ROUND(AVG(CASE WHEN fiscal_year = @lastFY THEN per_tonne_handling_cost END), 2) AS per_tonne_handling_cost_last,
         COALESCE(
             ROUND(
                 (
-                    AVG(CASE WHEN fiscal_year = @currentFY THEN operating_ratio END) -
-                    AVG(CASE WHEN fiscal_year = @lastFY THEN operating_ratio END)
+                    AVG(CASE WHEN fiscal_year = @currentFY THEN per_tonne_handling_cost END) -
+                    AVG(CASE WHEN fiscal_year = @lastFY THEN per_tonne_handling_cost END)
                 ) * 100.0 /
-                NULLIF(AVG(CASE WHEN fiscal_year = @lastFY THEN operating_ratio END), 0),
+                NULLIF(AVG(CASE WHEN fiscal_year = @lastFY THEN per_tonne_handling_cost END), 0),
             2),
-        0) AS op_ratio_yoy,
-
-        -- ================= PER TONNE COST =================
-        SUM(CASE WHEN fiscal_year = @currentFY THEN per_tonne_handling_cost ELSE 0 END) AS per_tonne_handling_cost_current,
-        SUM(CASE WHEN fiscal_year = @lastFY THEN per_tonne_handling_cost ELSE 0 END) AS per_tonne_handling_cost_last,
-        COALESCE(
-            (
-                SUM(CASE WHEN fiscal_year = @currentFY THEN per_tonne_handling_cost ELSE 0 END) -
-                SUM(CASE WHEN fiscal_year = @lastFY THEN per_tonne_handling_cost ELSE 0 END)
-            ) * 100.0 /
-            NULLIF(SUM(CASE WHEN fiscal_year = @lastFY THEN per_tonne_handling_cost ELSE 0 END), 0),
         0) AS per_tonne_handling_cost_yoy
 
         FROM finance_agg;
@@ -310,7 +322,13 @@ async function detailedKPIFinancialCardDashboard(req, res) {
         const kpiColumn = kpi;
 
         // operating_ratio is a percentage -> average it; everything else -> sum it
-        const aggFn = kpiColumn === "operating_ratio" ? "AVG" : "SUM";
+        // operating_ratio = total expenditure x 100 / total income (same as the entry formula); everything else is summed
+// operating_ratio = total expenditure x 100 / total income; per tonne cost = average of the monthly figures; everything else is summed
+            const aggExpr = kpiColumn === "operating_ratio"
+            ? "SUM(op_exp) * 100.0 / NULLIF(SUM(op_inc), 0)"
+            : kpiColumn === "per_tonne_handling_cost"
+                ? "AVG(value)"
+                : "SUM(value)";
 
         const query = `
         WITH base AS (
@@ -322,64 +340,66 @@ async function detailedKPIFinancialCardDashboard(req, res) {
                     WHEN f.month >= 4 THEN CONCAT(f.year, '-', f.year + 1)
                     ELSE CONCAT(f.year - 1, '-', f.year)
                 END AS fiscal_year,
-                f.${kpiColumn} AS value
+                f.${kpiColumn} AS value,
+                f.operating_income AS op_inc,
+f.operating_expenditure AS op_exp
             FROM tbl_financial_parameter f
             WHERE f.organisation_id IN (${orgParams})
         ),
 
         last_full AS (
-            SELECT organisation_id, ${aggFn}(value) AS value
+            SELECT organisation_id, ${aggExpr} AS value
             FROM base
             WHERE fiscal_year = @lastFY AND month IN (${fullParams})
             GROUP BY organisation_id
         ),
 
         current_ytd AS (
-            SELECT organisation_id, ${aggFn}(value) AS value
+            SELECT organisation_id, ${aggExpr} AS value
             FROM base
             WHERE fiscal_year = @currentFY AND month IN (${ytdParams})
             GROUP BY organisation_id
         ),
 
         last_ytd AS (
-            SELECT organisation_id, ${aggFn}(value) AS value
+            SELECT organisation_id, ${aggExpr} AS value
             FROM base
             WHERE fiscal_year = @lastFY AND month IN (${ytdParams})
             GROUP BY organisation_id
         ),
 
         smpa_full AS (
-            SELECT ${aggFn}(value) AS value
+            SELECT ${aggExpr} AS value
             FROM base
             WHERE fiscal_year = @lastFY AND month IN (${fullParams}) AND organisation_id IN (54,55)
         ),
 
         smpa_current AS (
-            SELECT ${aggFn}(value) AS value
+            SELECT ${aggExpr} AS value
             FROM base
             WHERE fiscal_year = @currentFY AND month IN (${ytdParams}) AND organisation_id IN (54,55)
         ),
 
         smpa_last AS (
-            SELECT ${aggFn}(value) AS value
+            SELECT ${aggExpr} AS value
             FROM base
             WHERE fiscal_year = @lastFY AND month IN (${ytdParams}) AND organisation_id IN (54,55)
         ),
 
         overall_full AS (
-            SELECT ${aggFn}(value) AS value
+            SELECT ${aggExpr} AS value
             FROM base
             WHERE fiscal_year = @lastFY AND month IN (${fullParams}) AND organisation_id IN (${orgParams})
         ),
 
         overall_current AS (
-            SELECT ${aggFn}(value) AS value
+            SELECT ${aggExpr} AS value
             FROM base
             WHERE fiscal_year = @currentFY AND month IN (${ytdParams}) AND organisation_id IN (${orgParams})
         ),
 
         overall_last AS (
-            SELECT ${aggFn}(value) AS value
+            SELECT ${aggExpr} AS value
             FROM base
             WHERE fiscal_year = @lastFY AND month IN (${ytdParams}) AND organisation_id IN (${orgParams})
         )
