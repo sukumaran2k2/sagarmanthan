@@ -233,102 +233,208 @@ async function getHRAllEmployeeData(req, res) {
         const organisationID = req.params.organisationID ? parseInt(req.params.organisationID, 10) : null;
 
         if ((roleID === 6 || roleID === 7) && !organisationID) {
-            return res.status(400).json({ 
-                message: "OrganisationID required for role 6 and 7" 
+            return res.status(400).json({
+                message: "OrganisationID required for role 6 and 7"
             });
-        }
-
-        const conn = await pool;
-        const request = conn.request();
-
-        request.input("roleID", roleID);
-        if (organisationID) {
-            request.input("organisationID", organisationID);
         }
 
         const isOrgRestricted = (roleID === 6 || roleID === 7) && organisationID;
 
-        const orgFilterActive     = isOrgRestricted ? "AND ps.organisation_id    = @organisationID" : "";
-        const orgFilterDeputation = isOrgRestricted ? "AND lt.emp_working_org_id = @organisationID" : "";
-        const orgFilterTransfer   = isOrgRestricted ? "AND lt.emp_working_org_id = @organisationID" : "";
-        const orgFilterInactive   = isOrgRestricted ? "AND em.emp_curr_org_id    = @organisationID" : "";
+        const conn = await pool;
+        const request = conn.request();
+        request.input("orgID", sql.Int, isOrgRestricted ? organisationID : null);
 
         const query = `
-        WITH LatestTransaction AS (
-            SELECT *,
-                ROW_NUMBER() OVER (
-                    PARTITION BY emp_master_id
-                    ORDER BY TRY_CONVERT(DATE, employee_joining_date) DESC
-                ) AS tx_rn
-            FROM tbl_employee_transaction_details
-        ),
-        EmployeeStatus AS (
+        WITH ranked AS (
             SELECT
-                em.emp_reference_id AS [REFERENCE NUMBER / PERSONNEL NUMBER],
+                t.transaction_id,
+                t.emp_master_id,
+                t.employee_id,
+                t.emp_post_id,
+                t.emp_post_code,
+                t.emp_post_name,
+                t.emp_department_name,
+                t.emp_working_org_id,
+                LTRIM(RTRIM(t.method_of_appointment)) AS method_of_appointment,
+                LTRIM(RTRIM(t.activity_name))         AS activity_name,
+                t.separation_reason,
+                t.employee_joining_date,
+                t.emp_post_end_date,
+                CASE WHEN t.emp_post_end_date IS NULL AND t.emp_post_id IS NOT NULL THEN 1 ELSE 0 END AS is_posted_open,
 
+                -- current transaction: open posting first, then the newest transaction (never the joining date)
+                ROW_NUMBER() OVER (PARTITION BY t.emp_master_id
+                    ORDER BY CASE WHEN t.emp_post_end_date IS NULL AND t.emp_post_id IS NOT NULL THEN 0 ELSE 1 END,
+                             t.transaction_id DESC) AS rn_current,
+                -- last posting held anywhere (an open one first)
+                ROW_NUMBER() OVER (PARTITION BY t.emp_master_id
+                    ORDER BY CASE WHEN t.emp_post_id IS NULL THEN 1 ELSE 0 END,
+                             CASE WHEN t.emp_post_end_date IS NULL THEN 0 ELSE 1 END,
+                             t.transaction_id DESC) AS rn_post,
+                -- latest transaction in each organisation (tells how they left it)
+                ROW_NUMBER() OVER (PARTITION BY t.emp_master_id, t.emp_working_org_id
+                    ORDER BY CASE WHEN t.emp_post_end_date IS NULL AND t.emp_post_id IS NOT NULL THEN 0 ELSE 1 END,
+                             t.transaction_id DESC) AS rn_org,
+                -- last posting held in each organisation
+                ROW_NUMBER() OVER (PARTITION BY t.emp_master_id, t.emp_working_org_id
+                    ORDER BY CASE WHEN t.emp_post_id IS NULL THEN 1 ELSE 0 END,
+                             CASE WHEN t.emp_post_end_date IS NULL THEN 0 ELSE 1 END,
+                             t.transaction_id DESC) AS rn_org_post
+            FROM tbl_employee_transaction_details t WITH (NOLOCK)
+        ),
+        emp AS (
+            SELECT
+                em.emp_master_id,
+                em.emp_curr_org_id,
+                c.transaction_id      AS cur_transaction_id,
+                c.employee_id         AS cur_employee_id,
+                c.emp_post_id         AS cur_post_id,
+                c.emp_working_org_id  AS cur_working_org_id,
+                c.method_of_appointment AS cur_method,
+                c.activity_name       AS cur_activity,
+                c.separation_reason,
+                CASE WHEN c.is_posted_open = 1 AND ISNULL(em.emp_status, 1) <> 0 THEN 1 ELSE 0 END AS is_active,
+
+                p.employee_id         AS p_employee_id,
+                p.emp_post_id         AS p_post_id,
+                p.emp_post_code       AS p_post_code,
+                p.emp_post_name       AS p_post_name,
+                p.emp_department_name AS p_department_name,
+                p.method_of_appointment AS p_method,
+                p.employee_joining_date AS p_joining_date,
+                p.emp_post_end_date   AS p_end_date,
+
+                o.employee_id         AS o_employee_id,
+                o.activity_name       AS o_activity,
+                op.employee_id        AS op_employee_id,
+                op.emp_post_id        AS op_post_id,
+                op.emp_post_code      AS op_post_code,
+                op.emp_post_name      AS op_post_name,
+                op.emp_department_name AS op_department_name,
+                op.method_of_appointment AS op_method,
+                op.employee_joining_date AS op_joining_date,
+                op.emp_post_end_date  AS op_end_date
+            FROM tbl_employee_master em WITH (NOLOCK)
+            LEFT JOIN ranked c  ON c.emp_master_id = em.emp_master_id AND c.rn_current = 1
+            LEFT JOIN ranked p  ON p.emp_master_id = em.emp_master_id AND p.rn_post = 1 AND p.emp_post_id IS NOT NULL
+            LEFT JOIN ranked o  ON o.emp_master_id = em.emp_master_id AND o.emp_working_org_id = @orgID AND o.rn_org = 1
+            LEFT JOIN ranked op ON op.emp_master_id = em.emp_master_id AND op.emp_working_org_id = @orgID
+                               AND op.rn_org_post = 1 AND op.emp_post_id IS NOT NULL
+        ),
+        scoped AS (
+            SELECT
+                x.*,
+                -- working here now (all-organisations view: working anywhere)
                 CASE
-                    WHEN LTRIM(RTRIM(lt.activity_name)) = 'Deputation Out' THEN 'DEPUTED'
-                    WHEN LTRIM(RTRIM(lt.activity_name)) = 'Transfer Out'   THEN 'TRANSFERRED OUT'
-                    WHEN ps.vacant_or_filled = 'filled'                    THEN 'ACTIVE'
-                    ELSE 'INACTIVE'
-                END AS [EMPLOYEE STATUS],
-
-                lt.employee_id                                             AS [EMPLOYEE ID],
-                em.emp_name                                                AS [EMPLOYEE NAME],
-                em.emp_gender                                              AS [GENDER],
-                TRY_CONVERT(DATE, em.emp_dob)                             AS [DATE OF BIRTH],
-                TRY_CONVERT(DATE, em.emp_dor)                             AS [DATE OF RETIREMENT],
-                em.emp_aadhar_number                                       AS [AADHAR NUMBER],
-                em.emp_religion                                            AS [RELIGION],
-                em.emp_ethnic_origin                                       AS [ETHNIC ORIGIN],
-                em.emp_disability                                          AS [WHETHER PWBD],
-                s.state_name                                               AS [DOMICILE STATE],
-                COALESCE(mmo.organisation_name, 'Others')                 AS [PARENT ORGANISATION],
-                TRY_CONVERT(DATE, em.emp_parent_org_joined_date)          AS [INITIAL DATE OF JOINING PORT SERVICE],
-                CASE 
-                    WHEN em.ex_service_or_not = 1 THEN 'YES' 
-                    ELSE 'NO' 
-                END AS [WHETHER EX-SERVICE PERSONNEL],
-
-                ISNULL(lt.emp_department_name, '') AS [DEPARTMENT],
-                ISNULL(lt.emp_post_name, '') AS [POST NAME],
-                ISNULL(lt.emp_post_code, '') AS [POST CODE],
-                cls.class AS [CLASS],
-                ps.vacant_or_filled AS [VACANT OR FILLED],
-                lt.method_of_appointment AS [METHOD OF APPOINTMENT],
-                TRY_CONVERT(DATE, ps.date_of_arise_in_vacancy) AS [DATE OF ARISE IN VACANCY],
-                TRY_CONVERT(DATE, lt.employee_joining_date) AS [EMPLOYEE JOINING DATE],
-                TRY_CONVERT(DATE, lt.emp_post_end_date) AS [POST END DATE]
-
-            FROM tbl_employee_master em
-
-            LEFT JOIN LatestTransaction lt ON em.emp_master_id = lt.emp_master_id AND lt.tx_rn = 1
-            LEFT JOIN tbl_hr_post_strength ps ON em.emp_master_id = ps.emp_master_id
-            LEFT JOIN mmt_hr_post po       ON ps.post_id          = po.post_id
-            LEFT JOIN mmt_class cls        ON po.class_id         = cls.class_id
-            LEFT JOIN mmt_state s          ON em.emp_domicile_state = s.state_id
-            LEFT JOIN mmt_organisation mmo ON em.emp_parent_org_id = mmo.organisation_id
-
-            WHERE (
-                (ps.vacant_or_filled = 'filled' ${orgFilterActive} )
-                OR (LTRIM(RTRIM(lt.activity_name)) = 'Deputation Out' ${orgFilterDeputation})
-                OR ( LTRIM(RTRIM(lt.activity_name)) = 'Transfer Out' ${orgFilterTransfer} )
-                OR( ps.emp_master_id IS NULL ${orgFilterInactive}) 
-            )
+                    WHEN @orgID IS NULL THEN x.is_active
+                    WHEN x.is_active = 1 AND x.cur_working_org_id = @orgID THEN 1
+                    ELSE 0
+                END AS row_active,
+                -- left this organisation and not working here now
+                CASE
+                    WHEN @orgID IS NOT NULL
+                     AND NOT (x.is_active = 1 AND x.cur_working_org_id = @orgID)
+                     AND x.o_activity IN ('Deputation Out', 'Transfer Out', 'End of Deputation', 'Absorption')
+                    THEN 1 ELSE 0
+                END AS left_org
+            FROM emp x
+            WHERE @orgID IS NULL
+               OR (x.is_active = 1 AND x.cur_working_org_id = @orgID)
+               OR x.o_activity IN ('Deputation Out', 'Transfer Out', 'End of Deputation', 'Absorption')
+               OR (x.is_active = 0 AND x.emp_curr_org_id = @orgID)
+        ),
+        rows_out AS (
+            SELECT
+                s.emp_master_id,
+                s.emp_curr_org_id,
+                s.row_active,
+                -- "left this organisation" rows show the post and ID held in this organisation
+                CASE WHEN s.left_org = 1 THEN COALESCE(s.op_employee_id, s.o_employee_id)
+                     ELSE COALESCE(s.cur_employee_id, s.p_employee_id) END                AS employee_id,
+                CASE WHEN s.left_org = 1 THEN s.op_post_id         ELSE s.p_post_id         END AS post_id,
+                CASE WHEN s.left_org = 1 THEN s.op_post_code       ELSE s.p_post_code       END AS post_code,
+                CASE WHEN s.left_org = 1 THEN s.op_post_name       ELSE s.p_post_name       END AS post_name,
+                CASE WHEN s.left_org = 1 THEN s.op_department_name ELSE s.p_department_name END AS department_name,
+                CASE WHEN s.left_org = 1 THEN s.op_method          ELSE COALESCE(s.p_method, s.cur_method) END AS method_of_appointment,
+                CASE WHEN s.left_org = 1 THEN s.op_joining_date    ELSE s.p_joining_date    END AS joining_date,
+                CASE WHEN s.left_org = 1 THEN s.op_end_date        ELSE s.p_end_date        END AS post_end_date,
+                CASE
+                    WHEN s.cur_transaction_id IS NULL THEN 'No Service Record'
+                    WHEN s.left_org = 1 THEN s.o_activity
+                    WHEN s.row_active = 1 THEN
+                        CASE
+                            WHEN s.cur_method = 'Deputation In'
+                                THEN CASE WHEN s.emp_curr_org_id = s.cur_working_org_id
+                                          THEN 'Internal Deputation' ELSE 'Deputation In' END
+                            WHEN s.cur_method = 'Deputation Back' THEN 'Deputation Back'
+                            WHEN NULLIF(s.cur_method, '') IS NULL THEN 'Method of Appointment Not Provided'
+                            ELSE 'General Employee'
+                        END
+                    WHEN s.cur_activity = 'Separation'
+                        THEN CONCAT('Separation - ', COALESCE(s.separation_reason, 'Unknown Reason'))
+                    WHEN s.cur_activity IN ('Deputation Out', 'Transfer Out', 'End of Deputation', 'Absorption')
+                        THEN s.cur_activity
+                    WHEN s.cur_post_id IS NULL AND s.cur_method = 'Deputation In' THEN 'Awaiting Posting - Deputation In'
+                    WHEN s.cur_post_id IS NULL AND s.cur_method = 'Transfer In'   THEN 'Awaiting Posting - Transfer In'
+                    WHEN s.cur_post_id IS NULL THEN 'Not Posted'
+                    ELSE 'Inactive - No Separation Recorded'
+                END AS status_detail
+            FROM scoped s
         )
-        SELECT *
-        FROM EmployeeStatus
-        ORDER BY [REFERENCE NUMBER / PERSONNEL NUMBER];
+        SELECT
+            em.emp_reference_id                                   AS [REFERENCE NUMBER / PERSONNEL NUMBER],
+            CASE WHEN r.row_active = 1 THEN 'ACTIVE' ELSE 'INACTIVE' END AS [EMPLOYEE STATUS],
+            r.employee_id                                         AS [EMPLOYEE ID],
+            em.emp_name                                           AS [EMPLOYEE NAME],
+            em.emp_gender                                         AS [GENDER],
+            TRY_CONVERT(DATE, em.emp_dob)                         AS [DATE OF BIRTH],
+            TRY_CONVERT(DATE, em.emp_dor)                         AS [DATE OF RETIREMENT],
+            em.emp_aadhar_number                                  AS [AADHAR NUMBER],
+            em.emp_religion                                       AS [RELIGION],
+            em.emp_ethnic_origin                                  AS [ETHNIC ORIGIN],
+            em.emp_disability                                     AS [WHETHER PWBD],
+            st.state_name                                         AS [DOMICILE STATE],
+            COALESCE(mmo.organisation_name, 'Others')             AS [PARENT ORGANISATION],
+            TRY_CONVERT(DATE, em.emp_parent_org_joined_date)      AS [INITIAL DATE OF JOINING PORT SERVICE],
+            CASE WHEN em.ex_service_or_not = 1 THEN 'YES' ELSE 'NO' END AS [WHETHER EX-SERVICE PERSONNEL],
+            cur.organisation_name                                 AS [CURRENT ORGANISATION],
+
+            ISNULL(r.department_name, '')                         AS [DEPARTMENT],
+            ISNULL(r.post_name, '')                               AS [POST NAME],
+            ISNULL(r.post_code, '')                               AS [POST CODE],
+            cls.class                                             AS [CLASS],
+            ps.vacant_or_filled                                   AS [VACANT OR FILLED],
+            r.method_of_appointment                               AS [METHOD OF APPOINTMENT],
+            TRY_CONVERT(DATE, ps.date_of_arise_in_vacancy)        AS [DATE OF ARISE IN VACANCY],
+            TRY_CONVERT(DATE, r.joining_date)                     AS [EMPLOYEE JOINING DATE],
+            TRY_CONVERT(DATE, r.post_end_date)                    AS [POST END DATE]
+
+        FROM rows_out r
+        JOIN tbl_employee_master em       WITH (NOLOCK) ON em.emp_master_id = r.emp_master_id
+        LEFT JOIN mmt_hr_post po          WITH (NOLOCK) ON po.post_id = r.post_id
+        LEFT JOIN mmt_class cls           WITH (NOLOCK) ON cls.class_id = po.class_id
+        LEFT JOIN mmt_state st            WITH (NOLOCK) ON st.state_id = em.emp_domicile_state
+        LEFT JOIN mmt_organisation mmo    WITH (NOLOCK) ON mmo.organisation_id = em.emp_parent_org_id
+        LEFT JOIN mmt_organisation cur    WITH (NOLOCK) ON cur.organisation_id = em.emp_curr_org_id
+        -- vacancy columns of the post shown on this row (by post code), one row only
+        OUTER APPLY (
+            SELECT TOP (1) x.vacant_or_filled, x.date_of_arise_in_vacancy
+            FROM tbl_hr_post_strength x WITH (NOLOCK)
+            WHERE x.post_code = r.post_code
+            ORDER BY CASE WHEN x.emp_master_id = r.emp_master_id THEN 0 ELSE 1 END
+        ) ps
+        ORDER BY [REFERENCE NUMBER / PERSONNEL NUMBER]
+        OPTION (MAXDOP 1);
         `;
 
         const result = await request.query(query);
-        res.json(result.recordset);
+        return res.json(result.recordset);
 
     } catch (err) {
         console.error(err);
-        return res.status(500).json({ 
-            message: "Internal Server Error", 
-            error: err 
+        return res.status(500).json({
+            message: "Internal Server Error",
+            error: err.message
         });
     }
 }

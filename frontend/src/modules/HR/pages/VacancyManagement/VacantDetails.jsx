@@ -16,6 +16,103 @@ import ExemptionHeaderComponent from './components/ExemptionHeader';
 import { HrColumnPicker, HrCopyExport, HrRowsSelect, HrSearchBox } from '../../components/HrListToolbar';
 
 /* ────────────────────────────────────────────────────────────────────────────
+   Date cell
+──────────────────────────────────────────────────────────────────────────── */
+
+// Accepted range for a typed date of arise in vacancy (yyyy-mm-dd compares as text)
+const MIN_DATE = '1900-01-01';
+const MAX_DATE = '2100-12-31';
+const isDateInRange = (iso) => !iso || (iso >= MIN_DATE && iso <= MAX_DATE);
+
+const DATE_ERRORS = {
+  invalid: 'this date is incomplete or does not exist (for example 31 September or 30 February). Check the day, month and 4-digit year.',
+  range: 'the year must be between 1900 and 2100.',
+};
+
+function DateCell({ value, disabled, className, onCommit, onValidityChange, onDirtyChange }) {
+  const [draft, setDraft] = useState(value || '');
+  // A date already wrong in the database (e.g. 1223) shows red straight away
+  const [error, setError] = useState(isDateInRange(value) ? '' : DATE_ERRORS.range);
+
+  // The parent passes new arrows each render; read them through refs
+  const validityRef = useRef(onValidityChange);
+  const dirtyRef = useRef(onDirtyChange);
+  useEffect(() => {
+    validityRef.current = onValidityChange;
+    dirtyRef.current = onDirtyChange;
+  }, [onValidityChange, onDirtyChange]);
+
+  // Follow outside changes (reload after save, edits reset)
+  useEffect(() => {
+    setDraft(value || '');
+    setError(isDateInRange(value) ? '' : DATE_ERRORS.range);
+  }, [value]);
+
+  // Tell the page about this cell; a removed cell is neither invalid nor dirty
+  useEffect(() => {
+    validityRef.current?.(error);
+  }, [error]);
+  useEffect(() => {
+    dirtyRef.current?.(draft !== (value || ''));
+  }, [draft, value]);
+  useEffect(() => () => {
+    validityRef.current?.('');
+    dirtyRef.current?.(false);
+  }, []);
+
+  // Escape blurs the input too; that blur must not commit the abandoned draft
+  const cancellingRef = useRef(false);
+
+  const commit = (e) => {
+    if (cancellingRef.current) {
+      cancellingRef.current = false;
+      return;
+    }
+    if (e.target.validity?.badInput) {
+      setError(DATE_ERRORS.invalid);
+      return;
+    }
+    if (!isDateInRange(draft)) {
+      setError(DATE_ERRORS.range);
+      return;
+    }
+    setError('');
+    if (draft !== (value || '')) onCommit(draft);
+  };
+
+  const cancel = (input) => {
+    setDraft(value || '');
+    setError(isDateInRange(value) ? '' : DATE_ERRORS.range);
+    cancellingRef.current = true;
+    input.blur();
+  };
+
+  return (
+    <input
+      type="date"
+      min={MIN_DATE}
+      max={MAX_DATE}
+      value={draft}
+      disabled={disabled}
+      title={error ? error.charAt(0).toUpperCase() + error.slice(1) : undefined}
+      aria-invalid={error ? true : undefined}
+      onChange={(e) => {
+        const next = e.target.value;
+        setDraft(next);
+        // A corrected, complete date clears the red state at once (Save turns green again)
+        if (next && isDateInRange(next)) setError('');
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') e.currentTarget.blur();
+        if (e.key === 'Escape') cancel(e.currentTarget);
+      }}
+      className={`${className} ${error ? '!border-red-500 !ring-1 !ring-red-500 bg-red-50 dark:bg-red-950/40' : ''}`}
+    />
+  );
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
    Component
 ──────────────────────────────────────────────────────────────────────────── */
 
@@ -41,8 +138,6 @@ export default function VacantDetails({
   const { orgId } = permissions;
   const userCanEdit = permissions.canEdit;
 
-  // The shell's notifier changes identity on every App render; read it through a ref
-  // so data loaders that report errors are not re-created (and re-run) after each toast.
   const notifierRef = useRef(notify);
   useEffect(() => {
     notifierRef.current = notify;
@@ -96,8 +191,34 @@ export default function VacantDetails({
   }, [propPostName, propDeptName, propClassName, remotePostMeta]);
 
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [data, setData] = useState([]);
   const [rowEdits, setRowEdits] = useState({});
+  const [invalidDates, setInvalidDates] = useState({});
+  const [typingDates, setTypingDates] = useState({});
+  const handleDateValidity = useCallback((rowKey, postCode, message) => {
+    setInvalidDates((prev) => {
+      if (!message) {
+        if (!(rowKey in prev)) return prev;
+        const next = { ...prev };
+        delete next[rowKey];
+        return next;
+      }
+      const cur = prev[rowKey];
+      return cur && cur.message === message && cur.postCode === postCode
+        ? prev
+        : { ...prev, [rowKey]: { postCode, message } };
+    });
+  }, []);
+  const handleDateDirty = useCallback((rowKey, dirty) => {
+    setTypingDates((prev) => {
+      if (Boolean(prev[rowKey]) === dirty) return prev;
+      const next = { ...prev };
+      if (dirty) next[rowKey] = true;
+      else delete next[rowKey];
+      return next;
+    });
+  }, []);
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [pageSize, setPageSize] = useState(10);
@@ -116,11 +237,9 @@ export default function VacantDetails({
   // Row whose activity popup is open (the popup loads its own data)
   const [activityRow, setActivityRow] = useState(null);
 
-  // Load vacancy rows
-  // keepEditsExcept: after a popup save, keep unsaved inline edits on other rows.
-  const loadVacancyDetails = useCallback(async ({ keepEditsExcept } = {}) => {
+  const loadVacancyDetails = useCallback(async ({ keepEditsExcept, silent = false } = {}) => {
     if (!postId) return;
-    setLoading(true);
+    if (!silent) setLoading(true);
     try {
       const r = await fetchHrVacancyDetails(postId, isLive);
       let list = [];
@@ -135,10 +254,8 @@ export default function VacantDetails({
       if (Array.isArray(r.data?.abolishStatus) && r.data.abolishStatus.length > 0) {
         const req = r.data.abolishStatus[0]?.abolish_required !== false;
         if (!req) {
-          setVisibleCols((prev) => ({
-            ...prev,
-            reason_for_exemption: false
-          }));
+          // Only when it changes: a new object on every load rebuilt all columns (another refresh)
+          setVisibleCols((prev) => (prev.reason_for_exemption ? { ...prev, reason_for_exemption: false } : prev));
         }
       }
 
@@ -155,7 +272,7 @@ export default function VacantDetails({
       sendNotification(COMMON_TOASTS.loadFailed('The vacancy details'));
       setData([]);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, [postId, isLive, sendNotification]);
 
@@ -227,23 +344,34 @@ export default function VacantDetails({
       return;
     }
 
-    setLoading(true);
+    // Visible cells already hold Save while a date is invalid (see the footer). This also covers
+    // rows on another grid page and dates that were already wrong in the database.
+    const payloads = editKeys.map(buildVacancyRowPayload);
+    const badRows = payloads.filter((p) => !isDateInRange(p.vacancy_arise_date));
+    if (badRows.length > 0) {
+      sendNotification(
+        HR_TOASTS.vacanciesUpdateFailed(
+          `Correct the Date of Arise in Vacancy for post code ${badRows.map((p) => p.post_code).join(', ')} ` +
+          '(a full date with a year between 1900 and 2100).'
+        )
+      );
+      return;
+    }
+
+    // One overlay for the whole save: the reload is awaited and silent, so the table
+    // refreshes once instead of flashing loading -> loaded -> loading -> loaded.
+    setSaving(true);
     try {
-      await updateAllVacancies(editKeys.map(buildVacancyRowPayload));
+      await updateAllVacancies(payloads);
       sendNotification(HR_TOASTS.vacanciesUpdated(postMeta.postName));
-      loadVacancyDetails();
+      await loadVacancyDetails({ silent: true });
     } catch (err) {
       sendNotification(HR_TOASTS.vacanciesUpdateFailed(getErrorMessage(err)));
     } finally {
-      setLoading(false);
+      setSaving(false);
     }
   };
 
-  // After an activity that needs a new employee (Compassionate, Composite "No", Deputation from
-  // another organisation) is saved, continue to the Employee Data form for this post code; the
-  // form comes back here once the employee is added. A parent may take this over (onAddEmployee).
-  // The form reads the vacancy's method and date from the backend, so this row's unsaved inline
-  // edits (the popup may have been opened with them) are saved first.
   const handleAddEmployee = useCallback(
     async ({ postCode }) => {
       const row = data.find((d) => d.post_code === postCode);
@@ -334,6 +462,10 @@ export default function VacantDetails({
     [sendNotification, postMeta.postName, rowEdits]
   );
 
+  const openActivityRef = useRef(handleOpenActivityModal);
+  useEffect(() => {
+    openActivityRef.current = handleOpenActivityModal;
+  }, [handleOpenActivityModal]);
 
   /* ── Table data ── */
   const filteredData = useMemo(() => {
@@ -412,7 +544,11 @@ export default function VacantDetails({
     })[kind]();
   };
 
-  const hasUnsavedEdits = Object.keys(rowEdits).length > 0;
+  // A date typed but not yet committed (the user is still in the field) counts as a change too
+  const unsavedCount = new Set([...Object.keys(rowEdits), ...Object.keys(typingDates)]).size;
+  const hasUnsavedEdits = unsavedCount > 0;
+  const invalidDateList = Object.values(invalidDates);
+  const hasInvalidDates = invalidDateList.length > 0;
 
   const inlineCtl =
     'w-full text-xs font-medium py-1.5 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition cursor-pointer disabled:cursor-not-allowed disabled:opacity-60';
@@ -514,11 +650,12 @@ export default function VacantDetails({
           if (!row) return null;
           if (readOnly) return plainDate(row.date_of_arise_in_vacancy);
           return (
-            <input
-              type="date"
+            <DateCell
               value={toInputDate(row.date_of_arise_in_vacancy)}
               disabled={!userCanEdit}
-              onChange={(e) => handleInlineChange(row.rowKey, 'date_of_arise_in_vacancy', e.target.value)}
+              onCommit={(v) => handleInlineChange(row.rowKey, 'date_of_arise_in_vacancy', v)}
+              onValidityChange={(message) => handleDateValidity(row.rowKey, row.post_code, message)}
+              onDirtyChange={(dirty) => handleDateDirty(row.rowKey, dirty)}
               className={inlineCtl}
             />
           );
@@ -563,14 +700,14 @@ export default function VacantDetails({
           return (
             <EditActionButton
               label={`Update stages & post activity for ${row.post_code}`}
-              onClick={() => handleOpenActivityModal(row)}
+              onClick={() => openActivityRef.current(row)}
             />
           );
         }
       }
     ],
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- plainValue/plainDate are pure formatters
-    [visibleCols, userCanEdit, handleOpenActivityModal, readOnly]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- plainValue/plainDate are pure formatters; handleInlineChange only calls setRowEdits
+    [visibleCols, userCanEdit, readOnly]
   );
 
 
@@ -670,11 +807,13 @@ export default function VacantDetails({
 
         {/* Table grid */}
         <div className="ag-theme-quartz module-datalist-grid w-full relative border border-slate-200 rounded-2xl overflow-hidden shadow-sm dark:border-slate-800 min-h-[300px]">
-          {loading && (
+          {(loading || saving) && (
             <div className="absolute inset-0 bg-white/70 dark:bg-slate-950/70 backdrop-blur-xs flex items-center justify-center z-20 rounded-xl">
               <div className="flex flex-col items-center space-y-2">
                 <Loader2 className="h-8 w-8 text-[#0f417a] dark:text-blue-400 animate-spin" />
-                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">Loading vacancy records...</span>
+                <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
+                  {saving ? 'Saving changes...' : 'Loading vacancy records...'}
+                </span>
               </div>
             </div>
           )}
@@ -682,6 +821,8 @@ export default function VacantDetails({
           <Table
             rowData={filteredData}
             columnDefs={alignedColumns.columnDefs}
+            // Stable row identity: an edit updates the row in place instead of replacing it
+            getRowId={(p) => String(p.data.rowKey)}
             pagination={true}
             paginationPageSize={pageSize}
             headerHeight={54}
@@ -696,10 +837,21 @@ export default function VacantDetails({
         {!readOnly && (
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
           <div>
-            {hasUnsavedEdits ? (
+            {hasInvalidDates ? (
+              <span role="alert" className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 px-3 py-1.5 rounded-lg">
+                <span className="w-2 h-2 rounded-full bg-red-500" />
+                <span>
+                  {invalidDateList.map(({ postCode, message }) => (
+                    <span key={postCode} className="block">
+                      Date of Arise in Vacancy for post code {postCode}: {message}
+                    </span>
+                  ))}
+                </span>
+              </span>
+            ) : hasUnsavedEdits ? (
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 px-3 py-1.5 rounded-lg">
                 <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse" />
-                You have unsaved changes in {Object.keys(rowEdits).length} post{Object.keys(rowEdits).length > 1 ? 's' : ''}
+                You have unsaved changes in {unsavedCount} post{unsavedCount > 1 ? 's' : ''}
               </span>
             ) : (
               <span className="text-xs text-slate-400 dark:text-slate-500 font-medium">All changes saved</span>
@@ -709,15 +861,15 @@ export default function VacantDetails({
           <button
             type="button"
             onClick={handleSaveInlineEdits}
-            disabled={loading || !hasUnsavedEdits}
+            disabled={loading || saving || !hasUnsavedEdits || hasInvalidDates}
             className={`inline-flex items-center space-x-2 px-5 py-2.5 text-xs sm:text-sm font-bold rounded-xl shadow-xs transition cursor-pointer ${
-              hasUnsavedEdits
+              hasUnsavedEdits && !hasInvalidDates
                 ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20 hover:shadow-md'
                 : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed border border-slate-200 dark:border-slate-700'
             } disabled:opacity-60`}
           >
-            {loading ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
-            <span>Save Changes</span>
+            {saving ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+            <span>{saving ? 'Saving...' : 'Save Changes'}</span>
           </button>
         </div>
         )}
@@ -736,7 +888,8 @@ export default function VacantDetails({
           userCanEdit={userCanEdit}
           notify={sendNotification}
           onAddEmployee={onAddEmployee || handleAddEmployee}
-          onSuccess={() => loadVacancyDetails({ keepEditsExcept: activityRow.rowKey })}
+          // Silent: the popup has just closed, the rows update in place without a loading flash
+          onSuccess={() => loadVacancyDetails({ keepEditsExcept: activityRow.rowKey, silent: true })}
         />
       )}
     </div>
